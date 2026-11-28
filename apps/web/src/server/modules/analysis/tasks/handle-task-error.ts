@@ -21,7 +21,18 @@ export async function handleError(
     msg: "TASK_ERROR",
   });
 
-  await cleanup(tempPath);
+  try {
+    await cleanup(tempPath);
+  } catch (cleanupError) {
+    appLogger.error({
+      analysisId,
+      error:
+        cleanupError instanceof Error
+          ? { message: cleanupError.message, stack: cleanupError.stack }
+          : String(cleanupError),
+      msg: "TASK_CLEANUP_ERROR",
+    });
+  }
 
   await prisma.analysis.update({
     data: {
