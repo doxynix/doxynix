@@ -36,7 +36,7 @@ describe("analysisRouter composition", () => {
 
   it("stays flat: no sub-router is mounted as a nested namespace", () => {
     const nested = procedureKeys(analysisRouter).filter((key) => {
-      const value = (analysisRouter as Record<string, unknown>)[key];
+      const value = (analysisRouter as unknown as Record<string, unknown>)[key];
 
       return typeof value === "object" && value !== null && "_def" in value;
     });
