@@ -1,16 +1,42 @@
-import { describe, expect, it, vi } from "vitest";
+// @vitest-environment jsdom
+import { type ComponentType, createElement, type PropsWithChildren } from "react";
+import { act, fireEvent, renderHook } from "@testing-library/react";
+import { HotkeysProvider } from "react-hotkeys-hook";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { commandMenuItems } from "@/shared/config/navigation";
+import { DEFAULT_APPEARANCE } from "@/shared/lib/appearance-preferences";
+import { replaceAppearancePreferences } from "@/shared/lib/hooks/use-appearance-preferences";
+
+const mocks = vi.hoisted(() => ({ onAction: vi.fn(), push: vi.fn() }));
 
 vi.mock("@/shared/i18n/navigation", () => ({
-  useRouter: vi.fn(),
+  useRouter: () => ({ push: mocks.push }),
 }));
 
 import {
   createNavigationRoutes,
   processNavigationSequence,
   resolveNavigationRoute,
+  useNavigationHotkeys,
 } from "./use-navigation-hotkeys";
+
+type ProviderProps = PropsWithChildren<{ initiallyActiveScopes?: string[] }>;
+
+const Provider = HotkeysProvider as ComponentType<ProviderProps>;
+
+function wrapper({ children }: ProviderProps) {
+  return createElement(Provider, { initiallyActiveScopes: ["global"] }, children);
+}
+
+function press(code: string) {
+  fireEvent.keyDown(document, { code, key: code.slice(3).toLowerCase() });
+}
+
+function pressGoTo(code: string) {
+  press("KeyG");
+  press(code);
+}
 
 describe("resolveNavigationRoute", () => {
   it("should map every displayed g-sequence to its menu href", () => {
@@ -97,5 +123,85 @@ describe("createNavigationRoutes", () => {
 
     expect(routes.has("c>r")).toBe(false);
     expect(routes.has("f>v")).toBe(false);
+  });
+});
+
+describe("useNavigationHotkeys", () => {
+  beforeEach(() => {
+    replaceAppearancePreferences(DEFAULT_APPEARANCE);
+    mocks.onAction.mockReset();
+    mocks.push.mockReset();
+  });
+
+  it("navigates to the repos page after the g then r sequence", () => {
+    renderHook(() => useNavigationHotkeys(mocks.onAction), { wrapper });
+
+    pressGoTo("KeyR");
+
+    expect(mocks.push).toHaveBeenCalledWith("/dashboard/repos");
+    expect(mocks.onAction).toHaveBeenCalledTimes(1);
+  });
+
+  it("navigates to the danger zone and the dashboard alias", () => {
+    renderHook(() => useNavigationHotkeys(mocks.onAction), { wrapper });
+
+    pressGoTo("KeyZ");
+    pressGoTo("KeyO");
+
+    expect(mocks.push.mock.calls).toEqual([["/dashboard/settings/danger-zone"], ["/dashboard"]]);
+  });
+
+  it("ignores an unbound second key and a lone prefix", () => {
+    renderHook(() => useNavigationHotkeys(mocks.onAction), { wrapper });
+
+    pressGoTo("KeyX");
+    press("KeyR");
+
+    expect(mocks.push).not.toHaveBeenCalled();
+    expect(mocks.onAction).not.toHaveBeenCalled();
+  });
+
+  it("does not navigate while a form field has focus", () => {
+    renderHook(() => useNavigationHotkeys(mocks.onAction), { wrapper });
+    const input = document.createElement("input");
+    document.body.append(input);
+    input.focus();
+
+    fireEvent.keyDown(input, { code: "KeyG", key: "g" });
+    fireEvent.keyDown(input, { code: "KeyR", key: "r" });
+
+    expect(mocks.push).not.toHaveBeenCalled();
+  });
+
+  it("does not navigate when single-key shortcuts are disabled", () => {
+    replaceAppearancePreferences({ ...DEFAULT_APPEARANCE, singleKeyShortcuts: false });
+    renderHook(() => useNavigationHotkeys(mocks.onAction), { wrapper });
+
+    pressGoTo("KeyR");
+
+    expect(mocks.push).not.toHaveBeenCalled();
+  });
+
+  it("stops navigating once the preference is switched off", () => {
+    renderHook(() => useNavigationHotkeys(mocks.onAction), { wrapper });
+
+    pressGoTo("KeyR");
+    expect(mocks.push).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      replaceAppearancePreferences({ ...DEFAULT_APPEARANCE, singleKeyShortcuts: false });
+    });
+    pressGoTo("KeyR");
+
+    expect(mocks.push).toHaveBeenCalledTimes(1);
+  });
+
+  it("unregisters the sequences on unmount", () => {
+    const { unmount } = renderHook(() => useNavigationHotkeys(mocks.onAction), { wrapper });
+
+    unmount();
+    pressGoTo("KeyR");
+
+    expect(mocks.push).not.toHaveBeenCalled();
   });
 });
