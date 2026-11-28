@@ -14,6 +14,19 @@ describe("MessageCode", () => {
     expect(new Set(values).size).toBe(values.length);
   });
 
+  it("keeps the codes the web client and CLI branch on", () => {
+    expect(MessageCode).toMatchObject({
+      ACCOUNT_BANNED: "ACCOUNT_BANNED",
+      ADMIN_2FA_REQUIRED: "ADMIN_2FA_REQUIRED",
+      AI_LIMIT_EXCEEDED: "AI_LIMIT_EXCEEDED",
+      ANALYSIS_NOT_FOUND: "ANALYSIS_NOT_FOUND",
+      API_KEY_INVALID: "API_KEY_INVALID",
+      BILLING_OPERATION_IN_PROGRESS: "BILLING_OPERATION_IN_PROGRESS",
+      FIELD_REQUIRED: "FIELD_REQUIRED",
+      GITHUB_AUTH_EXPIRED: "GITHUB_AUTH_EXPIRED",
+    });
+  });
+
   it("accepts every code through the schema", () => {
     for (const value of Object.values(MessageCode)) {
       expect(MessageCodeSchema.safeParse(value).success).toBe(true);
