@@ -42,6 +42,7 @@ export function PublicHeaderWrapper({ children }: Readonly<{ children: ReactNode
         className={
           "glass-panel fixed top-0 z-50 w-full border-border border-b bg-background/76 supports-backdrop-filter:bg-background/64"
         }
+        data-testid="public-header"
         onFocusCapture={() => setIsHidden(false)}
         transition={{
           duration: 0.25,
