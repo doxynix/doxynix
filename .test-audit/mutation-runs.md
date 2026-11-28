@@ -47,6 +47,12 @@ was not in the report — it is never estimated.
 | 2026-11-28 | `server/modules/analysis/services/pr-comments.service.test.ts` | `.../pr-comments.service.ts` | 149 | 149 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/pr-comments-b9-2026-11-28.html`; 21 cases (15 before). Baseline 51.68% → 100%. No survivors. |
 | 2026-11-28 | `server/modules/analysis/services/workspace.service.test.ts` | `.../workspace.service.ts` | 56 | 56 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/analysis-workspace-b10-2026-11-28.html`; 17 cases (5 before). Baseline 41.07% → 100%. No survivors. |
 | 2026-11-28 | `server/modules/analysis/admin-review.service.test.ts` | `.../admin-review.service.ts` | 82 | 82 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/admin-review-b10-2026-11-28.html`; 16 cases (10 before). Baseline 68.29% → 100%. No survivors. |
+| 2026-11-28 | `server/utils/pagination.test.ts` | `server/utils/pagination.ts` | 155 | 150 | 5 | 0 | 96.77% | `apps/web/reports/testing/mutation/pagination-b11-2026-11-28.html`; 33 cases (26 before). Baseline 61.29% → 96.77%. 5 equivalents — verdicts below. |
+| 2026-11-28 | `server/utils/search.test.ts` | `server/utils/search.ts` | 42 | 42 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/search-b11-2026-11-28.html`; 12 cases (5 before). Baseline 69.05% → 100%. No survivors. |
+| 2026-11-28 | `server/utils/hash.test.ts` | `server/utils/hash.ts` | 54 | 50 | 4 | 0 | 92.59% | `apps/web/reports/testing/mutation/hash-b11-2026-11-28.html`; 18 cases (15 before). Baseline 92.59% → 92.59%. 4 equivalents — verdicts below. |
+| 2026-11-28 | `server/utils/email-guard.test.ts` | `server/utils/email-guard.ts` | 117 | 109 | 5 | 0 | 95.73% | `apps/web/reports/testing/mutation/email-guard-b12-2026-11-28.html`; 26 cases (8 before). Baseline 46.15% → 95.73%. 3 timeouts count as killed; 5 equivalents — verdicts below. |
+| 2026-11-28 | `server/utils/sanitize-payload.test.ts` | `server/utils/sanitize-payload.ts` | 212 | 185 | 27 | 0 | 87.26% | `apps/web/reports/testing/mutation/sanitize-payload-b12-2026-11-28.html`; 40 cases (27 before). Baseline 69.34% → 87.26%. 27 equivalents/redundant — verdicts below. |
+| 2026-11-28 | `server/utils/safe-json.test.ts` | `server/utils/safe-json.ts` | 25 | 25 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/safe-json-b12-2026-11-28.html`; 5 cases (4 before). Baseline 92.00% → 100%. No survivors. |
 
 ### `context-manager.ts` survivor verdicts (2026-11-24)
 
@@ -346,6 +352,19 @@ The last two risk services. `analysis/services/workspace.service` was at 41.07% 
 `where` clause branches and the detail query were asserted loosely; 10 → 16 cases.
 
 No survivors in either campaign. Nothing to classify.
+
+### `pagination`, `search`, `hash`, `email-guard`, `sanitize-payload` (2026-11-28)
+
+M2 batches 1–2. `pagination` and `search` were the shared list/search primitives; `hash` is the API
+key integrity gate; `email-guard` and `sanitize-payload` are the two normalisation/redaction helpers
+every log line and stored email passes through. No source edits; every strengthening has a red proof.
+
+| area | survivors | verdict |
+| --- | --- | --- |
+| `pagination` (5) | `52:7` ×3, `52:28`, `174:11` | equivalent: `Date \| undefined` comparisons are `NaN`/`false`, both call sites coerce `null` via Zod first, and `getPaginationMeta` copies `search` unconditionally so `{ search: undefined }` equals the omitted key. |
+| `hash` (4) | `34:5`, `11:19` ×2, `66:27` | equivalent: any non-45 key yields a non-8-char checksum slice, the one-sided anchors accept the same 8-char slice, and `hashValue` ignores unknown mode entries. |
+| `email-guard` (5) | `23:23`, `23:35`, `55:7`, `78:5`, `10:3` | equivalent/unreachable: a trailing `@` already yields `local@`, `lastIndexOf === length+1` is impossible, `split` always returns `parts[0]`, `Set.includes` is false for non-strings, and `googlemail.com` is rewritten before the Set lookup. |
+| `sanitize-payload` (27) | `50:*` (3), bigint (6), `81:24`, `128:7`, `157:24`, `179:18`, `record.data` pre-pass (14) | equivalent/redundant: the `includes("gh")` guard only skips a no-op replace, `safeJsonClone` stringifies bigint itself, the key literal is not sensitive, `null` is caught one level up, and the pre-pass duplicates the generic traversal (removal would delete 14 mutants). |
 
 ## How to add a row
 

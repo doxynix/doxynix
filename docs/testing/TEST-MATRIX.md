@@ -35,17 +35,15 @@ Generated 2026-11-28 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/features/agent/model/history-window.test.ts` | `apps/web/src/features/agent/model/history-window.ts` | 15 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/features/agent/model/tool-context.test.ts` | `apps/web/src/features/agent/model/tool-context.ts` | 11 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/features/agent/ui/agent-stack-trace.test.ts` | — | 2 | N/A | N/A | N/A (not run) | N/A
-| `apps/web/src/features/agent/ui/agent.motion.test.ts` | — | 4 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/features/auth/model/magic-link.test.ts` | `apps/web/src/features/auth/model/magic-link.ts` | 3 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/features/auth/model/two-factor-code.test.ts` | `apps/web/src/features/auth/model/two-factor-code.ts` | 3 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/features/high-five/model/high-five-filters.test.ts` | `apps/web/src/features/high-five/model/high-five-filters.ts` | 6 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/features/manage-subscription/model/usage-forecast.test.ts` | `apps/web/src/features/manage-subscription/model/usage-forecast.ts` | 12 | 98.3% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/features/notifications/model/notification-cache.test.ts` | `apps/web/src/features/notifications/model/notification-cache.ts` | 5 | 30.0% | 16.7% | N/A (not run) | N/A
-| `apps/web/src/features/notifications/ui/notifications-header.test.ts` | — | 1 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/features/notifications/ui/notifications-header.test.ts` | — | 6 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/features/repo-analytics/model/dashboard-parsers.test.ts` | `apps/web/src/features/repo-analytics/model/dashboard-parsers.ts` | 4 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/features/repo-code-viewer/model/repo-code-view.test.ts` | `apps/web/src/features/repo-code-viewer/model/repo-code-view.ts` | 5 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/features/repo-docs-viewer/model/floating-card-stats.test.ts` | `apps/web/src/features/repo-docs-viewer/model/floating-card-stats.ts` | 4 | 100.0% | 100.0% | N/A (not run) | N/A
-| `apps/web/src/features/repo-docs-viewer/ui/repo-docs-content.motion.test.ts` | — | 3 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/features/repo-map/model/match-repo-map-nodes.test.ts` | `apps/web/src/features/repo-map/model/match-repo-map-nodes.ts` | 9 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/features/repo-map/model/node-connections.test.ts` | `apps/web/src/features/repo-map/model/node-connections.ts` | 9 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/features/repo-map/model/repo-map-hover.test.ts` | `apps/web/src/features/repo-map/model/repo-map-hover.ts` | 11 | 96.3% | 96.7% | N/A (not run) | N/A
@@ -58,8 +56,9 @@ Generated 2026-11-28 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/features/repo-setup/model/realtime-parsers.test.ts` | `apps/web/src/features/repo-setup/model/realtime-parsers.ts` | 7 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/features/repo-setup/model/terminal-logs.test.ts` | `apps/web/src/features/repo-setup/model/terminal-logs.ts` | 17 | 100.0% | 97.4% | N/A (not run) | N/A
 | `apps/web/src/features/repo/model/file-diff.test.ts` | `apps/web/src/features/repo/model/file-diff.ts` | 4 | 100.0% | 100.0% | N/A (not run) | N/A
-| `apps/web/src/features/repo/ui/repo-filters.test.ts` | — | 1 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/features/repo/ui/repo-filters.test.ts` | — | 6 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/features/settings/model/profile/avatar-utils.test.ts` | `apps/web/src/features/settings/model/profile/avatar-utils.ts` | 16 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/features/workspace/ui/invite-member-dialog.test.ts` | — | 7 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/features/workspace/ui/workspace-members-page.test.ts` | — | 3 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/instrumentation-client.test.ts` | `apps/web/src/instrumentation-client.ts` | 4 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/sentry.edge.config.test.ts` | — | 4 | N/A | N/A | N/A (not run) | N/A
@@ -291,18 +290,18 @@ Generated 2026-11-28 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/modules/workspaces/workspace.service.test.ts` | `apps/web/src/server/modules/workspaces/workspace.service.ts` | 58 | 100.0% | 100.0% | 373 / 8 / 0 | 381 total
 | `apps/web/src/server/utils/admin-access.test.ts` | `apps/web/src/server/utils/admin-access.ts` | 15 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/utils/call.usage.test.ts` | — | 2 | N/A | N/A | N/A (not run) | N/A
-| `apps/web/src/server/utils/email-guard.test.ts` | `apps/web/src/server/utils/email-guard.ts` | 8 | 60.5% | 57.1% | N/A (not run) | N/A
+| `apps/web/src/server/utils/email-guard.test.ts` | `apps/web/src/server/utils/email-guard.ts` | 19 | 100.0% | 100.0% | 109 / 5 / 0 | 117 total
 | `apps/web/src/server/utils/handle-error.test.ts` | `apps/web/src/server/utils/handle-error.ts` | 18 | 100.0% | 92.8% | N/A (not run) | N/A
-| `apps/web/src/server/utils/hash.test.ts` | `apps/web/src/server/utils/hash.ts` | 15 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/utils/hash.test.ts` | `apps/web/src/server/utils/hash.ts` | 18 | 100.0% | 100.0% | 50 / 4 / 0 | 54 total
 | `apps/web/src/server/utils/language-metadata.test.ts` | `apps/web/src/server/utils/language-metadata.ts` | 3 | 96.3% | 88.9% | N/A (not run) | N/A
 | `apps/web/src/server/utils/optimizers.test.ts` | `apps/web/src/server/utils/optimizers.ts` | 16 | 94.0% | 88.6% | 139 / 73 / N/A | 236 total
-| `apps/web/src/server/utils/pagination.test.ts` | `apps/web/src/server/utils/pagination.ts` | 21 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/utils/pagination.test.ts` | `apps/web/src/server/utils/pagination.ts` | 28 | 100.0% | 100.0% | 150 / 5 / 0 | 155 total
 | `apps/web/src/server/utils/path-operations.test.ts` | `apps/web/src/server/utils/path-operations.ts` | 10 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/utils/request-context.test.ts` | `apps/web/src/server/utils/request-context.ts` | 17 | 85.5% | 85.1% | N/A (not run) | N/A
 | `apps/web/src/server/utils/request-memo.test.ts` | `apps/web/src/server/utils/request-memo.ts` | 7 | 100.0% | 100.0% | N/A (not run) | N/A
-| `apps/web/src/server/utils/safe-json.test.ts` | `apps/web/src/server/utils/safe-json.ts` | 4 | 92.3% | 91.7% | N/A (not run) | N/A
-| `apps/web/src/server/utils/sanitize-payload.test.ts` | `apps/web/src/server/utils/sanitize-payload.ts` | 22 | 92.5% | 87.1% | N/A (not run) | N/A
-| `apps/web/src/server/utils/search.test.ts` | `apps/web/src/server/utils/search.ts` | 5 | 94.4% | 83.3% | N/A (not run) | N/A
+| `apps/web/src/server/utils/safe-json.test.ts` | `apps/web/src/server/utils/safe-json.ts` | 5 | 100.0% | 100.0% | 25 / 0 / 0 | 25 total
+| `apps/web/src/server/utils/sanitize-payload.test.ts` | `apps/web/src/server/utils/sanitize-payload.ts` | 35 | 100.0% | 100.0% | 185 / 27 / 0 | 212 total
+| `apps/web/src/server/utils/search.test.ts` | `apps/web/src/server/utils/search.ts` | 12 | 100.0% | 100.0% | 42 / 0 / 0 | 42 total
 | `apps/web/src/server/utils/ua-parser.test.ts` | `apps/web/src/server/utils/ua-parser.ts` | 2 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/server/utils/with-api-handler.test.ts` | `apps/web/src/server/utils/with-api-handler.ts` | 11 | 94.1% | 86.7% | N/A (not run) | N/A
 | `apps/web/src/shared/config/motion.test.ts` | `apps/web/src/shared/config/motion.ts` | 11 | 100.0% | 100.0% | N/A (not run) | N/A
@@ -346,13 +345,7 @@ Generated 2026-11-28 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/shared/lib/size-format.test.ts` | `apps/web/src/shared/lib/size-format.ts` | 4 | 100.0% | 100.0% | 24 / 2 / 0 | 26 total
 | `apps/web/src/shared/lib/theme-transition.test.ts` | `apps/web/src/shared/lib/theme-transition.ts` | 6 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/shared/lib/url-state.test.ts` | `apps/web/src/shared/lib/url-state.ts` | 8 | 92.8% | 92.3% | N/A (not run) | N/A
-| `apps/web/src/shared/ui/core/animated-circular-progress-bar.motion.test.ts` | — | 3 | N/A | N/A | N/A (not run) | N/A
-| `apps/web/src/shared/ui/core/button.motion.test.ts` | — | 3 | N/A | N/A | N/A (not run) | N/A
-| `apps/web/src/shared/ui/core/input-otp.motion.test.ts` | — | 2 | N/A | N/A | N/A (not run) | N/A
-| `apps/web/src/shared/ui/core/sheet.motion.test.ts` | — | 4 | N/A | N/A | N/A (not run) | N/A
-| `apps/web/src/shared/ui/core/sidebar.motion.test.ts` | — | 2 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/shared/ui/core/tooltip.motion.test.ts` | — | 3 | N/A | N/A | N/A (not run) | N/A
-| `apps/web/src/shared/ui/kit/copy-button.motion.test.ts` | — | 3 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/shared/ui/visuals/marquee.motion.test.ts` | — | 2 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/shared/ui/visuals/text-animate.variants.test.ts` | `apps/web/src/shared/ui/visuals/text-animate.variants.ts` | 7 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/widgets/dashboard/model/date-range.test.ts` | `apps/web/src/widgets/dashboard/model/date-range.ts` | 18 | 95.0% | 88.9% | N/A (not run) | N/A

@@ -10,10 +10,12 @@ and survivor verdicts).
 - **Goal**: make tests tell the truth (fail when the behaviour regresses), remove tests that only
   decorate, cover files that have no tests, and add UI/e2e where silent breakage hides. Not chasing
   100% coverage or 100% mutation score.
-- **Right now**: M1 is **closed** — batch 10 finished the risk list with `analysis/services/workspace`
-  **100.00%** (56/56) and `admin-review.service` **100.00%** (82/82); every survivor in every
-  campaign is classified. Next options are M2 (lower-value mutation files), U1 (RTL depth),
-  V1 (visual baselines) or E1 (e2e journeys) — see `ROADMAP.md`.
+- **Right now**: work is committed on `test/dxnx-315-harden-test-suite` (Linear **DXNX-315**), 10
+  commits after the gate went green. M1 is closed; M2 batch 1 (`pagination`, `search`, `hash`) is
+  committed; M2 batch 2 (`email-guard`, `sanitize-payload`, `safe-json`) is running; U1 RTL depth
+  (`notifications-header`, `repo-filters`, `invite-member-dialog`, `tooltip`) is done and committed.
+  P4 motion gates are in `check-styles` with red proofs. Next: finish M2, then V1 (first screenshot)
+  and E1 (sign-in + connect-repo).
 - **Last finished**: the persistence-debt integration trio (real unique index, `saveResults`
   transaction, 5000-comment cap; integration 41/245), then batch 9 — `file-actions` 100%,
   `workspace-search` 93.14%, `pr-comments` 100%. Before that: batch 8 — `docs` 100%,
@@ -92,12 +94,12 @@ Coverage is a map, not a target. There is no threshold, and none will be added.
 
 | Metric | Value |
 | --- | --- |
-| Unit (`apps/web`) | 351 files / 3703 tests green |
+| Unit (`apps/web`) | 340 files / 3745 tests green |
 | Integration | 41 files / 245 tests green (serial) |
 | `packages/cli` / `packages/shared` | 42 / 289 · 4 / 17 green |
 | Ledger | 80 FIXED · 0 CONFIRMED · 1 UNVERIFIED · 2 REFUTED |
-| Coverage (unit only) | 70.26% lines · 68.80% branches (statements 70.15%, functions 65.94%) |
-| Branch-untouched files (unit only) | 88 (union with integration not recomputed) |
+| Coverage (unit only) | 70.46% lines · 69.06% branches (statements 70.35%, functions 66.10%) |
+| Branch-untouched files (unit only) | 87 (union with integration not recomputed) |
 | Stryker (size-format) | 92.31% MSI (2 equivalent survivors) |
 | Stryker (context-manager) | 96.42% MSI (9 equivalent + 2 unreachable survivors documented) |
 | Stryker (pr-webhook-handler) | 76.85% MSI (20 unasserted diagnostic logs + 5 equivalent/unreachable documented) |
@@ -131,6 +133,12 @@ Coverage is a map, not a target. There is no threshold, and none will be added.
 | Stryker (pr-comments.service) | 100.00% MSI (149 killed / 0 survived / 0 no-cov; 51.68 → 100) |
 | Stryker (analysis workspace.service) | 100.00% MSI (56 killed / 0 survived / 0 no-cov; 41.07 → 100) |
 | Stryker (admin-review.service) | 100.00% MSI (82 killed / 0 survived / 0 no-cov; 68.29 → 100) |
+| Stryker (pagination) | 96.77% MSI (150 killed / 5 survived / 0 no-cov; 5 equivalents; 61.29 → 96.77) |
+| Stryker (search) | 100.00% MSI (42 killed / 0 survived / 0 no-cov; 69.05 → 100) |
+| Stryker (hash) | 92.59% MSI (50 killed / 4 survived / 0 no-cov; 4 equivalents; 92.59 → 92.59) |
+| Stryker (email-guard) | 95.73% MSI (109 killed + 3 timeouts / 5 survived / 0 no-cov; 5 equivalents; 46.15 → 95.73) |
+| Stryker (sanitize-payload) | 87.26% MSI (185 killed / 27 survived / 0 no-cov; 27 equivalents/redundant; 69.34 → 87.26) |
+| Stryker (safe-json) | 100.00% MSI (25 killed / 0 survived / 0 no-cov; 92.00 → 100) |
 | Placement scan | 430 files: 368 OK, 23 source-grep, 20 db-arg, 16 heavy-mock, 1 real-db |
 
 ## Plan
@@ -436,13 +444,26 @@ survived/no-cov, MSI and where the report lives. A row without a saved report is
       Remaining for E1: the real-scroll check of `public-header` in a browser (contract test covers
       the reduced-motion branch only).
 
+- [x] **U1 (first pass)** — RTL depth: `notifications-header` 1 → 6 cases (reset payload/disabled
+      matrix, per-tab counts, empty-bucket guard, read/all URL mapping), `repo-filters` 1 → 6
+      (reset keys, status/visibility/sort payloads and `page: null`), new `invite-member-dialog`
+      7 cases (open request, disabled-until-address, send/clear/toast, forwardable link, retry,
+      Escape reset) and `tooltip` rewritten from source-grep to a real Radix jsdom test (299/300 ms
+      default, caller delay, transform-origin). Every case has a recorded red proof.
+- [x] **M2 batch 1** — `pagination` 61.29% → **96.77%** (5 equivalents), `search` 69.05% → **100%**,
+      `hash` 92.59% (4 equivalents, incl. the `length`/anchor redundancy and the unknown-hash-mode
+      sentinel). Reports `pagination-b11`, `search-b11`, `hash-b11`.
+- [x] **DXNX-315 / branch** — Linear issue created, branch `test/dxnx-315-harden-test-suite`, ten
+      commits: CLI fix, CLI/shared test hardening, scoped mutation config, web suite, M2 batch 1,
+      motion gates, dead-code refactor, docs/audit, Next config. `validate` green on the committed tree.
+
 ## In progress
 
-- [ ] **M2 queue (3 files per batch, serial mutation lane)** — 25/25 `.service.ts` done; 4/78
+- [ ] **M2 queue (3 files per batch, serial mutation lane)** — 25/25 `.service.ts` done; 10/78
       `utils`+`shared/lib` done. Order:
-      1. `pagination`, `search`, `hash` *(running)*
-      2. `email-guard`, `sanitize-payload`, `safe-json`
-      3. `handle-error`, `access-revocation`, `admin-access`
+      1. ~~`pagination`, `search`, `hash`~~ — done, committed
+      2. ~~`email-guard`, `sanitize-payload`, `safe-json`~~ — done, committed
+      3. `handle-error`, `access-revocation`, `admin-access` *(next)*
       4. `request-memo`, `request-context`, `redis`
       5. `string-utils`, `path-operations`, `ua-parser`
       6. `shared/lib/proxy-routing`, `public-routes`, `safe-redirect`
@@ -499,6 +520,18 @@ Suggested commit split (not executed — the owner asked for no commits):
       constraint by its SQL name (`repos_github_id_workspace_id_key`), so `handlePrismaError` falls
       through to `defaultConflict` ("You have already added this repository"). Measured by the new
       integration test; decide whether to keep the generic copy or match the SQL name explicitly.
+- [ ] `sanitize-payload.maskSensitiveFields` is not side-effect free: the clone is shallow
+      (`{ ...data }` / `[...data]`) and `traverse` assigns into nested records, so a caller's
+      `input.outer.secret` is rewritten to `[ENCRYPTED_MASKED]`. The only current caller passes the
+      fresh `sanitizePayload` clone, so it is latent, not a live leak.
+- [ ] `email-guard.validateEmailSafety` sends an empty domain to `resolveMx("")` for `"user@"`
+      instead of returning `invalid_format`, and `"a@b@c.com"` uses the *second* `@` as the domain.
+      No security impact; report-only.
+- [ ] Redundant code found while classifying equivalents (safe to delete, would remove mutants):
+      bigint branches shadowed by `safeJsonClone`, the whole `record.data` pre-pass in
+      `maskSensitiveFields`, the `googlemail.com` Set entry (rewritten before lookup), the
+      unreachable `parts[0] == null` check, the no-op `includes("gh")` guard, and the redundant
+      `typeof err.code === "string"` check.
 
 ## Backlog, in priority order
 
