@@ -25,7 +25,7 @@ describe("assertAdminSecondFactor", () => {
   it("no longer accepts a `banned` field, so the dead branch cannot quietly come back", () => {
     expect(() =>
       assertAdminSecondFactor({
-        // @ts-expect-error the input type must reject `banned`; if the field returns this stops being an error and the build fails
+        // @ts-expect-error -- must stay a type error; if `banned` returns, this directive becomes unused and the build fails
         banned: true,
         passkeyCount: 1,
         twoFactorEnabled: true,

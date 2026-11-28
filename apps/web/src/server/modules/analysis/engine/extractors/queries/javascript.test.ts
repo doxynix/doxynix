@@ -43,6 +43,18 @@ describe("javascriptQuerySpec", () => {
         } finally {
           query.delete();
         }
+
+        const routeQuery = new Query(language, javascriptQuerySpec.routes);
+        try {
+          const paths = routeQuery
+            .captures(tree.rootNode)
+            .filter((capture) => capture.name === "route.path")
+            .map((capture) => capture.node.text);
+
+          expect(paths).toEqual(["/x"]);
+        } finally {
+          routeQuery.delete();
+        }
       } finally {
         tree.delete();
       }

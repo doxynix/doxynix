@@ -27,7 +27,7 @@ describe("array-utils", () => {
 
     it("should return all items when limit is not a number", () => {
       const paths = ["/a", "/b"];
-      // @ts-expect-error - testing invalid type
+      // @ts-expect-error -- runtime guard: non-number limit must fall back; the type must keep rejecting it
       expect(uniquePaths(paths, "invalid")).toEqual(["/a", "/b"]);
       expect(uniquePaths(paths, undefined)).toEqual(["/a", "/b"]);
     });

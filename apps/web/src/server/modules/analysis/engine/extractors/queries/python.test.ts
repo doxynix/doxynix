@@ -60,6 +60,22 @@ describe("pythonQuerySpec", () => {
         } finally {
           importQuery.delete();
         }
+
+        const routeQuery = new Query(language, pythonQuerySpec.routes);
+        try {
+          const captures = routeQuery.captures(tree.rootNode);
+          const routes = captures
+            .filter((capture) => capture.name === "route.path")
+            .map((capture) => capture.node.text);
+          const methods = captures
+            .filter((capture) => capture.name === "route.method")
+            .map((capture) => capture.node.text);
+
+          expect(routes).toEqual(["/x"]);
+          expect(methods).toEqual(["get"]);
+        } finally {
+          routeQuery.delete();
+        }
       } finally {
         tree.delete();
       }

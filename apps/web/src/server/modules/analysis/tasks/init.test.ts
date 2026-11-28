@@ -1,6 +1,3 @@
-import { readFileSync } from "node:fs";
-
-import { join } from "pathe";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 type HookArgs = { ctx: { run: { id: string } }; next: () => Promise<void> };
@@ -63,9 +60,9 @@ vi.mock("@trigger.dev/sdk", () => ({
   },
 }));
 
-import { getTaskPrisma } from "./init";
+import { trackServerEvent } from "@/server/core/posthog-events";
 
-const source = readFileSync(join(import.meta.dirname, "init.ts"), "utf8");
+import { getTaskPrisma } from "./init";
 
 function hook(name: string): Hook {
   const handler = mocks.handlers[name];
@@ -76,6 +73,8 @@ function hook(name: string): Hook {
 }
 
 const runCtx = () => ({ run: { id: "run_test" } });
+
+const taskCtx = () => ({ run: { id: "run_test" }, task: { id: "analyze-repo" } });
 
 const nextMock = () => vi.fn(async () => {});
 
@@ -132,27 +131,88 @@ describe("prisma connection manager middleware", () => {
 });
 
 describe("analysis task reliability analytics", () => {
-  it("covers every platform lifecycle hook", () => {
-    expect(source).toContain("tasks.onComplete");
-    expect(source).toContain("tasks.onCancel");
-    expect(source).toContain("tasks.onFailure");
+  beforeEach(() => {
+    vi.mocked(trackServerEvent).mockClear();
   });
 
-  it("distinguishes platform failures from in-task failures", () => {
-    expect(source).toContain('source: "platform"');
+  it("registers a handler for every platform lifecycle hook", () => {
+    // breaks when: a tasks.on* registration is removed from init.ts.
+    expect(() => hook("onComplete")).not.toThrow();
+    expect(() => hook("onCancel")).not.toThrow();
+    expect(() => hook("onFailure")).not.toThrow();
   });
 
-  it("labels each platform trigger distinctly", () => {
-    expect(source).toContain('"task_timeout"');
-    expect(source).toContain('"manual_cancel"');
-    expect(source).toContain('"platform_failure"');
+  it("labels a cancelled run as a platform failure", async () => {
+    await hook("onCancel")({
+      ctx: { run: { id: "run_test" }, task: { id: "unrelated" } },
+      next: nextMock(),
+      payload: {},
+    } as never);
+
+    expect(vi.mocked(trackServerEvent)).toHaveBeenCalledWith(
+      "repo_analysis_failed",
+      expect.objectContaining({
+        analysis_id: null,
+        duration_ms: null,
+        source: "platform",
+        stage: "unrelated",
+        trigger: "manual_cancel",
+      }),
+      undefined,
+    );
   });
 
-  it("never forwards the raw error text to analytics", () => {
-    expect(source).not.toMatch(/trackServerEvent\([^)]*errorMsg/);
+  it("labels each platform trigger distinctly", async () => {
+    // breaks when: a hook reports another hook's trigger (e.g. onComplete sends "timeout").
+    await hook("onComplete")({
+      ctx: taskCtx(),
+      payload: {},
+      result: { error: new Error("boom"), ok: false },
+    } as never);
+
+    await hook("onCancel")({
+      ctx: taskCtx(),
+      payload: {},
+    } as never);
+
+    await hook("onFailure")({
+      ctx: taskCtx(),
+      error: new Error("boom"),
+      payload: {},
+    } as never);
+
+    const triggers = vi
+      .mocked(trackServerEvent)
+      .mock.calls.map(([, properties]) => properties?.trigger);
+
+    expect(triggers).toEqual(["task_timeout", "manual_cancel", "platform_failure"]);
   });
 
-  it("reports a null duration rather than zero for platform failures", () => {
-    expect(source).toContain("duration_ms: null");
+  it("never forwards the raw error text to analytics", async () => {
+    // breaks when: the formatted error message is added to the platform failure payload.
+    await hook("onFailure")({
+      ctx: taskCtx(),
+      error: new Error("secret-marker-123"),
+      payload: {},
+    } as never);
+
+    expect(JSON.stringify(vi.mocked(trackServerEvent).mock.calls)).not.toContain(
+      "secret-marker-123",
+    );
+  });
+
+  it("reports a null duration rather than zero for platform failures", async () => {
+    // breaks when: duration_ms becomes 0, which skews the platform failure averages.
+    await hook("onFailure")({
+      ctx: taskCtx(),
+      error: new Error("boom"),
+      payload: {},
+    } as never);
+
+    expect(vi.mocked(trackServerEvent)).toHaveBeenCalledWith(
+      "repo_analysis_failed",
+      expect.objectContaining({ duration_ms: null }),
+      undefined,
+    );
   });
 });

@@ -107,14 +107,16 @@ describe("buildNodeExplainPayloadFromContext", () => {
   });
 
   it("limits sourcePaths to 8 unique paths and deduplicates", () => {
+    const paths = Array.from({ length: 12 }, (_, index) => `src/f${index}.ts`);
+
     const payload = buildNodeExplainPayloadFromContext(
-      makeContext(),
+      makeContext({ allInterestingPaths: paths }),
       null,
-      "file:src/app.ts",
+      "group:src",
       makeDrilldown(),
     );
 
-    expect(payload?.sourcePaths).toEqual(["src/app.ts"]);
+    expect(payload?.sourcePaths).toEqual(paths.slice(0, 8));
   });
 
   it("returns null for a node outside interesting paths", () => {

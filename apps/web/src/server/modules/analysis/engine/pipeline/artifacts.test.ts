@@ -112,8 +112,29 @@ describe("buildRepositoryArtifacts", () => {
 
     const artifacts = buildRepositoryArtifacts(params);
 
-    expect(artifacts.facts.length).toBeGreaterThan(0);
-    expect(artifacts.findings.length).toBeGreaterThanOrEqual(0);
-    expect(artifacts.facts[0]?.title).toBeTruthy();
+    expect(artifacts.facts.map((fact) => fact.id)).toEqual([
+      "codebase-shape",
+      "configuration-inventory",
+      "analysis-coverage",
+      "entrypoints",
+      "dependency-cycles",
+      "primary-architecture-contour",
+      "api-surface",
+      "ownership-distribution",
+    ]);
+    expect(artifacts.facts.find((fact) => fact.id === "ownership-distribution")?.detail).toBe(
+      "alice currently owns about 70% of visible contribution share.",
+    );
+
+    const ownership = artifacts.findings.find(
+      (finding) => finding.id === "ownership-concentration",
+    );
+    expect(ownership).toMatchObject({
+      score: 100,
+      severity: "CRITICAL",
+      summary: "Bus factor is 2, with visible ownership concentrated around alice.",
+    });
+    // docDensity 20 + entrypoints present + no configs = 15, below the onboarding threshold.
+    expect(artifacts.findings.some((finding) => finding.id === "onboarding-friction")).toBe(false);
   });
 });

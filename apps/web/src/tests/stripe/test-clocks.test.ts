@@ -39,6 +39,7 @@ async function advanceClock(clockId: string, seconds: number): Promise<void> {
 }
 
 async function provisionWorkspace(options: { clockId: string; paymentMethod: string }) {
+  const startedAt = new Date();
   const email = `stripe-suite-${Date.now()}@test.com`;
   const user = await prisma.user.create({ data: { email, name: "Stripe Suite" } });
   const workspaceId = await createPersonalWorkspace(user.id, user.name);
@@ -64,7 +65,7 @@ async function provisionWorkspace(options: { clockId: string; paymentMethod: str
     },
   });
 
-  return { customerId: customer.id, userId: user.id, workspaceId };
+  return { customerId: customer.id, startedAt, userId: user.id, workspaceId };
 }
 
 async function startSubscription(customerId: string, quantity = 1): Promise<string> {
@@ -77,22 +78,39 @@ async function startSubscription(customerId: string, quantity = 1): Promise<stri
   return subscription.id;
 }
 
-async function waitForEvent(predicate: { type: string }, timeoutMs = 120_000): Promise<void> {
+async function waitForEvent(
+  predicate: { type: string },
+  fixture: { customerId: string; startedAt: Date },
+  timeoutMs = 120_000,
+): Promise<void> {
   const deadline = Date.now() + timeoutMs;
 
   while (Date.now() < deadline) {
-    const event = await prisma.billingEvent.findFirst({
-      where: { status: "PROCESSED", type: predicate.type },
-    });
+    // Scoped to this test's own Stripe customer: a global `type` match would accept an event left
+    // behind by an earlier scenario and return before this fixture ever processed anything. The
+    // payload is the only column that links an event to a workspace (BillingEvent has no
+    // workspaceId), and the session is far below the payload-purge window.
+    const events = await prisma.$queryRaw<Array<{ id: string }>>`
+      SELECT id
+      FROM billing_events
+      WHERE status = 'PROCESSED'
+        AND type = ${predicate.type}
+        AND received_at >= ${fixture.startedAt}
+        AND (
+          payload->'data'->'object'->>'customer' = ${fixture.customerId}
+          OR payload->'data'->'object'->'customer'->>'id' = ${fixture.customerId}
+        )
+      LIMIT 1
+    `;
 
-    if (event != null) {
+    if (events.length > 0) {
       return;
     }
 
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
 
-  throw new Error(`Timed out waiting for processed ${predicate.type}`);
+  throw new Error(`Timed out waiting for processed ${predicate.type} on ${fixture.customerId}`);
 }
 
 async function entitlementOf(workspaceId: string) {
@@ -105,7 +123,7 @@ describe.skipIf(!HAS_SANDBOX_CREDENTIALS)("stripe sandbox test clocks", () => {
     const fixture = await provisionWorkspace({ clockId, paymentMethod: "pm_card_visa" });
     await startSubscription(fixture.customerId);
 
-    await waitForEvent({ type: "customer.subscription.updated" });
+    await waitForEvent({ type: "customer.subscription.updated" }, fixture);
 
     const entitlement = await entitlementOf(fixture.workspaceId);
 
@@ -118,20 +136,22 @@ describe.skipIf(!HAS_SANDBOX_CREDENTIALS)("stripe sandbox test clocks", () => {
     const fixture = await provisionWorkspace({ clockId, paymentMethod: "pm_card_visa" });
     const subscriptionId = await startSubscription(fixture.customerId);
 
-    await waitForEvent({ type: "customer.subscription.updated" });
+    await waitForEvent({ type: "customer.subscription.updated" }, fixture);
     const before = await prisma.billingSubscription.findUnique({
       where: { externalSubscriptionId: subscriptionId },
     });
 
     await advanceClock(clockId, 31 * DAY_SECONDS);
-    await waitForEvent({ type: "invoice.paid" });
+    await waitForEvent({ type: "invoice.paid" }, fixture);
 
     const after = await prisma.billingSubscription.findUnique({
       where: { externalSubscriptionId: subscriptionId },
     });
 
+    expect(before?.activatedAt).toBeInstanceOf(Date);
+    expect(after).not.toBeNull();
+    expect(after?.activatedAt).toBeInstanceOf(Date);
     expect(after?.activatedAt).toEqual(before?.activatedAt);
-    expect(after?.activatedAt).not.toBeNull();
   });
 
   it("moves to GRACE for seven days and then SUSPENDED without extending on retries", async () => {
@@ -143,7 +163,7 @@ describe.skipIf(!HAS_SANDBOX_CREDENTIALS)("stripe sandbox test clocks", () => {
     const subscriptionId = await startSubscription(fixture.customerId);
 
     await advanceClock(clockId, 31 * DAY_SECONDS);
-    await waitForEvent({ type: "invoice.payment_failed" });
+    await waitForEvent({ type: "invoice.payment_failed" }, fixture);
 
     const first = await prisma.billingSubscription.findUnique({
       where: { externalSubscriptionId: subscriptionId },
@@ -158,7 +178,7 @@ describe.skipIf(!HAS_SANDBOX_CREDENTIALS)("stripe sandbox test clocks", () => {
     await advanceClock(clockId, (GRACE_DAYS + 1) * DAY_SECONDS);
     const entitlement = await entitlementOf(fixture.workspaceId);
 
-    expect(graceEndsAt).not.toBeNull();
+    expect(graceEndsAt).toBeInstanceOf(Date);
     expect(second?.graceEndsAt).toEqual(graceEndsAt);
     expect(entitlement?.accessState).toBe("SUSPENDED");
   });
@@ -172,7 +192,7 @@ describe.skipIf(!HAS_SANDBOX_CREDENTIALS)("stripe sandbox test clocks", () => {
     const subscriptionId = await startSubscription(fixture.customerId);
 
     await advanceClock(clockId, 31 * DAY_SECONDS);
-    await waitForEvent({ type: "invoice.payment_failed" });
+    await waitForEvent({ type: "invoice.payment_failed" }, fixture);
 
     await sandboxStripe().customers.update(fixture.customerId, {
       invoice_settings: { default_payment_method: "pm_card_visa" },
@@ -189,7 +209,7 @@ describe.skipIf(!HAS_SANDBOX_CREDENTIALS)("stripe sandbox test clocks", () => {
       await sandboxStripe().invoices.pay(openInvoice.id);
     }
 
-    await waitForEvent({ type: "invoice.paid" });
+    await waitForEvent({ type: "invoice.paid" }, fixture);
 
     const entitlement = await entitlementOf(fixture.workspaceId);
     const subscription = await prisma.billingSubscription.findUnique({
@@ -205,7 +225,7 @@ describe.skipIf(!HAS_SANDBOX_CREDENTIALS)("stripe sandbox test clocks", () => {
     const fixture = await provisionWorkspace({ clockId, paymentMethod: "pm_card_visa" });
     await startSubscription(fixture.customerId);
 
-    await waitForEvent({ type: "customer.subscription.updated" });
+    await waitForEvent({ type: "customer.subscription.updated" }, fixture);
 
     const upgrade = await changeSeats({
       actorUserId: fixture.userId,
@@ -231,17 +251,17 @@ describe.skipIf(!HAS_SANDBOX_CREDENTIALS)("stripe sandbox test clocks", () => {
     const fixture = await provisionWorkspace({ clockId, paymentMethod: "pm_card_visa" });
     const subscriptionId = await startSubscription(fixture.customerId);
 
-    await waitForEvent({ type: "customer.subscription.updated" });
+    await waitForEvent({ type: "customer.subscription.updated" }, fixture);
 
     // The Portal's cancellation is `cancel_at_period_end` on the subscription.
     await sandboxStripe().subscriptions.update(subscriptionId, { cancel_at_period_end: true });
-    await waitForEvent({ type: "customer.subscription.updated" });
+    await waitForEvent({ type: "customer.subscription.updated" }, fixture);
 
     const during = await entitlementOf(fixture.workspaceId);
     expect(during?.accessState).toBe("ACTIVE");
 
     await advanceClock(clockId, 31 * DAY_SECONDS);
-    await waitForEvent({ type: "customer.subscription.deleted" });
+    await waitForEvent({ type: "customer.subscription.deleted" }, fixture);
 
     const after = await entitlementOf(fixture.workspaceId);
     expect(after?.accessState).toBe("CANCELED");
@@ -252,7 +272,7 @@ describe.skipIf(!HAS_SANDBOX_CREDENTIALS)("stripe sandbox test clocks", () => {
     const fixture = await provisionWorkspace({ clockId, paymentMethod: "pm_card_visa" });
     await startSubscription(fixture.customerId);
 
-    await waitForEvent({ type: "customer.subscription.updated" });
+    await waitForEvent({ type: "customer.subscription.updated" }, fixture);
     const before = await entitlementOf(fixture.workspaceId);
 
     const charges = await sandboxStripe().charges.list({
@@ -263,7 +283,7 @@ describe.skipIf(!HAS_SANDBOX_CREDENTIALS)("stripe sandbox test clocks", () => {
 
     if (charge != null) {
       await sandboxStripe().refunds.create({ charge: charge.id });
-      await waitForEvent({ type: "charge.refunded" });
+      await waitForEvent({ type: "charge.refunded" }, fixture);
     }
 
     const after = await entitlementOf(fixture.workspaceId);
@@ -280,7 +300,7 @@ describe.skipIf(!HAS_SANDBOX_CREDENTIALS)("stripe sandbox test clocks", () => {
     const fixture = await provisionWorkspace({ clockId, paymentMethod: "pm_card_visa" });
     await startSubscription(fixture.customerId);
 
-    await waitForEvent({ type: "customer.subscription.updated" });
+    await waitForEvent({ type: "customer.subscription.updated" }, fixture);
 
     // The sandbox has no active tax registration for the test address, so finalization records a
     // TAX_LOCATION issue instead of collecting zero tax silently.
@@ -288,6 +308,11 @@ describe.skipIf(!HAS_SANDBOX_CREDENTIALS)("stripe sandbox test clocks", () => {
       where: { kind: "TAX_LOCATION", workspaceId: fixture.workspaceId },
     });
 
-    expect(issue == null || issue.severity === "CRITICAL").toBe(true);
+    expect(issue).not.toBeNull();
+    expect(issue).toMatchObject({
+      kind: "TAX_LOCATION",
+      severity: "CRITICAL",
+      workspaceId: fixture.workspaceId,
+    });
   });
 });

@@ -4,7 +4,7 @@ vi.mock("@/shared/config/env.server", () => ({
   PRISMA_FIELD_ENCRYPTION_HASH_SALT: "unit-test-salt",
 }));
 
-import { encryptString } from "./cipher";
+import { decryptString, encryptString } from "./cipher";
 import { fieldEncryptionExtension } from "./index";
 import { parseKey } from "./key-internal";
 
@@ -41,5 +41,6 @@ describe("fieldEncryptionExtension", () => {
     const value = encryptString("user@example.com", parsed.raw, parsed.fingerprint);
 
     expect(value.startsWith("v1.aesgcm256.")).toBe(true);
+    expect(decryptString(value, parsed.raw)).toBe("user@example.com");
   });
 });

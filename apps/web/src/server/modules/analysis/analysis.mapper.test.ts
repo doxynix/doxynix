@@ -740,8 +740,17 @@ describe("toBriefPanelInput / toInteractiveBriefNodePayloadInput / toExplainBase
     const structureNode = makeStructureNode();
 
     const brief = analysisMapper.toBriefPanelInput({ explain, structureNode });
-    expect(brief.explain).toEqual(analysisMapper.toExplainBase(explain));
-    expect(brief.structureNode).toEqual(analysisMapper.toStructureNodeBase(structureNode));
+    expect(brief.explain).toMatchObject({
+      confidence: "high",
+      role: "worker",
+      summary: ["summary"],
+      whyImportant: "why",
+    });
+    expect(brief.structureNode).toMatchObject({
+      canDrillDeeper: false,
+      edges: [],
+      node: { id: "file:src/a.ts", label: "a.ts", path: "src/a.ts" },
+    });
     expect(brief.structureNode.breadcrumbs).toEqual([{ id: "b1", label: "src", path: "src" }]);
   });
 

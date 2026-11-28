@@ -33,10 +33,12 @@ describe("dashboard prefetch input", () => {
     const to = new Date("2026-02-03T00:00:00.000Z");
     const query = { from: from.toISOString(), period: "7d", to: to.toISOString() };
 
+    // What `useQueryStates` hands the container for the same URL, built by the test rather than by
+    // the builder under test.
+    const client = { from, period: "7d" as const, to };
     const server = dashboardRangeInput(urlStateFromSearchParams(dashboardParsers, query));
-    const client = dashboardRangeInput(urlStateFromSearchParams(dashboardParsers, query));
 
-    expect(server).toEqual({ from, period: "7d", to });
+    expect(server).toEqual(client);
     expect(hash(server)).toBe(hash(client));
   });
 

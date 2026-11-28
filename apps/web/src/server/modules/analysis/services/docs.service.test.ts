@@ -1,19 +1,30 @@
 import { MessageCode } from "@doxynix/shared";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("next/cache", () => ({ unstable_cache: (fn: () => unknown) => fn }));
-vi.mock("@/shared/lib/shiki", () => ({ highlightCode: vi.fn(async () => ({ html: "" })) }));
+const { cacheMock, highlightMock } = vi.hoisted(() => ({
+  cacheMock: vi.fn((fn: () => unknown) => fn),
+  highlightMock: vi.fn(async () => ({ html: "" })),
+}));
+
+vi.mock("next/cache", () => ({ unstable_cache: cacheMock }));
+vi.mock("@/shared/lib/shiki", () => ({ highlightCode: highlightMock }));
 // The real pipeline loads every Shiki grammar, which costs seconds per call in a unit test.
 vi.mock("@/server/modules/analysis/services/markdown-to-html", () => ({
   markdownToHtml: vi.fn(async () => "<p>rendered</p>"),
 }));
 
 import type { DbClient } from "@/server/core/db";
+import { REDIS_CONFIG } from "@/server/utils/redis";
 
 import { analysisRepo } from "../analysis.repository";
 import { DocumentFormatter } from "../logic/section-graph-linker";
 import { markdownToHtml } from "../services/markdown-to-html";
-import { docsService } from "./docs.service";
+import {
+  docsService,
+  GetWithGraphLinksInput,
+  GetWithGraphLinksOutput,
+  PinAuditToDocsOutput,
+} from "./docs.service";
 
 const ANALYSIS_ID = "0195f000-0000-7000-8000-000000000001";
 const REPO_ID = "0195f000-0000-7000-8000-000000000002";
@@ -283,6 +294,7 @@ describe("docsService.getDocumentContent", () => {
     );
 
     expect(captured.documentWhere?.analysis).toStrictEqual({ id: ANALYSIS_ID });
+    expect(captured.documentWhere).not.toHaveProperty("path");
     expect(result.id).toBe("0195f000-0000-7000-8000-000000000003");
   });
 
@@ -292,6 +304,7 @@ describe("docsService.getDocumentContent", () => {
     await expect(
       docsService.getDocumentContent(db, REPO_ID, "README", "workspace-1", ANALYSIS_ID),
     ).rejects.toMatchObject({
+      code: "NOT_FOUND",
       messageCode: MessageCode.REPO_NOT_FOUND,
       publicMessage: "Repository not found",
     });
@@ -421,5 +434,272 @@ describe("docsService.pinAuditToDocs", () => {
     // The gate opens only once both reads are in flight, so a sequential body would hang.
     expect(order.sort()).toEqual(["analysis", "repo"]);
     expect(formatted.documentId).toBe("0195f000-0000-7000-8000-000000000004");
+  });
+});
+
+describe("docsService exported schemas", () => {
+  it("accepts the wire shape and rejects a non-uuid analysis id", () => {
+    expect(GetWithGraphLinksInput.safeParse(INPUT).success).toBe(true);
+    expect(GetWithGraphLinksInput.safeParse({ ...INPUT, analysisId: "not-a-uuid" }).success).toBe(
+      false,
+    );
+  });
+
+  it("parses a full output without stripping the documented fields", () => {
+    const output = GetWithGraphLinksOutput.parse({
+      content: "c",
+      createdAt: new Date("2026-01-01T00:00:00Z"),
+      id: ANALYSIS_ID,
+      path: null,
+      sections: [{ content: "s", graphNodeIds: ["n"], id: "sec", title: "T" }],
+      type: "README",
+      updatedAt: new Date("2026-01-02T00:00:00Z"),
+      version: "v1",
+    });
+
+    expect(output.id).toBe(ANALYSIS_ID);
+    expect(output.sections[0]).toStrictEqual({
+      content: "s",
+      graphNodeIds: ["n"],
+      id: "sec",
+      title: "T",
+    });
+    expect(PinAuditToDocsOutput.parse({ documentId: ANALYSIS_ID }).documentId).toBe(ANALYSIS_ID);
+  });
+});
+
+describe("docsService.getAvailableDocs missing repo", () => {
+  it("returns an empty list instead of throwing when the repo is gone", async () => {
+    const db = {} as unknown as DbClient;
+    const spy = vi.spyOn(analysisRepo, "getRepoDocsPayload").mockResolvedValueOnce(null);
+
+    await expect(docsService.getAvailableDocs(db, REPO_ID, "workspace-1")).resolves.toStrictEqual(
+      [],
+    );
+    spy.mockRestore();
+  });
+});
+
+describe("docsService.getDocumentContent path and cache", () => {
+  it("looks a document up by path without pinning an analysis", async () => {
+    const { captured, db } = makeDb(() => makeRow(EXPECTED_SELECT));
+
+    await docsService.getDocumentContent(
+      db,
+      REPO_ID,
+      "README",
+      "workspace-1",
+      ANALYSIS_ID,
+      "docs/README.md",
+    );
+
+    expect(captured.documentWhere).toStrictEqual({
+      path: "docs/README.md",
+      repo: { id: REPO_ID, workspaceId: "workspace-1" },
+      type: "README",
+    });
+  });
+
+  it("caches the rendered html by document id with a docs tag", async () => {
+    const { db } = makeDb(() => makeRow(EXPECTED_SELECT));
+
+    const result = await docsService.getDocumentContent(db, REPO_ID, "README", "workspace-1");
+
+    const docId = result.id;
+    expect(cacheMock).toHaveBeenCalledWith(expect.any(Function), [`doc-html-${docId}`], {
+      revalidate: false,
+      tags: ["docs", docId],
+    });
+    expect(result.html).toBe("<p>rendered</p>");
+    expect(result.raw).toBe(CONTENT);
+  });
+
+  it("answers DOCUMENT_NOT_FOUND when the row is missing", async () => {
+    const { db } = makeDb(() => null as never);
+
+    await expect(
+      docsService.getDocumentContent(db, REPO_ID, "README", "workspace-1"),
+    ).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      messageCode: MessageCode.DOCUMENT_NOT_FOUND,
+      publicMessage: "Document not found",
+    });
+  });
+});
+
+describe("docsService.getWithGraphLinks request shape", () => {
+  it("selects the seven columns and scopes the lookup to the repo and analysis", async () => {
+    const { captured, db } = makeDb((keys) => makeRow(keys));
+
+    await docsService.getWithGraphLinks(db, INPUT, "workspace-1");
+
+    expect(captured.documentSelect).toStrictEqual({
+      content: true,
+      createdAt: true,
+      id: true,
+      path: true,
+      type: true,
+      updatedAt: true,
+      version: true,
+    });
+    expect(captured.documentWhere).toStrictEqual({
+      analysisId: ANALYSIS_ID,
+      repo: { id: REPO_ID, workspaceId: "workspace-1" },
+      type: "README",
+    });
+  });
+
+  it("answers DOCUMENT_NOT_FOUND for a missing document", async () => {
+    const { db } = makeDb(() => null as never);
+
+    await expect(docsService.getWithGraphLinks(db, INPUT, "workspace-1")).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      messageCode: MessageCode.DOCUMENT_NOT_FOUND,
+      publicMessage: "Document not found",
+    });
+  });
+});
+
+describe("docsService.highlightFile", () => {
+  it("lowercases the extension and asks the highlighter for that language", async () => {
+    highlightMock.mockResolvedValue({ html: "<pre>code</pre>" });
+
+    await expect(docsService.highlightFile("const a = 1;", "src/A.TS")).resolves.toStrictEqual({
+      html: { html: "<pre>code</pre>" },
+    });
+    expect(highlightMock).toHaveBeenCalledWith("const a = 1;", "ts");
+  });
+
+  it("falls back to plain text when the file has no extension", async () => {
+    highlightMock.mockResolvedValue({ html: "" });
+
+    await docsService.highlightFile("#!/bin/sh", "Dockerfile");
+
+    expect(highlightMock).toHaveBeenCalledWith("#!/bin/sh", "txt");
+  });
+});
+
+describe("docsService.pinAuditToDocs guards", () => {
+  function redisWith(value: unknown) {
+    return { get: vi.fn().mockResolvedValue(value) } as unknown as Parameters<
+      typeof docsService.pinAuditToDocs
+    >[1];
+  }
+
+  function pinDb(repo: unknown = { id: REPO_ID }, analysis: unknown = { id: ANALYSIS_ID }) {
+    const analysisFindFirst = vi.fn().mockResolvedValue(analysis);
+    const create = vi.fn().mockResolvedValue({ id: "doc-1" });
+    const findUnique = vi.fn().mockResolvedValue(repo);
+
+    return {
+      analysisFindFirst,
+      create,
+      db: {
+        analysis: { findFirst: analysisFindFirst },
+        document: { create },
+        repo: { findUnique },
+      } as unknown as DbClient,
+      findUnique,
+    };
+  }
+
+  it("answers AUDIT_RESULT_EXPIRED when the cached blob is gone", async () => {
+    const { db } = pinDb();
+
+    await expect(
+      docsService.pinAuditToDocs(
+        db,
+        redisWith(null),
+        "user-1",
+        { path: "src/app.ts", repoId: REPO_ID },
+        "workspace-1",
+      ),
+    ).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      messageCode: MessageCode.AUDIT_RESULT_EXPIRED,
+      publicMessage: "Audit result expired or not found. Please run audit again.",
+    });
+  });
+
+  it("answers REPO_NOT_FOUND when the repo row is missing", async () => {
+    const { db } = pinDb(null);
+
+    await expect(
+      docsService.pinAuditToDocs(
+        db,
+        redisWith({ analysisId: ANALYSIS_ID, commitSha: "sha", content: "# doc" }),
+        "user-1",
+        { path: "src/app.ts", repoId: REPO_ID },
+        "workspace-1",
+      ),
+    ).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      messageCode: MessageCode.REPO_NOT_FOUND,
+      publicMessage: "Repository not found",
+    });
+  });
+
+  it("reads the cached audit by the quick-file-audit key and writes the full row", async () => {
+    const { analysisFindFirst, create, db, findUnique } = pinDb();
+    const get = vi.fn().mockResolvedValue({
+      analysisId: ANALYSIS_ID,
+      commitSha: "sha-1",
+      content: "# doc",
+    });
+    const redis = { get } as unknown as Parameters<typeof docsService.pinAuditToDocs>[1];
+
+    await expect(
+      docsService.pinAuditToDocs(
+        db,
+        redis,
+        "user-1",
+        { path: "src/app.ts", repoId: REPO_ID },
+        "workspace-1",
+      ),
+    ).resolves.toStrictEqual({ documentId: "doc-1" });
+
+    expect(get).toHaveBeenCalledWith(
+      REDIS_CONFIG.keys.fileAction("user-1", "src/app.ts", "quick-file-audit"),
+    );
+    expect(analysisFindFirst).toHaveBeenCalledWith({
+      select: { id: true },
+      where: { id: ANALYSIS_ID, repo: { workspaceId: "workspace-1" } },
+    });
+    expect(findUnique).toHaveBeenCalledWith({
+      select: { id: true },
+      where: { id: REPO_ID, workspaceId: "workspace-1" },
+    });
+    expect(create).toHaveBeenCalledWith({
+      data: {
+        analysis: { connect: { id: ANALYSIS_ID } },
+        content: "# doc",
+        path: "src/app.ts",
+        repo: { connect: { id: REPO_ID } },
+        type: "CODE_DOC",
+        version: "sha-1",
+      },
+      select: { id: true },
+    });
+  });
+
+  it("skips the analysis read when the cached blob carries no ref", async () => {
+    const { analysisFindFirst, create, db } = pinDb();
+
+    await docsService.pinAuditToDocs(
+      db,
+      redisWith({ commitSha: "sha-1", content: "# doc" }),
+      "user-1",
+      { path: "src/app.ts", repoId: REPO_ID },
+      "workspace-1",
+    );
+
+    expect(analysisFindFirst).not.toHaveBeenCalled();
+    expect(create.mock.calls[0]?.[0].data).toStrictEqual({
+      content: "# doc",
+      path: "src/app.ts",
+      repo: { connect: { id: REPO_ID } },
+      type: "CODE_DOC",
+      version: "sha-1",
+    });
   });
 });

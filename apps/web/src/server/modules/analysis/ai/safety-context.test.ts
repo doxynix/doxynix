@@ -23,9 +23,9 @@ describe("SafetyContext", () => {
   it("prepareFileContent truncates long content and escapes path", () => {
     const ctx = new SafetyContext("strict");
     const long = "x".repeat(60_000);
-    const res = ctx.prepareFileContent("src/app.ts", long, 50_000);
+    const res = ctx.prepareFileContent('src/a<b"c.ts', long, 50_000);
     expect(res.truncated).toBe(true);
-    expect(res.path).not.toContain("\n");
+    expect(res.path).toBe("src/a&lt;b&quot;c.ts");
     expect(res.content).toContain("// [CONTENT TRUNCATED]");
   });
 

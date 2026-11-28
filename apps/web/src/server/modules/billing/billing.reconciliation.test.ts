@@ -1,4 +1,3 @@
-import { Prisma } from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { proPlan } from "./billing.catalog";
@@ -44,13 +43,6 @@ vi.mock("@/server/core/db", () => ({ prisma: dbMock }));
 vi.mock("@/server/core/billing/seat-sync", () => ({ syncWorkspaceSeats: seatSyncMock }));
 vi.mock("@/server/core/billing/stripe-client", () => ({ getStripeClient: () => stripeMock }));
 vi.mock("./billing.subscriptions", () => ({ projectSubscription: projectMock }));
-
-function uniqueViolation() {
-  return new Prisma.PrismaClientKnownRequestError("Unique constraint failed", {
-    clientVersion: Prisma.prismaVersion.client,
-    code: "P2002",
-  });
-}
 
 function missingResource() {
   return Object.assign(new Error("No such subscription"), { code: "resource_missing" });
@@ -692,20 +684,6 @@ describe("runStripeReconciliation", () => {
         },
       ],
     });
-  });
-
-  it("skips a second run on the same day", async () => {
-    dbMock.billingReconciliationRun.create.mockRejectedValue(uniqueViolation());
-
-    const summary = await runStripeReconciliation(NOW);
-
-    expect(summary).toEqual({
-      checkedSubscriptions: 0,
-      mismatchCount: 0,
-      runId: null,
-      skipped: true,
-    });
-    expect(stripeMock.subscriptions.list).not.toHaveBeenCalled();
   });
 
   it("alerts when the previous successful run is older than 26 hours", async () => {

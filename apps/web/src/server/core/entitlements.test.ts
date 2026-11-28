@@ -157,7 +157,9 @@ describe("analysisGate", () => {
     },
   );
 
-  it("rejects an expired grace even if the state still says GRACE", () => {
+  // `analysisGate` consumes the already-computed `hasAccess`; grace expiry itself is decided in
+  // billing.state.ts and pinned in billing.state.test.ts.
+  it("rejects a GRACE snapshot that already reports no access", () => {
     const gate = analysisGate(view({ accessState: "GRACE", hasAccess: false }));
 
     expect(gate.reason).toBe("PAYMENT_REQUIRED");

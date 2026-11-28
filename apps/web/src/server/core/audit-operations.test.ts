@@ -31,11 +31,17 @@ describe("AUDIT_OPERATION_BY_WIRE_NAME", () => {
   });
 
   it("maps to the matching member rather than a positional guess", () => {
-    expect(AUDIT_OPERATION_BY_WIRE_NAME.create).toBe(AuditOperation.CREATE);
-    expect(AUDIT_OPERATION_BY_WIRE_NAME.createManyAndReturn).toBe(
-      AuditOperation.CREATE_MANY_AND_RETURN,
-    );
-    expect(AUDIT_OPERATION_BY_WIRE_NAME.deleteMany).toBe(AuditOperation.DELETE_MANY);
+    expect(AUDIT_OPERATION_BY_WIRE_NAME).toEqual({
+      create: AuditOperation.CREATE,
+      createMany: AuditOperation.CREATE_MANY,
+      createManyAndReturn: AuditOperation.CREATE_MANY_AND_RETURN,
+      delete: AuditOperation.DELETE,
+      deleteMany: AuditOperation.DELETE_MANY,
+      update: AuditOperation.UPDATE,
+      updateMany: AuditOperation.UPDATE_MANY,
+      updateManyAndReturn: AuditOperation.UPDATE_MANY_AND_RETURN,
+      upsert: AuditOperation.UPSERT,
+    });
   });
 
   it("never matches a read, so reads stay out of the audit log", () => {

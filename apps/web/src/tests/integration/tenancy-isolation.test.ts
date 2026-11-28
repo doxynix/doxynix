@@ -292,6 +292,10 @@ describe("Tenancy isolation", () => {
     await expect(
       analysisLifecycleService.assertRepoAccess(aliceDb, bobWorkspace, artifacts.repo.id),
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
+
+    await expect(
+      analysisLifecycleService.assertRepoAccess(aliceDb, aliceWorkspace, artifacts.repo.id),
+    ).resolves.toMatchObject({ id: artifacts.repo.id });
   });
 
   it("scopes API keys to the workspace and keeps mutations owner-only", async () => {

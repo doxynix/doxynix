@@ -4,7 +4,6 @@ import { EASING } from "@/shared/config/motion";
 
 import {
   defaultItemAnimationVariants,
-  ENTER_DURATION,
   ENTER_EASING,
   EXIT_DURATION,
   EXIT_EASING,
@@ -14,8 +13,8 @@ import {
 describe("withTastefulEasing", () => {
   it("adds expo-out easing and bumps short enter durations", () => {
     expect(withTastefulEasing({ duration: 0.3 }, "enter")).toEqual({
-      duration: ENTER_DURATION,
-      ease: [...ENTER_EASING],
+      duration: 0.45,
+      ease: [...EASING.expoOut],
     });
   });
 

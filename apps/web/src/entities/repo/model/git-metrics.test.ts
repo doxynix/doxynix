@@ -1,3 +1,13 @@
+import {
+  Circle,
+  CircleDot,
+  GitBranch,
+  GitFork,
+  HardDrive,
+  History,
+  Scale,
+  Star,
+} from "lucide-react";
 import { describe, expect, it } from "vitest";
 
 import { getGitMetrics } from "./git-metrics";
@@ -34,6 +44,17 @@ function repo(overrides: Partial<RepoInput> = {}): RepoInput {
 describe("getGitMetrics", () => {
   it("wires every metric with its label, tooltipKey and icon", () => {
     const items = getGitMetrics(repo(), "en");
+
+    expect(items.map((m) => m.icon)).toEqual([
+      Circle,
+      Star,
+      GitFork,
+      GitBranch,
+      CircleDot,
+      Scale,
+      HardDrive,
+      History,
+    ]);
 
     expect(items.map((m) => m.id)).toEqual([
       "Language",

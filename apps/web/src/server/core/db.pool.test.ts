@@ -42,11 +42,14 @@ describe("poolQueueSnapshot", () => {
     });
   });
 
-  it("always returns a snapshot, since a cold start never queues", () => {
+  it("reports the full snapshot on a cold start, since a cold start never queues", () => {
     globalForPool.pgPoolConnects = 1;
 
-    expect(
-      poolQueueSnapshot({ idleCount: 3, totalCount: 10, waitingCount: 0 }),
-    ).not.toBeUndefined();
+    expect(poolQueueSnapshot({ idleCount: 3, totalCount: 10, waitingCount: 0 })).toEqual({
+      poolConnects: 1,
+      poolIdle: 3,
+      poolTotal: 10,
+      poolWaiting: 0,
+    });
   });
 });

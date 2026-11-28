@@ -45,6 +45,7 @@ describe("stagingService realtime", () => {
 
     await stagingService.unstageFile(USER_ID, REPO_ID, "src/a.ts");
 
+    expect(mocks.removeFile).toHaveBeenCalledWith(USER_ID, REPO_ID, "src/a.ts");
     expect(mocks.publish).toHaveBeenCalledWith(REALTIME_CONFIG.events.user.stagingUpdated, {});
   });
 

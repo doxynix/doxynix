@@ -79,6 +79,7 @@ describe("buildImpactStats", () => {
       "issues",
       "generated",
     ]);
+    expect(stats.map((stat) => stat.value)).toEqual([8, 4, 2, "map", 5, 2]);
   });
 
   it("uses the fallback view when navigation hints have none", () => {

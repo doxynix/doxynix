@@ -22,15 +22,6 @@ import {
   scoreSearchMatch,
 } from "./analysis.utils";
 
-// Heavy/IO-bound modules are mocked; ProjectPolicy stays real because it is pure (picomatch-based) path classification.
-vi.mock("@/server/utils/call", () => ({ callWithFallback: vi.fn() }));
-vi.mock("@/server/utils/optimizers", () => ({
-  CodeOptimizer: { cleanForTool: vi.fn(), optimize: vi.fn() },
-}));
-vi.mock("@/server/core/ai/ai-constants", () => ({ getActiveModels: vi.fn() }));
-vi.mock("@/server/domain/ai/ai-tools", () => ({ buildRepositoryToolProfile: vi.fn() }));
-vi.mock("./ai/prompts-refactored", () => ({ buildSingleFileAnalysisPrompt: vi.fn() }));
-
 const MONTH_MS = 1000 * 60 * 60 * 24 * 30;
 const NOW = Date.parse("2026-01-15T00:00:00Z");
 

@@ -78,7 +78,7 @@ describe("ai-tools profile composition", () => {
 
   it("throws for unrecognized profile key", () => {
     expect(() =>
-      // @ts-expect-error testing runtime invalid profile
+      // @ts-expect-error -- runtime guard: unknown profile must throw; the type must keep rejecting it
       buildRepositoryToolProfile("invalid_profile", 1, WORKSPACE_ID, "repo-uuid", "main"),
     ).toThrow("is not iterable");
   });

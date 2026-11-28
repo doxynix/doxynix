@@ -307,6 +307,7 @@ describe("buildCodeFixerUserPrompt", () => {
     const findings = [{ file: "b.ts", line: 1, type: "style" }];
     const out = buildCodeFixerUserPrompt(findings, { "b.ts": "code" });
     expect(out).toContain("b.ts");
+    expect(out).toContain("Apply idiomatic refactoring.");
     expect(out.length).toBeGreaterThan(10);
   });
 });

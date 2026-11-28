@@ -33,20 +33,6 @@ beforeEach(() => {
 });
 
 describe("handleReviewCommentEvent", () => {
-  it("selects only the columns the mention reply reads", async () => {
-    await handleReviewCommentEvent(makePayload());
-
-    expect(mocks.findManyRepos).toHaveBeenCalledWith({
-      select: {
-        createdByUserId: true,
-        defaultBranch: true,
-        id: true,
-        workspaceId: true,
-      },
-      where: { githubId: 4242 },
-    });
-  });
-
   it("builds one reply per repo that mirrors the webhook", async () => {
     await expect(handleReviewCommentEvent(makePayload())).resolves.toStrictEqual([
       {

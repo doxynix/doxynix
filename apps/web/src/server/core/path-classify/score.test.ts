@@ -56,7 +56,12 @@ describe("FileClassifier", () => {
     });
 
     it("should prioritize api score over generic UI/default score", () => {
-      expect(getFileScore("src/server/repo/controller.ts")).toBe(80);
+      const api = getFileScore("src/app/api/users/route.ts");
+      const runtime = getFileScore("src/server/repo/service.ts");
+
+      expect(api).toBe(90);
+      expect(runtime).toBe(80);
+      expect(api).not.toBe(runtime);
     });
 
     it("should return lower score for tests", () => {

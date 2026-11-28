@@ -1,6 +1,8 @@
 import { TRPCError } from "@trpc/server";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import * as z from "zod";
+
+import type * as EnvFlagsModule from "@/shared/config/env.flags";
 
 import {
   AppError,
@@ -64,23 +66,45 @@ describe("statusForCode", () => {
 });
 
 describe("AppError", () => {
-  it("keeps an explicitly public message in production", () => {
-    const error = new AppError({ code: "NOT_FOUND", publicMessage: "Repository not found" });
+  afterEach(() => {
+    vi.resetModules();
+    vi.doUnmock("@/shared/config/env.flags");
+  });
+
+  // The module reads IS_PROD at import time, so a static import can never observe production
+  // masking. Load a fresh copy against a production environment instead.
+  async function loadProdAppError() {
+    vi.resetModules();
+    vi.doMock("@/shared/config/env.flags", async (importOriginal) => ({
+      ...(await importOriginal<typeof EnvFlagsModule>()),
+      IS_PROD: true,
+    }));
+
+    const mod = await import("@/server/core/api-error");
+
+    return mod.AppError;
+  }
+
+  it("keeps an explicitly public message in production", async () => {
+    const ProdAppError = await loadProdAppError();
+    const error = new ProdAppError({ code: "NOT_FOUND", publicMessage: "Repository not found" });
 
     expect(error.status).toBe(404);
     expect(error.clientMessage()).toBe("Repository not found");
   });
 
-  it("masks a non-public code's message in production", () => {
-    const error = new AppError({
+  it("masks a non-public code's message in production", async () => {
+    const ProdAppError = await loadProdAppError();
+    const error = new ProdAppError({
       code: "INTERNAL_SERVER_ERROR",
       publicMessage: 'relation "User" does not exist',
     });
 
     expect(error.status).toBe(500);
-    // `IS_PROD` is false in tests, so this pins the public/private classification, not the dev rendering.
     expect(error.publicMessage).toBe('relation "User" does not exist');
     expect(error.code).toBe("INTERNAL_SERVER_ERROR");
+    expect(error.clientMessage()).toBe("An unexpected error occurred, please try again later.");
+    expect(error.clientMessage()).not.toContain("relation");
   });
 
   it("preserves the original error as `cause`", () => {

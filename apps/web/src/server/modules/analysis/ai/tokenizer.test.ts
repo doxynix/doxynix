@@ -23,9 +23,13 @@ describe("countTokens", () => {
   });
 
   it("counts visible text with a positive estimate", async () => {
-    const tokens = await countTokens("semantic parsing and safe fallback heuristics");
+    const text = "semantic parsing and safe fallback heuristics";
+    const tokens = await countTokens(text);
     expect(tokens).toBeGreaterThan(0);
     expect(tokens).toBeTypeOf("number");
+
+    const doubled = await countTokens(`${text} ${text}`);
+    expect(doubled).toBeGreaterThan(tokens);
   });
 
   it.each(SCRIPT_SAMPLES)("counts %s text", async (_label, sample) => {

@@ -12,8 +12,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useResizable } from "./use-resizable";
 
 if (typeof window !== "undefined" && typeof window.PointerEvent === "undefined") {
-  // @ts-expect-error Mock PointerEvent for jsdom
-  window.PointerEvent = class PointerEvent extends MouseEvent {};
+  //  Mock PointerEvent for jsdom
+  window.PointerEvent = class PointerEvent extends MouseEvent {} as unknown as typeof PointerEvent;
 }
 
 // Waits a frame so the hook's rAF-batched width update lands.

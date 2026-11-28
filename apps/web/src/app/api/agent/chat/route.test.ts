@@ -137,6 +137,20 @@ beforeEach(() => {
 });
 
 describe("POST /api/agent/chat", () => {
+  it("persists the user message before streaming", async () => {
+    mocks.chatSessionFindUnique.mockResolvedValue({ id: SESSION_ID, title: "Named by the user" });
+
+    await runChat();
+
+    expect(mocks.chatMessageCreate).toHaveBeenCalledWith({
+      data: {
+        parts: JSON.stringify(messages[0]?.parts),
+        role: "user",
+        sessionId: SESSION_ID,
+      },
+    });
+  });
+
   it("generates the title from the flag the existence probe carried, without re-reading the session", async () => {
     mocks.chatSessionFindUnique.mockResolvedValue(null);
     mocks.generateText.mockResolvedValue({ text: '"Broken login button"' });
