@@ -6,16 +6,17 @@ hunted. A test exists only if it can fail for the reason its name states.
 
 ## Where we are (2026-11-28)
 
-- 347 unit files / 3873 tests; 41 integration files / 245 tests.
-- Unit coverage 71.57% lines / 69.73% branches, read as the **union** with integration.
-- Mutation ledger: 67 scoped campaigns; M1 closed, M2 at 33/78 with the stop rule applied to the
-  remaining data/formatting/visual helpers. Every survivor is classified.
+- 373 unit files / 4224 tests; 41 integration files / 245 tests.
+- Unit coverage 77.35% lines / 74.50% branches (was 71.57 / 69.73 at the start of the hook/logic
+  batches); integration raises the union further.
+- Mutation ledger: 104 rows. Hooks, analysis tasks, analysis logic, workspace resolution and the
+  notification cache are campaign-covered with every survivor classified.
 - Persistence debt closed with three real-Postgres tests; U1 RTL/hook depth and P4 motion gates done.
 - E1/V1 specs are written; execution is blocked on Doppler secrets (`GITHUB_APP_PRIVATE_KEY`), with a
   15-minute Playwright build window.
 - UI: 5 jsdom/RTL files; 1 e2e spec; no visual regression coverage — colours/layout can regress silently.
-- 103 files (~10 950 lines) are in the mutation scope; ~90 files had no branch covered by the unit suite
-  (the union with integration is lower; the number is dropping).
+- Remaining gaps: `server/core/github`, `app/api` webhook/setup routes, `src/proxy.ts` (e2e-level), and
+  thin TRPC query wrappers (intentionally untested).
 
 ## Principles
 
