@@ -77,6 +77,12 @@ was not in the report — it is never estimated.
 | 2026-11-28 | `shared/lib/search-params.test.ts` | `shared/lib/search-params.ts` | 2 | 2 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/search-params-b18-2026-11-28.html`; 3 cases (file had no test). |
 | 2026-11-28 | `shared/lib/url-state.test.ts` | `shared/lib/url-state.ts` | 39 | 39 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/url-state-b18-2026-11-28.html`; 16 cases (8 before). 71.79% → 100%. |
 | 2026-11-28 | `shared/lib/workspace-cookie.test.ts` | `shared/lib/workspace-cookie.ts` | 42 | 42 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/workspace-cookie-b18-2026-11-28.html`; 10 cases (file had no test). Source fixed (decode) + empty/malformed cases added. |
+| 2026-11-28 | `features/repo-analytics/model/dashboard-parsers.test.ts` | `.../dashboard-parsers.ts` | 7 | 7 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/dashboard-parsers-b19-2026-11-28.html`; 4 cases (already 100%). First override campaign outside the default glob. |
+| 2026-11-28 | `entities/repo/model/git-metrics.test.ts` | `.../git-metrics.ts` | 45 | 45 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/git-metrics-b19-2026-11-28.html`; 6 cases (5 before). Baseline 68.89% → 100%; 14 survivors were unpinned `color`/`tooltipKey` literals. |
+| 2026-11-28 | `features/repo-setup/model/analysis-payload.test.ts` | `.../analysis-payload.ts` | 14 | 14 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/analysis-payload-b19-2026-11-28.html`; 3 cases (already 100%). |
+| 2026-11-28 | `features/repo-setup/model/realtime-parsers.test.ts` | `.../realtime-parsers.ts` | 4 | 4 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/realtime-parsers-b20-2026-11-28.html`; 7 cases (already 100%). |
+| 2026-11-28 | `features/repo-map/model/node-connections.test.ts` | `.../node-connections.ts` | 45 | 45 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/node-connections-b20-2026-11-28.html`; 11 cases (9 before). 95.56% → 100%; two weak assertions, one of which passed for the wrong reason. |
+| 2026-11-28 | `features/repo-pulls/model/pr-details.test.ts` | `.../pr-details.ts` | 38 | 38 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/pr-details-b20-2026-11-28.html`; 6 cases (5 before). 94.74% → 100%; the empty-sha and `affectedZones` fallbacks were unpinned. |
 
 ### `context-manager.ts` survivor verdicts (2026-11-24)
 
@@ -479,6 +485,30 @@ one-liner. Two product issues were measured:
 Remaining survivors: `number-utils` dead guards (subsumed by `Number.isInteger`), two redundant
 `vercel-storage` allowlist entries, `get-initials` unreachable guards, nine `github-url` redundant
 guards, and one `scroll` boundary (`<` vs `<=` at exactly 0.5) — all equivalent.
+
+### FSD model batch 1 (override) — `dashboard-parsers`, `git-metrics`, `analysis-payload` (2026-11-28)
+
+First campaigns outside the default mutate glob (explicit `--mutate`). `dashboard-parsers` and
+`analysis-payload` were already 100%; `git-metrics` was 68.89% because fourteen `color`/`tooltipKey`
+literals were unpinned — the existing test only ran `toMatchObject` on `items[0]`. Both fields are
+user-visible (semantic icon tint, next-intl tooltip key), so a literal `id → { color, tooltipKey }`
+table for all eight metrics was added; expected values are the design/i18n contract, hard-coded.
+
+Cosmetic note: `size` uses `> 1024`, so exactly 1024 KB renders `"1024 KB"`; the test pins it as-is
+because GitHub reports size in KB.
+
+### FSD model batch 2 — `realtime-parsers`, `node-connections`, `pr-details` (2026-11-28)
+
+`realtime-parsers` was already 100%. `node-connections` (95.56%) and `pr-details` (94.74%) each hid
+two weak assertions, and one was worse than weak:
+
+- the existing “drops the node's own path even when the id differs” case actually dropped the path via
+  `isSelfName` (file nodes have `label === basename(path)`), so `isSelfPath` had no discriminating
+  case. Added a real `group:` node whose multi-word label differs from the path basename.
+- the second was `path !== node.id` in the navigation filter, plus `pr-details`'s empty-sha and
+  `affectedZones` fallbacks (the no-data test asserted only rows 2 and 4).
+
+All four are now red-proven; no equivalents and no product bugs.
 
 ## How to add a row
 
