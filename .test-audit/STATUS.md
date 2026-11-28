@@ -513,12 +513,17 @@ survived/no-cov, MSI and where the report lives. A row without a saved report is
 - [x] **FSD model batch 2 (override)** — `realtime-parsers` 100, `node-connections` 95.56 → **100**
       (two weak assertions, one passed via `isSelfName` instead of `isSelfPath`), `pr-details`
       94.74 → **100** (empty-sha + `affectedZones` fallbacks unpinned).
-- [ ] **Hooks lanes (running)** — `shared/lib/hooks` (`auto-scroll`, `copy-to-clipboard`, `mobile`,
-      `modifier-key`, `panel-layout`, `shiki-highlight`, `can-hover`, `mounted`, `appearance-preferences`)
-      and `widgets/{hotkey-manager,welcome-flow}`.
+- [x] **Hooks lane — `shared/lib/hooks`** — 9 suites, 79 → 83 cases. Three product defects fixed
+      (`copy-to-clipboard` timer leak, `panel-layout` corrupt-JSON render crash, `auto-scroll` stale
+      button) and final campaigns: `use-can-hover` 100, `use-auto-scroll` 96.30, `use-shiki-highlight`
+      96.88, `use-panel-layout` 92.59, `use-appearance-preferences` 92.16, `use-copy-to-clipboard`
+      88.37, `use-mounted` 83.33, `use-modifier-key` 71.43, `use-mobile` 100. Every remaining survivor
+      is classified as an equivalent/unreachable in `mutation-runs.md`.
+- [ ] **Hooks lane — widgets (running)** — `hotkey-manager` ×4 and `welcome-flow` ×3 survivors are
+      being classified; the re-run is the next single Stryker campaign batch.
 - [ ] **Next: `analysis/tasks`** — `analyze-file`, `document-file`, `handle-task-error`,
       `pr-analysis-logger`, `writer.tasks`, plus `analyze-repo`/`analyze-pr`/`generate-fix` branches:
-      unit with Trigger/AI boundaries.
+      unit with Trigger/AI boundaries (subagent running).
 - [ ] **FSD model queue (remaining)** — `terminal-logs`, `match-repo-map-nodes`, `repo-map-hover`,
       `api-keys.utils`, `notification-filters.utils`, `usage-forecast`, `get-health-color`,
       `stat-delta`, `todo-markers`, `repo-setup-utils`, `repo-workspace-navigation`, `repo-code-view`,

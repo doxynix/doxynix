@@ -4,7 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DEFAULT_APPEARANCE, STORAGE_KEY } from "@/shared/lib/appearance-preferences";
 
-import { useShikiHighlight, useShikiTheme, useShikiTokenLines } from "./use-shiki-highlight";
+import {
+  useShikiHighlight,
+  useShikiHtml,
+  useShikiTheme,
+  useShikiTokenLines,
+} from "./use-shiki-highlight";
 
 const { highlight, tokenizeLines } = vi.hoisted(() => ({
   highlight: vi.fn(),
@@ -257,6 +262,48 @@ describe("useShikiTokenLines", () => {
 
     expect(tokenizeLines).toHaveBeenCalledWith("a", "ts", "one-light");
   });
+
+  it("does not tokenize while disabled", async () => {
+    themeState.resolvedTheme = "light";
+    tokenizeLines.mockResolvedValue([[{ content: "a" }]]);
+
+    const { result } = renderHook(() => useShikiTokenLines("a", "ts", false));
+
+    await act(async () => {
+      vi.advanceTimersByTime(120);
+    });
+
+    expect(tokenizeLines).not.toHaveBeenCalled();
+    expect(result.current).toBeNull();
+  });
+});
+
+describe("useShikiHtml", () => {
+  it("highlights with the resolved app tone by default", async () => {
+    themeState.resolvedTheme = "light";
+
+    const { result } = renderHook(() => useShikiHtml("code()", "ts"));
+
+    expect(result.current).toBeNull();
+
+    await act(async () => {
+      vi.advanceTimersByTime(120);
+    });
+
+    expect(highlight).toHaveBeenCalledWith("code()", "ts", "light");
+    expect(result.current).toBe(htmlFor("code()", "ts"));
+  });
+
+  it("stays empty when disabled", async () => {
+    const { result } = renderHook(() => useShikiHtml("code()", "ts", false));
+
+    await act(async () => {
+      vi.advanceTimersByTime(120);
+    });
+
+    expect(highlight).not.toHaveBeenCalled();
+    expect(result.current).toBeNull();
+  });
 });
 
 describe("useShikiTheme", () => {
@@ -267,6 +314,15 @@ describe("useShikiTheme", () => {
     const { result } = renderHook(() => useShikiTheme());
 
     expect(result.current).toBe("light");
+  });
+
+  it("uses the dark app tone when the code theme is auto", () => {
+    themeState.resolvedTheme = "dark";
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...DEFAULT_APPEARANCE, codeTheme: "auto" }));
+
+    const { result } = renderHook(() => useShikiTheme());
+
+    expect(result.current).toBe("dark");
   });
 
   it("uses a matching explicit code theme", () => {

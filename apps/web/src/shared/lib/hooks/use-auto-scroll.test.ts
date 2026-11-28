@@ -191,11 +191,96 @@ describe("useAutoScroll", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it("honours a custom throttle window", () => {
+    const container = createContainer();
+    const { result } = renderHook(() => {
+      const api = useAutoScroll<HTMLDivElement>([0], { throttleMs: 50 });
+
+      api.scrollRef.current = container.root;
+
+      return api;
+    });
+
+    container.setScrollTop(100);
+    dispatchScroll(container.viewport);
+
+    act(() => {
+      vi.advanceTimersByTime(49);
+    });
+    expect(result.current.showScrollButton).toBe(false);
+
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(result.current.showScrollButton).toBe(true);
+  });
+
+  it("ignores a scroll check whose container was detached mid-throttle", () => {
+    const container = createContainer();
+    const { result } = renderAutoScroll(container.root);
+
+    dispatchScroll(container.viewport);
+    container.root.replaceChildren();
+
+    act(() => {
+      vi.advanceTimersByTime(100);
+    });
+
+    expect(result.current.showScrollButton).toBe(false);
+  });
+
+  it("moves the scroll listener when the selector changes", () => {
+    const root = document.createElement("div");
+    const first = document.createElement("div");
+    const second = document.createElement("div");
+
+    first.className = "first-viewport";
+    second.className = "second-viewport";
+    for (const [viewport, height] of [
+      [first, 1000],
+      [second, 2000],
+    ] as const) {
+      Object.defineProperties(viewport, {
+        clientHeight: { configurable: true, value: 400 },
+        scrollHeight: { configurable: true, value: height },
+        scrollTop: { configurable: true, value: height, writable: true },
+      });
+      viewport.scrollTo = vi.fn();
+      root.append(viewport);
+    }
+
+    const firstRemove = vi.spyOn(first, "removeEventListener");
+    const { result, rerender } = renderHook(
+      ({ selector }) => {
+        const api = useAutoScroll<HTMLDivElement>([0], { selector });
+
+        api.scrollRef.current = root;
+
+        return api;
+      },
+      { initialProps: { selector: ".first-viewport" } },
+    );
+
+    rerender({ selector: ".second-viewport" });
+
+    expect(firstRemove).toHaveBeenCalledWith("scroll", expect.any(Function));
+
+    second.scrollTop = 100;
+    dispatchScroll(second);
+
+    act(() => {
+      vi.advanceTimersByTime(100);
+    });
+
+    expect(result.current.showScrollButton).toBe(true);
+  });
+
   it("scrollToBottom scrolls smoothly and resumes auto-scroll", () => {
     const container = createContainer();
     const { result, rerender } = renderAutoScroll(container.root);
 
     scrollUp(container);
+    expect(result.current.showScrollButton).toBe(true);
     container.scrollTo.mockClear();
 
     act(() => {
@@ -203,6 +288,7 @@ describe("useAutoScroll", () => {
     });
 
     expect(container.scrollTo).toHaveBeenCalledWith({ behavior: "smooth", top: 1000 });
+    expect(result.current.showScrollButton).toBe(false);
 
     container.scrollTo.mockClear();
     container.setScrollHeight(1300);
@@ -286,6 +372,11 @@ describe("useAutoScroll", () => {
 
     expect(result.current.showScrollButton).toBe(false);
     expect(vi.getTimerCount()).toBe(0);
+
+    act(() => {
+      expect(() => result.current.scrollToBottom()).not.toThrow();
+    });
+    expect(result.current.showScrollButton).toBe(false);
   });
 
   it("removes the scroll listener and clears the throttle timer on unmount", () => {

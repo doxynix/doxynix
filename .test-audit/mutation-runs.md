@@ -83,6 +83,15 @@ was not in the report — it is never estimated.
 | 2026-11-28 | `features/repo-setup/model/realtime-parsers.test.ts` | `.../realtime-parsers.ts` | 4 | 4 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/realtime-parsers-b20-2026-11-28.html`; 7 cases (already 100%). |
 | 2026-11-28 | `features/repo-map/model/node-connections.test.ts` | `.../node-connections.ts` | 45 | 45 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/node-connections-b20-2026-11-28.html`; 11 cases (9 before). 95.56% → 100%; two weak assertions, one of which passed for the wrong reason. |
 | 2026-11-28 | `features/repo-pulls/model/pr-details.test.ts` | `.../pr-details.ts` | 38 | 38 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/pr-details-b20-2026-11-28.html`; 6 cases (5 before). 94.74% → 100%; the empty-sha and `affectedZones` fallbacks were unpinned. |
+| 2026-11-28 | `shared/lib/hooks/use-auto-scroll.test.ts` | `.../use-auto-scroll.ts` | 81 | 78 | 3 | 0 | 96.30% | `apps/web/reports/testing/mutation/use-auto-scroll-h2-2026-11-28.html`; 17 cases (14 before). 88.75% → 96.30%. Defect fixed: `scrollToBottom` now clears `showScrollButton`. 3 equivalents (`passive`, `clearTimeout(null)` guard). |
+| 2026-11-28 | `shared/lib/hooks/use-copy-to-clipboard.test.ts` | `.../use-copy-to-clipboard.ts` | 43 | 38 | 5 | 0 | 88.37% | `apps/web/reports/testing/mutation/use-copy-to-clipboard-h3-2026-11-28.html`; 13 cases (5 before). 80.00% → 88.37%. Defect fixed: reset timer in a ref, cleared on unmount/recopy/every failure path. 5 equivalents (SSR/`navigator` guards in jsdom, element-wise deps equality, redundant catch clear). |
+| 2026-11-28 | `shared/lib/hooks/use-mobile.test.ts` | `.../use-mobile.ts` | 14 | 14 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/use-mobile-hooks-2026-11-28.html`; 5 cases. Unchanged. |
+| 2026-11-28 | `shared/lib/hooks/use-modifier-key.test.ts` | `.../use-modifier-key.ts` | 14 | 10 | 4 | 0 | 71.43% | `apps/web/reports/testing/mutation/use-modifier-key-h2-2026-11-28.html`; 8 cases. 64.29% → 71.43% (SSR snapshot test). 4 equivalents: no-op `subscribe`, `typeof navigator` guards in jsdom, `() => false` vs `() => undefined` both falsy. |
+| 2026-11-28 | `shared/lib/hooks/use-panel-layout.test.ts` | `.../use-panel-layout.ts` | 27 | 25 | 2 | 0 | 92.59% | `apps/web/reports/testing/mutation/use-panel-layout-h3-2026-11-28.html`; 10 cases. 76.47% → 92.59%. Defect fixed: a corrupt key is parsed and dropped before the library's render-time parse. 2 equivalents: `raw === null` and `JSON.parse(null) → null` return the same null. |
+| 2026-11-28 | `shared/lib/hooks/use-shiki-highlight.test.ts` | `.../use-shiki-highlight.ts` | 64 | 62 | 2 | 0 | 96.88% | `apps/web/reports/testing/mutation/use-shiki-highlight-h2-2026-11-28.html`; 18 cases. 87.50% → 96.88% (`useShikiHtml` was untested, token-lines `enabled: false`, dark auto theme). 2 equivalents: the result key guard makes late publishes unobservable. |
+| 2026-11-28 | `shared/lib/hooks/use-can-hover.test.ts` | `.../use-can-hover.ts` | 10 | 10 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/use-can-hover-h2-2026-11-28.html`; 5 cases. 80.00% → 100% (query-sensitive `matchMedia` stub pins the exact query in both subscribe and snapshot). |
+| 2026-11-28 | `shared/lib/hooks/use-mounted.test.ts` | `.../use-mounted.ts` | 6 | 5 | 1 | 0 | 83.33% | `apps/web/reports/testing/mutation/use-mounted-hooks-2026-11-28.html`; 3 cases. Unchanged; 1 equivalent (no-op subscribe returning `undefined`). |
+| 2026-11-28 | `shared/lib/hooks/use-appearance-preferences.test.ts` | `.../use-appearance-preferences.ts` | 51 | 47 | 4 | 0 | 92.16% | `apps/web/reports/testing/mutation/use-appearance-preferences-h2-2026-11-28.html`; 13 cases. 68.63% → 92.16%: theme-transition branch, hydrate-once guard, `publishCodeTheme` on a storage event, unrelated key with a different stored value, SSR `useCodeTheme`. 4 equivalents: unsubscribe from the listener set is unobservable after unmount, and the two `[]` deps arrays compare equal element-wise. |
 
 ### `context-manager.ts` survivor verdicts (2026-11-24)
 
@@ -509,6 +518,33 @@ two weak assertions, and one was worse than weak:
   `affectedZones` fallbacks (the no-data test asserted only rows 2 and 4).
 
 All four are now red-proven; no equivalents and no product bugs.
+
+### Shared hooks, first campaign → defect fixes (2026-11-28)
+
+The first 16-campaign hook sweep (9 `shared/lib/hooks` + 7 widget hooks) left 79 survivors, 17
+no-coverage and 2 runtime errors. The shared half was classified and re-run:
+
+- **Real defects, fixed** (each with a red-proven test):
+  - `use-copy-to-clipboard` had no timer handle: a second copy did not cancel the first reset, a timer
+    could fire after unmount, and `clipboard_unavailable` never reset a true `isCopied`. Now a ref-held
+    timer is cleared on unmount, before every copy and in every failure path.
+  - `use-panel-layout` crashed the panel view on a corrupt key: `useDefaultLayout` calls `JSON.parse`
+    during render with no catch. The storage wrapper now validates and drops the key.
+  - `use-auto-scroll.scrollToBottom()` resumed following but left `showScrollButton` visible until the
+    next scroll event. It now clears the flag.
+- **Weak assertions, strengthened**: custom `throttleMs` (the `??` was only exercised with the default),
+  `scrollToBottom` with no container, a container detached between scroll and throttle, the listener
+  moving when the selector changes, initial `isCopied`, overlapping copies (only the last timer may
+  win), no timer left after `clipboard_unavailable`, the exact `(hover: hover)` query in both
+  `matchMedia` calls, SSR snapshots for `useModifierKey`/`useCodeTheme`, `useShikiHtml` (0% before),
+  `useShikiTokenLines(..., false)`, auto theme on a dark app, theme transition only on a theme change,
+  hydrate-once, a non-matching storage key while a different value is stored, and `publishCodeTheme`
+  on a storage event.
+- **Recorded equivalents**: SSR guards that jsdom cannot reach (`typeof window`), `typeof navigator`
+  guards, `passive: true`, dependency arrays compared element-wise (a one-element constant array is
+  equal to itself), no-op `subscribe` returning `undefined`, `setResult` key guards making a late
+  publish unobservable, `JSON.parse(null) === null`, and the catch-path `clearResetTimer` being
+  redundant with the pre-await clear.
 
 ## How to add a row
 

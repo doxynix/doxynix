@@ -40,6 +40,7 @@ export function useAutoScroll<T extends HTMLElement>(
       top: container.scrollHeight,
     });
     setIsAutoScroll(true);
+    setShowScrollButton(false);
   };
 
   useEffect(() => {

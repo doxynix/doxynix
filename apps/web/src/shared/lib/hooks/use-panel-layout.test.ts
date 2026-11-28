@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
+import { createElement } from "react";
+import { renderToString } from "react-dom/server";
 import { act, renderHook } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { usePanelLayout } from "./use-panel-layout";
 
@@ -93,5 +95,46 @@ describe("usePanelLayout", () => {
     const { result } = renderHook(() => usePanelLayout("repo-code"));
 
     expect(result.current.defaultLayout).toBeUndefined();
+  });
+
+  it("drops a corrupt stored value instead of crashing the render", () => {
+    localStorage.setItem(storageKey("repo-code"), "not-json");
+
+    const { result } = renderHook(() => usePanelLayout("repo-code"));
+
+    expect(result.current.defaultLayout).toBeUndefined();
+    expect(localStorage.getItem(storageKey("repo-code"))).toBeNull();
+  });
+
+  it("returns no stored layout during server rendering", () => {
+    localStorage.setItem(storageKey("repo-code"), JSON.stringify({ content: 65 }));
+
+    function Probe() {
+      const { defaultLayout } = usePanelLayout("repo-code");
+
+      return createElement("span", null, String(defaultLayout?.content));
+    }
+
+    vi.stubGlobal("window", undefined);
+    try {
+      expect(renderToString(createElement(Probe))).toBe("<span>undefined</span>");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("does not persist layouts while window is unavailable", () => {
+    const { result } = renderHook(() => usePanelLayout("repo-code"));
+
+    vi.stubGlobal("window", undefined);
+    try {
+      act(() => {
+        result.current.onLayoutChanged({ content: 100 }, { isUserInteraction: true });
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+
+    expect(localStorage.length).toBe(0);
   });
 });

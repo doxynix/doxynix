@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { createElement } from "react";
+import { renderToString } from "react-dom/server";
 import { renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -65,5 +67,17 @@ describe("useModifierKey", () => {
     withUserAgent("MACINTOSH-CUSTOM-AGENT");
 
     expect(currentModifier()).toBe("⌘");
+  });
+
+  it("renders Ctrl on the server before the platform is known", () => {
+    withUserAgent(
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15",
+    );
+
+    function Probe() {
+      return createElement("span", null, useModifierKey());
+    }
+
+    expect(renderToString(createElement(Probe))).toBe("<span>Ctrl</span>");
   });
 });

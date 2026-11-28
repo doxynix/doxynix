@@ -9,6 +9,7 @@ const APPLIED_ATTRIBUTES = [
   "data-reduce-motion",
   "data-pointer-cursor",
   "data-underline-links",
+  "data-appearance-transition",
 ] as const;
 
 let cleanupRoots: (() => void) | null = null;
@@ -110,7 +111,7 @@ describe("useAppearancePreferences", () => {
   });
 
   it("ignores storage events for unrelated keys", async () => {
-    const { act, hooks, renderHook } = await load();
+    const { act, hooks, lib, renderHook } = await load();
 
     const { result } = renderHook(() => hooks.useAppearancePreferences());
 
@@ -119,6 +120,7 @@ describe("useAppearancePreferences", () => {
     });
 
     writeStored("another-key", { radius: "sharp", textScale: "compact" });
+    writeStored(lib.STORAGE_KEY, { ...lib.DEFAULT_APPEARANCE, radius: "sharp" });
 
     act(() => {
       window.dispatchEvent(new StorageEvent("storage", { key: "another-key" }));
@@ -132,6 +134,7 @@ describe("useAppearancePreferences", () => {
     const { act, hooks, lib, renderHook } = await load();
 
     const { result } = renderHook(() => hooks.useAppearancePreferences());
+    const codeTheme = renderHook(() => hooks.useCodeTheme());
 
     act(() => {
       result.current.update({ radius: "soft" });
@@ -139,6 +142,7 @@ describe("useAppearancePreferences", () => {
 
     const external = {
       ...lib.DEFAULT_APPEARANCE,
+      codeTheme: "one-light" as const,
       radius: "sharp" as const,
       theme: "forest" as const,
     };
@@ -152,6 +156,7 @@ describe("useAppearancePreferences", () => {
     expect(result.current.preferences.radius).toBe("sharp");
     expect(document.documentElement.getAttribute("data-radius")).toBe("sharp");
     expect(document.documentElement.getAttribute("data-theme")).toBe("forest");
+    expect(codeTheme.result.current).toBe("one-light");
   });
 
   it("stops listening for storage events after unmount", async () => {
@@ -208,6 +213,47 @@ describe("useAppearancePreferences", () => {
     expect(JSON.parse(localStorage.getItem(lib.STORAGE_KEY) ?? "{}").theme).toBe("ocean");
     expect(document.documentElement.getAttribute("data-theme")).toBe("ocean");
     expect(document.documentElement.getAttribute("data-radius")).toBe("sharp");
+  });
+
+  it("only runs the theme transition when the theme mode actually changes", async () => {
+    const { act, hooks, renderHook } = await load();
+
+    const { result } = renderHook(() => hooks.useAppearancePreferences());
+
+    act(() => {
+      result.current.update({ radius: "soft" });
+    });
+    expect(document.documentElement.hasAttribute("data-appearance-transition")).toBe(false);
+
+    act(() => {
+      result.current.update({ theme: "forest" });
+    });
+    expect(document.documentElement.hasAttribute("data-appearance-transition")).toBe(true);
+    expect(document.documentElement.getAttribute("data-theme")).toBe("forest");
+  });
+
+  it("applies the hydrated preferences only once per module", async () => {
+    const { hooks, lib, renderHook } = await load();
+
+    renderHook(() => hooks.useAppearancePreferences());
+
+    document.documentElement.setAttribute("data-radius", "sharp");
+    renderHook(() => hooks.useAppearancePreferences());
+
+    expect(document.documentElement.getAttribute("data-radius")).toBe("sharp");
+    expect(lib.DEFAULT_APPEARANCE.radius).not.toBe("sharp");
+  });
+
+  it("renders the server code theme before hydration", async () => {
+    const { hooks, lib, React, renderToString } = await load();
+
+    function Probe() {
+      return React.createElement("span", null, hooks.useCodeTheme());
+    }
+
+    expect(renderToString(React.createElement(Probe))).toBe(
+      `<span>${lib.DEFAULT_APPEARANCE.codeTheme}</span>`,
+    );
   });
 
   it("renders the server snapshot before hydration", async () => {

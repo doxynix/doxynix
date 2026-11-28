@@ -31,6 +31,10 @@ function installMatchMedia(matches: boolean) {
     removeListener: vi.fn(),
   };
   const matchMedia = vi.fn((query: string) => {
+    if (query !== "(hover: hover)") {
+      return { matches: false, media: query } as MediaQueryList;
+    }
+
     mql.media = query;
 
     return mql as unknown as MediaQueryList;
