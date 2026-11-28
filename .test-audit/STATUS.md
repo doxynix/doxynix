@@ -530,7 +530,18 @@ survived/no-cov, MSI and where the report lives. A row without a saved report is
       `analyze-pr`/`analyze-repo`/`generate-fix` deepened for real branches. Fixed: `handleError`
       could leave the analysis stuck in `ANALYZING` when `fs.rm` threw. Recorded: document preview
       loses `analysisId`/`commitSha`, changelog token budget is hardcoded.
-- [ ] **FSD model queue (remaining)** — `terminal-logs`, `match-repo-map-nodes`, `repo-map-hover`,
+- [x] **`analysis/logic`** — 6 test files, 99 cases (`fix-generator` 71.49, `structure-context` 78.95,
+      `comment-poster` 92.47, `analysis-context` 90.48, `analysis-progress` 100,
+      `analyze-context-builder` 97.50). Fixed: no-op SEARCH blocks produced empty "fixes", and
+      duplicate group paths inflated ranking. Remaining survivors are log strings, dead fields and
+      empty-bucket defaults.
+- [x] **`server/core/workspaces`** — 3 files, 33 cases; `personal-workspace` and `send-workspace-invite`
+      at 100, `resolve-workspace` 90.48 (memo-key equivalents). Fixed: a Resend `{ error }` response
+      was treated as a successful invite email.
+- [ ] **Known, not fixed** — `server/core/auth/index.ts` magic-link send has the same unchecked
+      `emails.send` result; needs a capture harness around `betterAuth` before a red-first fix.
+- [ ] **Remaining risk areas** — `server/core/github/{client,content,api}`, `app/api` webhook/setup
+      routes, `src/proxy.ts` (e2e-level), and the thin TRPC query wrappers (intentionally untested).
       `api-keys.utils`, `notification-filters.utils`, `usage-forecast`, `get-health-color`,
       `stat-delta`, `todo-markers`, `repo-setup-utils`, `repo-workspace-navigation`, `repo-code-view`,
       `floating-card-stats`, `file-diff`, `analysis-display`, `editor-extensions`, `history-window`,

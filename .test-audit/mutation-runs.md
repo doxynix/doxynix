@@ -105,6 +105,15 @@ was not in the report — it is never estimated.
 | 2026-11-28 | `server/modules/analysis/tasks/pr-analysis-logger.test.ts` | `.../pr-analysis-logger.ts` | 44 | 44 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/pr-analysis-logger-2026-11-28.html`; 6 cases (was 0%, no test). All twelve log methods: msg, level, phase, token budget, findings/risk, comments, quota warn, webhook identity. |
 | 2026-11-28 | `server/modules/analysis/tasks/writer.tasks.test.ts` | `.../writer.tasks.ts` | 30 | 30 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/writer-tasks-2026-11-28.html`; 7 cases (was 33%). Trigger ids, positional executor arguments, architecture extras, changelog derivation, limiter pass-through. |
 | 2026-11-28 | `features/notifications/model/notification-cache.test.ts` | `.../notification-cache.ts` | 94 | 94 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/notification-cache-2026-11-28.html`; 25 cases (was 25% lines / 3 of 9 functions). Every patch function: per-page matching, deletion filtering, immutable input, missing-data pass-through, unread/read/total arithmetic with clamping. |
+| 2026-11-29 | `server/modules/analysis/logic/fix-generator.test.ts` | `.../fix-generator.ts` | 228 | 161 | 58 | 7 | 71.49% | `apps/web/reports/testing/mutation/fix-generator-h2-2026-11-29.html`; 24 cases (was 3). Defect fixed: a no-op SEARCH block no longer counts as a fix (it used to return success + an empty patch). Survivors: SEARCH/REPLACE regex internals, fuzzy-match fallbacks, recommendation `description` (a field nothing consumes), log payloads, defensive guards; 2 timeouts. |
+| 2026-11-29 | `server/modules/analysis/logic/structure-context.test.ts` | `.../structure-context.ts` | 247 | 195 | 48 | 4 | 78.95% | `apps/web/reports/testing/mutation/structure-context-h2-2026-11-29.html`; 24 cases (was 14). Defect fixed: a path that is both evidence and an entrypoint is grouped once. Survivors: array/string defaults for buckets absent from the fixtures and defensive path guards; fields that drive ranking are pinned by group assertions. |
+| 2026-11-29 | `server/modules/analysis/logic/comment-poster.test.ts` | `.../comment-poster.ts` | 239 | 221 | 18 | 0 | 92.47% | `apps/web/reports/testing/mutation/comment-poster-h2-2026-11-29.html`; 24 cases (was 4). Survivors: logger payload strings, markdown boilerplate, fence regexes whose fixture always sits at the string boundary. |
+| 2026-11-29 | `server/modules/analysis/logic/analysis-context.test.ts` | `.../analysis-context.ts` | 84 | 76 | 8 | 0 | 90.48% | `apps/web/reports/testing/mutation/analysis-context-2026-11-29.html`; 13 cases (was 0%, no test). The 8 survivors are `taskLogger` message strings. |
+| 2026-11-29 | `server/modules/analysis/logic/analysis-progress.test.ts` | `.../analysis-progress.ts` | 46 | 46 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/analysis-progress-2026-11-29.html`; 8 cases (was 0%, no test). |
+| 2026-11-29 | `server/modules/analysis/logic/analyze-context-builder.test.ts` | `.../analyze-context-builder.ts` | 40 | 39 | 1 | 0 | 97.50% | `apps/web/reports/testing/mutation/analyze-context-builder-h2-2026-11-29.html`; 13 cases (was 0%, no test). One equivalent: `context == null` is subsumed by `structureNode == null` because the node derives from the same context. |
+| 2026-11-29 | `server/core/workspaces/resolve-workspace.test.ts` | `.../resolve-workspace.ts` | 63 | 57 | 6 | 0 | 90.48% | `apps/web/reports/testing/mutation/resolve-workspace-h2-2026-11-29.html`; 17 cases (was 0%, no test). Survivors: memo-key canonicalisation (`strict`, slot name) and null checks subsumed by `z.uuid().safeParse`. |
+| 2026-11-29 | `server/core/workspaces/personal-workspace.test.ts` | `.../personal-workspace.ts` | 32 | 32 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/personal-workspace-2026-11-29.html`; 10 cases (was 11%). |
+| 2026-11-29 | `server/core/workspaces/send-workspace-invite.test.ts` | `.../send-workspace-invite.ts` | 38 | 38 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/send-workspace-invite-2026-11-29.html`; 6 cases (was 9%). Defect fixed: Resend resolves `{ error }` instead of throwing; the invite no longer reports success for a rejected email. |
 
 ### `context-manager.ts` survivor verdicts (2026-11-24)
 
@@ -594,9 +603,29 @@ Recorded, not fixed: the document preview is cached without `analysisId`/`commit
 today; `pinAuditToDocs` reads only the audit cache), and `writer.tasks.ts` hardcodes the changelog
 `selectedTokens: 25_000` instead of deriving it from the analysis.
 
+### Analysis logic and workspace resolution (2026-11-29)
+
+- **`analysis/logic`** — three modules had no test at all (`analysis-context`, `analysis-progress`,
+  `analyze-context-builder`) and three had thin tests. Coverage is now at the level where the remaining
+  survivors are content, not branches.
+- **Defects fixed** (red-proven):
+  - `fix-generator`: a SEARCH block that matched nothing produced the original content, so a "fix" with
+    `additions: 0, deletions: 0` passed validation and could open an empty PR. Files whose content did
+    not change are now dropped; when nothing changed, generation fails.
+  - `structure-context`: a path that was both evidence and an entrypoint was pushed into
+    `StructureGroupEntry.paths` twice because the entrypoint loop did not dedupe, inflating
+    `pathCount` used by ranking.
+  - `send-workspace-invite`: Resend 6 resolves `{ data, error }` instead of throwing on API rejection,
+    so an unverified domain or a bad recipient was logged as a successful send and reported
+    `emailSent: true` to the invitee flow.
+- **Recorded, not fixed**: the same unchecked `emails.send` pattern exists in
+  `server/core/auth/index.ts` for magic links — a failed send is logged as `auth.email_sent`. It needs a
+  callback-level test harness around `betterAuth` before it can be fixed red-first.
+- **Equivalents**: `taskLogger` message strings (8 in `analysis-context`), recommendation
+  `description` (nothing consumes the field), array/string defaults for buckets absent from the
+  fixtures, and memo-key canonicalisation in `resolve-workspace`.
+
 ## How to add a row
-
-
 
 ```
 STRYKER_TEST_FILE=<relative test path from apps/web> \

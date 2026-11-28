@@ -359,7 +359,10 @@ export class FixService {
         newContent: fixedCodeMap[file.filePath] ?? file.newContent,
       }));
 
-      const validFixedFiles = fixedFiles.filter((f) => f.newContent.length > 0);
+      // A SEARCH block that matches nothing returns the original content; that is not a fix.
+      const validFixedFiles = fixedFiles.filter(
+        (f) => f.newContent.length > 0 && f.newContent !== input.fileContents[f.filePath],
+      );
 
       if (validFixedFiles.length === 0) {
         throw new Error("AI failed to generate any fixed file content");
