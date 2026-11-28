@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 
+import { stripAnsi } from "@/ui/formatters";
+import { icons } from "@/ui/icons";
+
 import { formatDocType, renderDocsListTable } from "./docs.formatter";
 
 describe("docs formatter", () => {
   it("maps document types to display labels", () => {
+    expect(stripAnsi(formatDocType("README"))).toContain(stripAnsi(icons.doc));
     expect(formatDocType("README")).toContain("README");
     expect(formatDocType("ARCHITECTURE")).toContain("ARCHITECTURE");
     expect(formatDocType("unknown")).toContain("unknown");

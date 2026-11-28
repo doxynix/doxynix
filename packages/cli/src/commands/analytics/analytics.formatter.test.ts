@@ -18,9 +18,10 @@ describe("analytics formatter", () => {
       },
     } as any);
 
-    expect(output).toContain("Security Score");
-    expect(output).toContain("Connected Repositories");
-    expect(output).toContain("8");
+    const clean = stripAnsi(output);
+    expect(clean).toContain("Security Score");
+    expect(clean).toContain("Connected Repositories");
+    expect(clean).toMatch(/Executed Analyses *│ *8 *│ *Processed/u);
   });
 
   it("renders trend rows for each period", () => {

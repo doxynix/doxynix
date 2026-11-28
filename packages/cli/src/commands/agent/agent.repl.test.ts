@@ -114,5 +114,9 @@ describe("executeTurn", () => {
     expect(prompts.confirm).toHaveBeenCalled();
     expect(agentServiceMock.stream).toHaveBeenCalledTimes(2);
     expect(history).toHaveLength(3);
+    expect(history[1]?.parts[0]).toMatchObject({
+      approval: { approved: true, id: "approval-1" },
+      state: "approval-responded",
+    });
   });
 });
