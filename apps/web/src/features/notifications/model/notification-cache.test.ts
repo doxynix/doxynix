@@ -35,7 +35,7 @@ function listOf(...items: { id: string; isRead: boolean }[]): NotificationGetAll
   } as unknown as NotificationGetAll;
 }
 
-const flags = (page: { items: UiNotification[] }) =>
+const flags = (page: { items: { id: string; isRead: boolean }[] }) =>
   page.items.map((item) => [item.id, item.isRead]);
 
 describe("patchMarkAllStats", () => {
@@ -86,12 +86,12 @@ describe("patchMarkAsFeed", () => {
 
     const patched = patchMarkAsFeed(feed, "b", true);
 
-    expect(flags(patched!.pages[0])).toEqual([
+    expect(flags(patched!.pages[0]!)).toEqual([
       ["a", false],
       ["b", true],
     ]);
-    expect(flags(patched!.pages[1])).toEqual([["c", false]]);
-    expect(flags(feed.pages[0])).toEqual([
+    expect(flags(patched!.pages[1]!)).toEqual([["c", false]]);
+    expect(flags(feed.pages[0]!)).toEqual([
       ["a", false],
       ["b", false],
     ]);
@@ -100,7 +100,7 @@ describe("patchMarkAsFeed", () => {
   it("can mark an item unread", () => {
     const feed = feedOf([{ id: "a", isRead: true }]);
 
-    expect(flags(patchMarkAsFeed(feed, "a", false)!.pages[0])).toEqual([["a", false]]);
+    expect(flags(patchMarkAsFeed(feed, "a", false)!.pages[0]!)).toEqual([["a", false]]);
   });
 
   it("passes through a missing feed", () => {
@@ -120,9 +120,9 @@ describe("patchDeleteFeed", () => {
 
     const patched = patchDeleteFeed(feed, "b");
 
-    expect(flags(patched!.pages[0])).toEqual([["a", false]]);
-    expect(flags(patched!.pages[1])).toEqual([]);
-    expect(flags(feed.pages[0])).toHaveLength(2);
+    expect(flags(patched!.pages[0]!)).toEqual([["a", false]]);
+    expect(flags(patched!.pages[1]!)).toEqual([]);
+    expect(flags(feed.pages[0]!)).toHaveLength(2);
   });
 
   it("passes through a missing feed", () => {

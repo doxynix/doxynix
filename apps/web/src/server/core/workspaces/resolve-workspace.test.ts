@@ -285,8 +285,14 @@ describe("resolveWorkspace per-request memoisation", () => {
   it("recomputes when the requested workspace name changes", async () => {
     const store = requestStore();
 
-    await withRequest(() => resolveWorkspace({ name: "Ada", userId: USER_ID }), store);
-    await withRequest(() => resolveWorkspace({ name: "Grace", userId: USER_ID }), store);
+    await withRequest(
+      () => resolveWorkspace({ headerWorkspaceId: null, name: "Ada", userId: USER_ID }),
+      store,
+    );
+    await withRequest(
+      () => resolveWorkspace({ headerWorkspaceId: null, name: "Grace", userId: USER_ID }),
+      store,
+    );
 
     expect(createPersonalWorkspaceMock).toHaveBeenCalledTimes(2);
   });
