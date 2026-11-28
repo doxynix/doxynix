@@ -1,0 +1,414 @@
+# Test matrix
+
+Generated 2026-11-28 by `bun run test:matrix`. Do not hand-edit.
+
+- MSI is Stryker's own score: `killed / total mutants`; no-coverage counts against it.
+- Coverage is per **source file** (Vitest reports per source, not per test). `N/A` means the
+  source is excluded from coverage or the matrix was built from a scoped run.
+- `it blocks` counts `it(`/`test(`/`.each` calls in the file; a parameterised test expands to more
+  cases at runtime, so this is a lower bound, not a test count.
+
+
+
+## Colocated tests
+
+| test file | subject | it blocks | lines | branches | mutants killed / survived / no-cov | total |
+|---|---|---|---|---|---|---|
+| `apps/web/src/app/_components/realtime-payloads.test.ts` | `apps/web/src/app/_components/realtime-payloads.ts` | 13 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/app/_components/realtime/analysis-progress.test.ts` | `apps/web/src/app/_components/realtime/analysis-progress.ts` | 3 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/app/_components/realtime/handlers/analysis.test.ts` | — | 5 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/app/api/agent/chat/route.test.ts` | `apps/web/src/app/api/agent/chat/route.ts` | 5 | 70.6% | 55.5% | N/A (not run) | N/A
+| `apps/web/src/app/api/mcp/mcp-utils.test.ts` | `apps/web/src/app/api/mcp/mcp-utils.ts` | 4 | 93.3% | 75.0% | N/A (not run) | N/A
+| `apps/web/src/app/api/proxy/proxy-request.schema.test.ts` | `apps/web/src/app/api/proxy/proxy-request.schema.ts` | 8 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/app/api/proxy/route.test.ts` | `apps/web/src/app/api/proxy/route.ts` | 10 | 86.8% | 69.2% | N/A (not run) | N/A
+| `apps/web/src/app/api/realtime/auth/route.test.ts` | `apps/web/src/app/api/realtime/auth/route.ts` | 4 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/app/api/webhooks/github/route.test.ts` | `apps/web/src/app/api/webhooks/github/route.ts` | 19 | 100.0% | 100.0% | 124 / 2 / 0 | 126 total
+| `apps/web/src/entities/api-key/model/api-keys.utils.test.ts` | `apps/web/src/entities/api-key/model/api-keys.utils.ts` | 3 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/entities/notification/model/notification-filters.utils.test.ts` | `apps/web/src/entities/notification/model/notification-filters.utils.ts` | 5 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/entities/repo/model/editor-extensions.test.ts` | `apps/web/src/entities/repo/model/editor-extensions.ts` | 2 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/entities/repo/model/get-health-color.test.ts` | `apps/web/src/entities/repo/model/get-health-color.ts` | 6 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/entities/repo/model/git-metrics.test.ts` | `apps/web/src/entities/repo/model/git-metrics.ts` | 5 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/entities/repo/model/repo-setup-utils.test.ts` | `apps/web/src/entities/repo/model/repo-setup-utils.ts` | 26 | 97.5% | 94.7% | N/A (not run) | N/A
+| `apps/web/src/entities/repo/model/repo-workspace-navigation.test.ts` | `apps/web/src/entities/repo/model/repo-workspace-navigation.ts` | 10 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/entities/repo/model/stat-delta.test.ts` | `apps/web/src/entities/repo/model/stat-delta.ts` | 4 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/entities/repo/model/todo-markers.test.ts` | `apps/web/src/entities/repo/model/todo-markers.ts` | 12 | 100.0% | 88.9% | N/A (not run) | N/A
+| `apps/web/src/features/agent/model/history-window.test.ts` | `apps/web/src/features/agent/model/history-window.ts` | 15 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/features/agent/model/tool-context.test.ts` | `apps/web/src/features/agent/model/tool-context.ts` | 11 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/features/agent/ui/agent-stack-trace.test.ts` | — | 2 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/features/agent/ui/agent.motion.test.ts` | — | 4 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/features/auth/model/magic-link.test.ts` | `apps/web/src/features/auth/model/magic-link.ts` | 3 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/features/auth/model/two-factor-code.test.ts` | `apps/web/src/features/auth/model/two-factor-code.ts` | 3 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/features/high-five/model/high-five-filters.test.ts` | `apps/web/src/features/high-five/model/high-five-filters.ts` | 6 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/features/manage-subscription/model/usage-forecast.test.ts` | `apps/web/src/features/manage-subscription/model/usage-forecast.ts` | 12 | 98.3% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/features/notifications/model/notification-cache.test.ts` | `apps/web/src/features/notifications/model/notification-cache.ts` | 5 | 30.0% | 16.7% | N/A (not run) | N/A
+| `apps/web/src/features/notifications/ui/notifications-header.test.ts` | — | 1 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/features/repo-analytics/model/dashboard-parsers.test.ts` | `apps/web/src/features/repo-analytics/model/dashboard-parsers.ts` | 4 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/features/repo-code-viewer/model/repo-code-view.test.ts` | `apps/web/src/features/repo-code-viewer/model/repo-code-view.ts` | 5 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/features/repo-docs-viewer/model/floating-card-stats.test.ts` | `apps/web/src/features/repo-docs-viewer/model/floating-card-stats.ts` | 4 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/features/repo-docs-viewer/ui/repo-docs-content.motion.test.ts` | — | 3 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/features/repo-map/model/match-repo-map-nodes.test.ts` | `apps/web/src/features/repo-map/model/match-repo-map-nodes.ts` | 9 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/features/repo-map/model/node-connections.test.ts` | `apps/web/src/features/repo-map/model/node-connections.ts` | 9 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/features/repo-map/model/repo-map-hover.test.ts` | `apps/web/src/features/repo-map/model/repo-map-hover.ts` | 11 | 96.3% | 96.7% | N/A (not run) | N/A
+| `apps/web/src/features/repo-map/model/use-map-layout.test.ts` | `apps/web/src/features/repo-map/model/use-map-layout.ts` | 14 | 10.8% | 32.8% | N/A (not run) | N/A
+| `apps/web/src/features/repo-map/model/use-parent-groups.test.ts` | `apps/web/src/features/repo-map/model/use-parent-groups.ts` | 10 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/features/repo-map/model/use-repo-map-hotkeys.test.ts` | `apps/web/src/features/repo-map/model/use-repo-map-hotkeys.ts` | 4 | 56.0% | 70.0% | N/A (not run) | N/A
+| `apps/web/src/features/repo-pulls/model/pr-details.test.ts` | `apps/web/src/features/repo-pulls/model/pr-details.ts` | 5 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/features/repo-setup/model/analysis-display.test.ts` | `apps/web/src/features/repo-setup/model/analysis-display.ts` | 9 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/features/repo-setup/model/analysis-payload.test.ts` | `apps/web/src/features/repo-setup/model/analysis-payload.ts` | 3 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/features/repo-setup/model/realtime-parsers.test.ts` | `apps/web/src/features/repo-setup/model/realtime-parsers.ts` | 7 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/features/repo-setup/model/terminal-logs.test.ts` | `apps/web/src/features/repo-setup/model/terminal-logs.ts` | 17 | 100.0% | 97.4% | N/A (not run) | N/A
+| `apps/web/src/features/repo/model/file-diff.test.ts` | `apps/web/src/features/repo/model/file-diff.ts` | 4 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/features/repo/ui/repo-filters.test.ts` | — | 1 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/features/settings/model/profile/avatar-utils.test.ts` | `apps/web/src/features/settings/model/profile/avatar-utils.ts` | 16 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/features/workspace/ui/workspace-members-page.test.ts` | — | 3 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/instrumentation-client.test.ts` | `apps/web/src/instrumentation-client.ts` | 4 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/sentry.edge.config.test.ts` | — | 4 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/sentry.server.config.test.ts` | — | 4 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/server/core/ai/ai-constants.test.ts` | `apps/web/src/server/core/ai/ai-constants.ts` | 10 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/core/ai/docs-chat.prompt.test.ts` | `apps/web/src/server/core/ai/docs-chat.prompt.ts` | 4 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/core/ai/schema-mismatch.test.ts` | `apps/web/src/server/core/ai/schema-mismatch.ts` | 2 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/core/api-error.test.ts` | `apps/web/src/server/core/api-error.ts` | 27 | 98.6% | 93.8% | N/A (not run) | N/A
+| `apps/web/src/server/core/audit-filters.test.ts` | `apps/web/src/server/core/audit-filters.ts` | 8 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/core/audit-operations.test.ts` | `apps/web/src/server/core/audit-operations.ts` | 5 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/core/auth/api-key-scopes.test.ts` | `apps/web/src/server/core/auth/api-key-scopes.ts` | 6 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/core/auth/email.test.ts` | — | 4 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/server/core/auth/hooks.test.ts` | — | 8 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/server/core/auth/resolve-session.test.ts` | `apps/web/src/server/core/auth/resolve-session.ts` | 7 | 100.0% | 91.7% | N/A (not run) | N/A
+| `apps/web/src/server/core/auth/verify-api-key.test.ts` | `apps/web/src/server/core/auth/verify-api-key.ts` | 17 | 96.5% | 90.9% | 79 / 3 / 1 | 83 total
+| `apps/web/src/server/core/billing/seat-preview.test.ts` | `apps/web/src/server/core/billing/seat-preview.ts` | 5 | 100.0% | 83.3% | N/A (not run) | N/A
+| `apps/web/src/server/core/billing/seat-sync.test.ts` | `apps/web/src/server/core/billing/seat-sync.ts` | 8 | 84.8% | 83.3% | N/A (not run) | N/A
+| `apps/web/src/server/core/db.background.test.ts` | — | 3 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/server/core/db.pool.test.ts` | — | 4 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/server/core/db.transaction.test.ts` | — | 5 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/server/core/entitlements.test.ts` | `apps/web/src/server/core/entitlements.ts` | 18 | 96.2% | 85.4% | N/A (not run) | N/A
+| `apps/web/src/server/core/field-encryption/cipher.test.ts` | `apps/web/src/server/core/field-encryption/cipher.ts` | 9 | 80.5% | 69.2% | N/A (not run) | N/A
+| `apps/web/src/server/core/field-encryption/config.no-salt.test.ts` | — | 4 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/server/core/field-encryption/config.test.ts` | `apps/web/src/server/core/field-encryption/config.ts` | 7 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/server/core/field-encryption/extension.test.ts` | `apps/web/src/server/core/field-encryption/extension.ts` | 5 | 38.5% | 50.0% | N/A (not run) | N/A
+| `apps/web/src/server/core/field-encryption/field-encryption.surface.test.ts` | — | 6 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/server/core/field-encryption/keyring.test.ts` | `apps/web/src/server/core/field-encryption/keyring.ts` | 6 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/core/field-encryption/rewrite.test.ts` | `apps/web/src/server/core/field-encryption/rewrite.ts` | 31 | 83.7% | 75.1% | N/A (not run) | N/A
+| `apps/web/src/server/core/field-encryption/traverse.test.ts` | `apps/web/src/server/core/field-encryption/traverse.ts` | 4 | 96.5% | 95.0% | N/A (not run) | N/A
+| `apps/web/src/server/core/git/clone.test.ts` | `apps/web/src/server/core/git/clone.ts` | 5 | 100.0% | 70.0% | N/A (not run) | N/A
+| `apps/web/src/server/core/git/parse-url.test.ts` | `apps/web/src/server/core/git/parse-url.ts` | 9 | 88.9% | 85.3% | N/A (not run) | N/A
+| `apps/web/src/server/core/github/github-access-token.test.ts` | `apps/web/src/server/core/github/github-access-token.ts` | 3 | 26.5% | 25.0% | N/A (not run) | N/A
+| `apps/web/src/server/core/github/github-api.test.ts` | `apps/web/src/server/core/github/github-api.ts` | 8 | 42.6% | 38.0% | N/A (not run) | N/A
+| `apps/web/src/server/core/github/github-content.test.ts` | `apps/web/src/server/core/github/github-content.ts` | 3 | 19.4% | 13.3% | N/A (not run) | N/A
+| `apps/web/src/server/core/history/retention.test.ts` | `apps/web/src/server/core/history/retention.ts` | 10 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/core/path-classify/score.test.ts` | `apps/web/src/server/core/path-classify/score.ts` | 13 | 64.5% | 67.8% | N/A (not run) | N/A
+| `apps/web/src/server/core/posthog-events.test.ts` | `apps/web/src/server/core/posthog-events.ts` | 6 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/core/posthog-server.test.ts` | `apps/web/src/server/core/posthog-server.ts` | 9 | 100.0% | 85.7% | N/A (not run) | N/A
+| `apps/web/src/server/core/realtime.test.ts` | `apps/web/src/server/core/realtime.ts` | 4 | 84.8% | 81.0% | N/A (not run) | N/A
+| `apps/web/src/server/core/redis.test.ts` | `apps/web/src/server/core/redis.ts` | 7 | 41.8% | 45.5% | N/A (not run) | N/A
+| `apps/web/src/server/core/tree-sitter/grammars.test.ts` | — | 2 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/server/core/tree-sitter/parse-source.test.ts` | — | 3 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/server/core/tree-sitter/query-cache.test.ts` | `apps/web/src/server/core/tree-sitter/query-cache.ts` | 5 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/core/trpc/init.test.ts` | `apps/web/src/server/core/trpc/init.ts` | 20 | 80.2% | 66.7% | N/A (not run) | N/A
+| `apps/web/src/server/core/usage/price.test.ts` | `apps/web/src/server/core/usage/price.ts` | 11 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/core/usage/usage.mapper.test.ts` | `apps/web/src/server/core/usage/usage.mapper.ts` | 5 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/core/usage/usage.test.ts` | `apps/web/src/server/core/usage/usage.ts` | 10 | 89.1% | 61.8% | N/A (not run) | N/A
+| `apps/web/src/server/domain/ai/ai-tools.test.ts` | `apps/web/src/server/domain/ai/ai-tools.ts` | 12 | 68.8% | 66.7% | N/A (not run) | N/A
+| `apps/web/src/server/modules/agent/agent-storage.test.ts` | `apps/web/src/server/modules/agent/agent-storage.ts` | 7 | 87.9% | 76.2% | N/A (not run) | N/A
+| `apps/web/src/server/modules/agent/agent.mapper.test.ts` | `apps/web/src/server/modules/agent/agent.mapper.ts` | 3 | 100.0% | 50.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/agent/agent.service.test.ts` | `apps/web/src/server/modules/agent/agent.service.ts` | 17 | 100.0% | 100.0% | 69 / 0 / 0 | 69 total
+| `apps/web/src/server/modules/agent/agent.tools.test.ts` | `apps/web/src/server/modules/agent/agent.tools.ts` | 4 | 13.0% | 3.8% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/admin-review.schemas.test.ts` | `apps/web/src/server/modules/analysis/admin-review.schemas.ts` | 5 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/admin-review.service.test.ts` | `apps/web/src/server/modules/analysis/admin-review.service.ts` | 16 | 100.0% | 100.0% | 82 / 0 / 0 | 82 total
+| `apps/web/src/server/modules/analysis/ai/llm-limiter.test.ts` | `apps/web/src/server/modules/analysis/ai/llm-limiter.ts` | 13 | 94.9% | 86.7% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/ai/prompts-refactored.test.ts` | `apps/web/src/server/modules/analysis/ai/prompts-refactored.ts` | 28 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/ai/safety-context.test.ts` | `apps/web/src/server/modules/analysis/ai/safety-context.ts` | 7 | 58.3% | 45.6% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/ai/tokenizer.test.ts` | `apps/web/src/server/modules/analysis/ai/tokenizer.ts` | 4 | 34.8% | 37.5% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/ai/writer-orchestrator.test.ts` | `apps/web/src/server/modules/analysis/ai/writer-orchestrator.ts` | 4 | 67.5% | 51.7% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/analysis-core.router.test.ts` | `apps/web/src/server/modules/analysis/analysis-core.router.ts` | 1 | 9.1% | 0.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/analysis-docs.router.test.ts` | `apps/web/src/server/modules/analysis/analysis-docs.router.ts` | 1 | 27.3% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/analysis-latest.schemas.test.ts` | `apps/web/src/server/modules/analysis/analysis-latest.schemas.ts` | 11 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/analysis-pr-fixes.router.test.ts` | `apps/web/src/server/modules/analysis/analysis-pr-fixes.router.ts` | 1 | 6.3% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/analysis-repo.router.test.ts` | `apps/web/src/server/modules/analysis/analysis-repo.router.ts` | 1 | 10.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/analysis.context.test.ts` | `apps/web/src/server/modules/analysis/analysis.context.ts` | 10 | 100.0% | 87.5% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/analysis.mapper.node-context.test.ts` | — | 5 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/analysis.mapper.test.ts` | `apps/web/src/server/modules/analysis/analysis.mapper.ts` | 37 | 98.4% | 88.8% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/analysis.repository.test.ts` | `apps/web/src/server/modules/analysis/analysis.repository.ts` | 31 | 75.0% | 72.6% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/analysis.router.test.ts` | `apps/web/src/server/modules/analysis/analysis.router.ts` | 5 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/analysis.schemas.test.ts` | `apps/web/src/server/modules/analysis/analysis.schemas.ts` | 32 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/analysis.utils.test.ts` | `apps/web/src/server/modules/analysis/analysis.utils.ts` | 20 | 99.3% | 89.8% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/core/ai-result-normalize.test.ts` | `apps/web/src/server/modules/analysis/engine/core/ai-result-normalize.ts` | 8 | 87.0% | 74.4% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/core/analysis-result.schemas.test.ts` | `apps/web/src/server/modules/analysis/engine/core/analysis-result.schemas.ts` | 10 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/core/array-utils.test.ts` | `apps/web/src/server/modules/analysis/engine/core/array-utils.ts` | 5 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/core/call-graph.test.ts` | `apps/web/src/server/modules/analysis/engine/core/call-graph.ts` | 8 | 91.5% | 76.7% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/core/common.test.ts` | `apps/web/src/server/modules/analysis/engine/core/common.ts` | 6 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/core/entrypoints.test.ts` | `apps/web/src/server/modules/analysis/engine/core/entrypoints.ts` | 2 | 65.2% | 50.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/core/evidence-collector.test.ts` | `apps/web/src/server/modules/analysis/engine/core/evidence-collector.ts` | 13 | 100.0% | 97.4% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/core/evidence-derived.test.ts` | `apps/web/src/server/modules/analysis/engine/core/evidence-derived.ts` | 11 | 100.0% | 95.2% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/core/evidence-support.test.ts` | `apps/web/src/server/modules/analysis/engine/core/evidence-support.ts` | 10 | 96.1% | 87.5% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/core/evidence.test.ts` | `apps/web/src/server/modules/analysis/engine/core/evidence.ts` | 2 | 100.0% | 90.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/core/fact-collector.test.ts` | `apps/web/src/server/modules/analysis/engine/core/fact-collector.ts` | 13 | 82.4% | 69.8% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/core/framework-catalog.test.ts` | `apps/web/src/server/modules/analysis/engine/core/framework-catalog.ts` | 11 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/core/graph.test.ts` | `apps/web/src/server/modules/analysis/engine/core/graph.ts` | 4 | 88.0% | 74.5% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/core/math-utils.test.ts` | `apps/web/src/server/modules/analysis/engine/core/math-utils.ts` | 6 | 100.0% | 75.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/core/metrics.schemas.test.ts` | `apps/web/src/server/modules/analysis/engine/core/metrics.schemas.ts` | 9 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/core/project-map-repair.test.ts` | `apps/web/src/server/modules/analysis/engine/core/project-map-repair.ts` | 3 | 92.3% | 82.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/core/project-policy.test.ts` | `apps/web/src/server/modules/analysis/engine/core/project-policy.ts` | 4 | 83.7% | 78.8% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/core/structure.test.ts` | `apps/web/src/server/modules/analysis/engine/core/structure.ts` | 3 | 84.8% | 57.9% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/core/symbol-index.test.ts` | `apps/web/src/server/modules/analysis/engine/core/symbol-index.ts` | 1 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/extractors/language-signals.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/language-signals.ts` | 4 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/extractors/openapi-inventory.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/openapi-inventory.ts` | 2 | 86.4% | 70.6% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/extractors/queries/c-family.test.ts` | — | 4 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/extractors/queries/captures.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/queries/captures.ts` | 1 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/extractors/queries/csharp.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/queries/csharp.ts` | 3 | 33.3% | 0.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/extractors/queries/go.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/queries/go.ts` | 1 | 62.5% | 50.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/extractors/queries/java.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/queries/java.ts` | 3 | 33.3% | 0.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/extractors/queries/javascript.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/queries/javascript.ts` | 1 | 45.5% | 0.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/extractors/queries/php.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/queries/php.ts` | 3 | 66.7% | 0.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/extractors/queries/python.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/queries/python.ts` | 1 | 11.1% | 0.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/extractors/queries/remaining.test.ts` | — | 9 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/extractors/queries/rust.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/queries/rust.ts` | 3 | 33.3% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/extractors/queries/typescript.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/queries/typescript.ts` | 1 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/extractors/query-signals.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/query-signals.ts` | 13 | 96.2% | 79.4% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/extractors/regex-signal-specs.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/regex-signal-specs.ts` | 33 | 84.6% | 77.8% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/extractors/regex-signals.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/regex-signals.ts` | 26 | 96.5% | 74.3% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/extractors/security-signals.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/security-signals.ts` | 2 | 84.6% | 50.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/extractors/tree-sitter-signals.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/tree-sitter-signals.ts` | 19 | 62.5% | 75.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/extractors/ts-static-hints.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/ts-static-hints.ts` | 2 | 94.7% | 81.6% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/extractors/typescript-signals.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/typescript-signals.ts` | 8 | 100.0% | 90.9% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/metrics/code-counter.test.ts` | `apps/web/src/server/modules/analysis/engine/metrics/code-counter.ts` | 18 | 95.6% | 92.5% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/metrics/code-metric-formulas.test.ts` | `apps/web/src/server/modules/analysis/engine/metrics/code-metric-formulas.ts` | 9 | 97.0% | 90.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/metrics/code-metric-scan.test.ts` | `apps/web/src/server/modules/analysis/engine/metrics/code-metric-scan.ts` | 4 | 93.8% | 81.3% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/metrics/common-metrics.test.ts` | `apps/web/src/server/modules/analysis/engine/metrics/common-metrics.ts` | 6 | 89.6% | 85.4% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/metrics/complexity.test.ts` | `apps/web/src/server/modules/analysis/engine/metrics/complexity.ts` | 6 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/metrics/duplication-metrics.test.ts` | `apps/web/src/server/modules/analysis/engine/metrics/duplication-metrics.ts` | 2 | 95.0% | 64.3% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/pipeline/artifacts.test.ts` | `apps/web/src/server/modules/analysis/engine/pipeline/artifacts.ts` | 1 | 72.5% | 43.8% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/pipeline/documentation-input.test.ts` | `apps/web/src/server/modules/analysis/engine/pipeline/documentation-input.ts` | 1 | 91.7% | 33.3% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/pipeline/report-helpers.test.ts` | `apps/web/src/server/modules/analysis/engine/pipeline/report-helpers.ts` | 4 | 86.7% | 65.4% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/pipeline/risk-model.test.ts` | `apps/web/src/server/modules/analysis/engine/pipeline/risk-model.ts` | 1 | 98.2% | 89.3% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/fixes.mapper.test.ts` | `apps/web/src/server/modules/analysis/fixes.mapper.ts` | 14 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/logic/analysis-context-memo.test.ts` | `apps/web/src/server/modules/analysis/logic/analysis-context-memo.ts` | 3 | 100.0% | 75.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/logic/analysis-scoring.test.ts` | `apps/web/src/server/modules/analysis/logic/analysis-scoring.ts` | 16 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/logic/architect-digest.test.ts` | `apps/web/src/server/modules/analysis/logic/architect-digest.ts` | 5 | 96.5% | 75.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/logic/brief.test.ts` | `apps/web/src/server/modules/analysis/logic/brief.ts` | 6 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/logic/comment-poster.test.ts` | `apps/web/src/server/modules/analysis/logic/comment-poster.ts` | 4 | 32.6% | 26.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/logic/context-manager.test.ts` | `apps/web/src/server/modules/analysis/logic/context-manager.ts` | 20 | 99.2% | 99.2% | 296 / 9 / 2 | 307 total
+| `apps/web/src/server/modules/analysis/logic/diff-node-mapper.test.ts` | `apps/web/src/server/modules/analysis/logic/diff-node-mapper.ts` | 2 | 87.9% | 66.7% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/logic/differential-analyzer.test.ts` | `apps/web/src/server/modules/analysis/logic/differential-analyzer.ts` | 19 | 95.3% | 79.3% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/logic/doc-priority.test.ts` | `apps/web/src/server/modules/analysis/logic/doc-priority.ts` | 7 | 100.0% | 75.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/logic/doc-section-matcher.test.ts` | `apps/web/src/server/modules/analysis/logic/doc-section-matcher.ts` | 15 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/logic/document-file-preview.test.ts` | `apps/web/src/server/modules/analysis/logic/document-file-preview.ts` | 12 | 100.0% | 91.7% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/logic/document-surgical-edit.test.ts` | `apps/web/src/server/modules/analysis/logic/document-surgical-edit.ts` | 5 | 85.7% | 75.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/logic/edge-builder.test.ts` | `apps/web/src/server/modules/analysis/logic/edge-builder.ts` | 9 | 87.8% | 85.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/logic/fix-generator.test.ts` | `apps/web/src/server/modules/analysis/logic/fix-generator.ts` | 3 | 17.9% | 12.8% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/logic/git-diff-parser.test.ts` | `apps/web/src/server/modules/analysis/logic/git-diff-parser.ts` | 3 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/logic/graph-navigator.test.ts` | `apps/web/src/server/modules/analysis/logic/graph-navigator.ts` | 13 | 91.5% | 78.6% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/logic/impact-file-mapper.test.ts` | `apps/web/src/server/modules/analysis/logic/impact-file-mapper.ts` | 19 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/logic/inspect.test.ts` | `apps/web/src/server/modules/analysis/logic/inspect.ts` | 4 | 95.0% | 96.4% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/logic/mapper-skeleton.test.ts` | `apps/web/src/server/modules/analysis/logic/mapper-skeleton.ts` | 5 | 75.0% | 58.2% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/logic/node-explainer.test.ts` | `apps/web/src/server/modules/analysis/logic/node-explainer.ts` | 4 | 66.7% | 66.1% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/logic/node-inspection.test.ts` | `apps/web/src/server/modules/analysis/logic/node-inspection.ts` | 9 | 98.5% | 95.5% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/logic/patch-healer.test.ts` | `apps/web/src/server/modules/analysis/logic/patch-healer.ts` | 27 | 95.7% | 90.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/logic/payload-serialization.test.ts` | `apps/web/src/server/modules/analysis/logic/payload-serialization.ts` | 15 | 100.0% | 97.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/logic/payload.test.ts` | `apps/web/src/server/modules/analysis/logic/payload.ts` | 18 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/logic/pr-body.test.ts` | `apps/web/src/server/modules/analysis/logic/pr-body.ts` | 8 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/logic/pr-webhook-handler.test.ts` | `apps/web/src/server/modules/analysis/logic/pr-webhook-handler.ts` | 16 | 100.0% | 96.3% | 83 / 25 / 0 | 108 total
+| `apps/web/src/server/modules/analysis/logic/project-result-overview.test.ts` | `apps/web/src/server/modules/analysis/logic/project-result-overview.ts` | 7 | 76.5% | 80.3% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/logic/prompt-builder.test.ts` | `apps/web/src/server/modules/analysis/logic/prompt-builder.ts` | 25 | 98.8% | 93.3% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/logic/prompt-rules.test.ts` | `apps/web/src/server/modules/analysis/logic/prompt-rules.ts` | 20 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/logic/quick-file-audit.test.ts` | `apps/web/src/server/modules/analysis/logic/quick-file-audit.ts` | 9 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/logic/repo-file-action-preview.test.ts` | `apps/web/src/server/modules/analysis/logic/repo-file-action-preview.ts` | 9 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/logic/repo-file-action-state.test.ts` | `apps/web/src/server/modules/analysis/logic/repo-file-action-state.ts` | 6 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/logic/repo-file-scanner.test.ts` | `apps/web/src/server/modules/analysis/logic/repo-file-scanner.ts` | 2 | 74.2% | 63.6% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/logic/section-graph-linker.test.ts` | `apps/web/src/server/modules/analysis/logic/section-graph-linker.ts` | 8 | 96.4% | 87.9% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/logic/semantics.test.ts` | `apps/web/src/server/modules/analysis/logic/semantics.ts` | 23 | 85.5% | 82.2% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/logic/signals.test.ts` | `apps/web/src/server/modules/analysis/logic/signals.ts` | 3 | 94.9% | 89.3% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/logic/structure-context.test.ts` | `apps/web/src/server/modules/analysis/logic/structure-context.ts` | 9 | 34.1% | 24.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/logic/structure-shared.test.ts` | `apps/web/src/server/modules/analysis/logic/structure-shared.ts` | 8 | 95.5% | 91.7% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/logic/surgical-edit.test.ts` | `apps/web/src/server/modules/analysis/logic/surgical-edit.ts` | 21 | 97.6% | 84.8% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/logic/workspace-payload.test.ts` | `apps/web/src/server/modules/analysis/logic/workspace-payload.ts` | 13 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/services/analysis-lifecycle.save-results.test.ts` | — | 2 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/services/analysis-lifecycle.service.test.ts` | `apps/web/src/server/modules/analysis/services/analysis-lifecycle.service.ts` | 43 | 100.0% | 97.8% | 269 / 0 / 0 | 269 total
+| `apps/web/src/server/modules/analysis/services/doc-sync.service.test.ts` | `apps/web/src/server/modules/analysis/services/doc-sync.service.ts` | 8 | 100.0% | 100.0% | 72 / 0 / 0 | 72 total
+| `apps/web/src/server/modules/analysis/services/docs.service.test.ts` | `apps/web/src/server/modules/analysis/services/docs.service.ts` | 30 | 100.0% | 100.0% | 124 / 0 / 0 | 124 total
+| `apps/web/src/server/modules/analysis/services/document-materialization.test.ts` | `apps/web/src/server/modules/analysis/services/document-materialization.ts` | 3 | 88.2% | 85.7% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/services/file-actions.service.test.ts` | `apps/web/src/server/modules/analysis/services/file-actions.service.ts` | 10 | 100.0% | 100.0% | 35 / 0 / 0 | 35 total
+| `apps/web/src/server/modules/analysis/services/fixes.service.test.ts` | `apps/web/src/server/modules/analysis/services/fixes.service.ts` | 25 | 100.0% | 100.0% | 139 / 1 / 0 | 142 total
+| `apps/web/src/server/modules/analysis/services/markdown-to-html.test.ts` | `apps/web/src/server/modules/analysis/services/markdown-to-html.ts` | 6 | 81.3% | 61.5% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/services/pr-comments.service.test.ts` | `apps/web/src/server/modules/analysis/services/pr-comments.service.ts` | 21 | 100.0% | 100.0% | 149 / 0 / 0 | 149 total
+| `apps/web/src/server/modules/analysis/services/pr-impact.service.test.ts` | `apps/web/src/server/modules/analysis/services/pr-impact.service.ts` | 22 | 100.0% | 100.0% | 93 / 2 / 0 | 95 total
+| `apps/web/src/server/modules/analysis/services/staging.service.test.ts` | `apps/web/src/server/modules/analysis/services/staging.service.ts` | 3 | 37.9% | 0.0% | 6 / 7 / 33 | 46 total
+| `apps/web/src/server/modules/analysis/services/workspace-search.service.test.ts` | `apps/web/src/server/modules/analysis/services/workspace-search.service.ts` | 11 | 100.0% | 96.5% | 95 / 7 / 0 | 102 total
+| `apps/web/src/server/modules/analysis/services/workspace.service.test.ts` | `apps/web/src/server/modules/analysis/services/workspace.service.ts` | 17 | 100.0% | 100.0% | 56 / 0 / 0 | 56 total
+| `apps/web/src/server/modules/analysis/tasks/analyze-pr.task.test.ts` | `apps/web/src/server/modules/analysis/tasks/analyze-pr.task.ts` | 1 | 18.6% | 4.8% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/tasks/analyze-repo.task.test.ts` | `apps/web/src/server/modules/analysis/tasks/analyze-repo.task.ts` | 1 | 33.3% | 25.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/tasks/generate-fix.task.test.ts` | `apps/web/src/server/modules/analysis/tasks/generate-fix.task.ts` | 1 | 37.1% | 14.3% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/tasks/init.test.ts` | `apps/web/src/server/modules/analysis/tasks/init.ts` | 11 | 67.2% | 42.4% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analytics/analytics.mapper.test.ts` | `apps/web/src/server/modules/analytics/analytics.mapper.ts` | 8 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analytics/analytics.schemas.test.ts` | `apps/web/src/server/modules/analytics/analytics.schemas.ts` | 15 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analytics/analytics.service.test.ts` | `apps/web/src/server/modules/analytics/analytics.service.ts` | 17 | 100.0% | 98.5% | 91 / 0 / 0 | 91 total
+| `apps/web/src/server/modules/api-keys/api-key.schemas.test.ts` | `apps/web/src/server/modules/api-keys/api-key.schemas.ts` | 2 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/api-keys/api-key.service.test.ts` | `apps/web/src/server/modules/api-keys/api-key.service.ts` | 38 | 96.5% | 90.9% | 162 / 2 / 8 | 172 total
+| `apps/web/src/server/modules/audit-logs/admin-audit.schemas.test.ts` | `apps/web/src/server/modules/audit-logs/admin-audit.schemas.ts` | 5 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/audit-logs/admin-audit.service.test.ts` | `apps/web/src/server/modules/audit-logs/admin-audit.service.ts` | 11 | 100.0% | 100.0% | 58 / 0 / 0 | 58 total
+| `apps/web/src/server/modules/audit-logs/audit-logs.schemas.test.ts` | `apps/web/src/server/modules/audit-logs/audit-logs.schemas.ts` | 4 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/audit-logs/audit.mapper.test.ts` | `apps/web/src/server/modules/audit-logs/audit.mapper.ts` | 21 | 87.2% | 78.1% | N/A (not run) | N/A
+| `apps/web/src/server/modules/audit-logs/audit.service.test.ts` | `apps/web/src/server/modules/audit-logs/audit.service.ts` | 9 | 100.0% | 100.0% | 22 / 0 / 0 | 22 total
+| `apps/web/src/server/modules/banned-emails/banned-email.schemas.test.ts` | `apps/web/src/server/modules/banned-emails/banned-email.schemas.ts` | 5 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/banned-emails/banned-email.service.test.ts` | `apps/web/src/server/modules/banned-emails/banned-email.service.ts` | 20 | 100.0% | 100.0% | 75 / 0 / 0 | 75 total
+| `apps/web/src/server/modules/billing/billing.admin.test.ts` | `apps/web/src/server/modules/billing/billing.admin.ts` | 15 | 94.3% | 73.9% | N/A (not run) | N/A
+| `apps/web/src/server/modules/billing/billing.catalog.test.ts` | `apps/web/src/server/modules/billing/billing.catalog.ts` | 6 | 94.4% | 87.5% | N/A (not run) | N/A
+| `apps/web/src/server/modules/billing/billing.checkout.test.ts` | `apps/web/src/server/modules/billing/billing.checkout.ts` | 10 | 91.4% | 80.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/billing/billing.events.faults.test.ts` | — | 2 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/server/modules/billing/billing.events.test.ts` | `apps/web/src/server/modules/billing/billing.events.ts` | 32 | 99.0% | 95.2% | 295 / 12 / 4 | 311 total
+| `apps/web/src/server/modules/billing/billing.fixtures.test.ts` | — | 6 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/server/modules/billing/billing.invoices.test.ts` | `apps/web/src/server/modules/billing/billing.invoices.ts` | 8 | 90.9% | 71.4% | N/A (not run) | N/A
+| `apps/web/src/server/modules/billing/billing.ledger.test.ts` | `apps/web/src/server/modules/billing/billing.ledger.ts` | 6 | 100.0% | 100.0% | 16 / 0 / 0 | 16 total
+| `apps/web/src/server/modules/billing/billing.operations.test.ts` | `apps/web/src/server/modules/billing/billing.operations.ts` | 26 | 98.0% | 97.7% | 242 / 11 / 0 | 253 total
+| `apps/web/src/server/modules/billing/billing.plan-changes.test.ts` | `apps/web/src/server/modules/billing/billing.plan-changes.ts` | 11 | 85.0% | 82.6% | N/A (not run) | N/A
+| `apps/web/src/server/modules/billing/billing.portal.test.ts` | `apps/web/src/server/modules/billing/billing.portal.ts` | 12 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/billing/billing.reconciliation.test.ts` | `apps/web/src/server/modules/billing/billing.reconciliation.ts` | 24 | 81.7% | 71.3% | N/A (not run) | N/A
+| `apps/web/src/server/modules/billing/billing.risk.test.ts` | `apps/web/src/server/modules/billing/billing.risk.ts` | 13 | 84.8% | 72.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/billing/billing.state.test.ts` | `apps/web/src/server/modules/billing/billing.state.ts` | 7 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/billing/billing.subscriptions.test.ts` | `apps/web/src/server/modules/billing/billing.subscriptions.ts` | 31 | 95.2% | 90.4% | N/A (not run) | N/A
+| `apps/web/src/server/modules/billing/billing.tax.test.ts` | `apps/web/src/server/modules/billing/billing.tax.ts` | 9 | 96.2% | 90.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/billing/billing.webhook.test.ts` | `apps/web/src/server/modules/billing/billing.webhook.ts` | 13 | 92.6% | 91.7% | N/A (not run) | N/A
+| `apps/web/src/server/modules/notifications/notification.mapper.test.ts` | `apps/web/src/server/modules/notifications/notification.mapper.ts` | 7 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/notifications/notification.schemas.test.ts` | `apps/web/src/server/modules/notifications/notification.schemas.ts` | 4 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/notifications/notifications.service.test.ts` | `apps/web/src/server/modules/notifications/notifications.service.ts` | 42 | 100.0% | 100.0% | 190 / 7 / 0 | 197 total
+| `apps/web/src/server/modules/repos/github-app.service.test.ts` | `apps/web/src/server/modules/repos/github-app.service.ts` | 37 | 100.0% | 100.0% | 273 / 1 / 0 | 274 total
+| `apps/web/src/server/modules/repos/github-setup-redirect.test.ts` | `apps/web/src/server/modules/repos/github-setup-redirect.ts` | 5 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/repos/repo.mapper.test.ts` | `apps/web/src/server/modules/repos/repo.mapper.ts` | 14 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/repos/repo.service.test.ts` | `apps/web/src/server/modules/repos/repo.service.ts` | 77 | 100.0% | 100.0% | 204 / 5 / 0 | 209 total
+| `apps/web/src/server/modules/users/admin-user.schemas.test.ts` | `apps/web/src/server/modules/users/admin-user.schemas.ts` | 12 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/users/admin-user.service.test.ts` | `apps/web/src/server/modules/users/admin-user.service.ts` | 50 | 100.0% | 100.0% | 225 / 0 / 0 | 225 total
+| `apps/web/src/server/modules/users/appearance.service.test.ts` | `apps/web/src/server/modules/users/appearance.service.ts` | 6 | 100.0% | 100.0% | 15 / 1 / 0 | 16 total
+| `apps/web/src/server/modules/users/onboarding.logic.test.ts` | `apps/web/src/server/modules/users/onboarding.logic.ts` | 4 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/users/onboarding.service.test.ts` | `apps/web/src/server/modules/users/onboarding.service.ts` | 12 | 100.0% | 100.0% | 63 / 0 / 0 | 63 total
+| `apps/web/src/server/modules/users/owned-subscription.test.ts` | `apps/web/src/server/modules/users/owned-subscription.ts` | 6 | 75.0% | 50.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/users/user.mapper.test.ts` | `apps/web/src/server/modules/users/user.mapper.ts` | 10 | 100.0% | 80.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/users/user.schemas.test.ts` | `apps/web/src/server/modules/users/user.schemas.ts` | 2 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/users/user.service.test.ts` | `apps/web/src/server/modules/users/user.service.ts` | 41 | 100.0% | 96.9% | 222 / 5 / 0 | 227 total
+| `apps/web/src/server/modules/webhooks/issue-comment-webhook-handler.test.ts` | `apps/web/src/server/modules/webhooks/issue-comment-webhook-handler.ts` | 6 | 79.4% | 65.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/webhooks/review-comment-webhook-handler.test.ts` | `apps/web/src/server/modules/webhooks/review-comment-webhook-handler.ts` | 2 | 85.7% | 71.4% | N/A (not run) | N/A
+| `apps/web/src/server/modules/webhooks/sync-repo-metadata.test.ts` | `apps/web/src/server/modules/webhooks/sync-repo-metadata.ts` | 16 | 100.0% | 100.0% | 41 / 5 / 0 | 46 total
+| `apps/web/src/server/modules/workspaces/workspace.router.test.ts` | `apps/web/src/server/modules/workspaces/workspace.router.ts` | 1 | 5.9% | 0.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/workspaces/workspace.schemas.test.ts` | `apps/web/src/server/modules/workspaces/workspace.schemas.ts` | 3 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/workspaces/workspace.service.test.ts` | `apps/web/src/server/modules/workspaces/workspace.service.ts` | 58 | 100.0% | 100.0% | 373 / 8 / 0 | 381 total
+| `apps/web/src/server/utils/admin-access.test.ts` | `apps/web/src/server/utils/admin-access.ts` | 15 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/utils/call.usage.test.ts` | — | 2 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/server/utils/email-guard.test.ts` | `apps/web/src/server/utils/email-guard.ts` | 8 | 60.5% | 57.1% | N/A (not run) | N/A
+| `apps/web/src/server/utils/handle-error.test.ts` | `apps/web/src/server/utils/handle-error.ts` | 18 | 100.0% | 92.8% | N/A (not run) | N/A
+| `apps/web/src/server/utils/hash.test.ts` | `apps/web/src/server/utils/hash.ts` | 15 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/utils/language-metadata.test.ts` | `apps/web/src/server/utils/language-metadata.ts` | 3 | 96.3% | 88.9% | N/A (not run) | N/A
+| `apps/web/src/server/utils/optimizers.test.ts` | `apps/web/src/server/utils/optimizers.ts` | 16 | 94.0% | 88.6% | 139 / 73 / N/A | 236 total
+| `apps/web/src/server/utils/pagination.test.ts` | `apps/web/src/server/utils/pagination.ts` | 21 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/utils/path-operations.test.ts` | `apps/web/src/server/utils/path-operations.ts` | 10 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/utils/request-context.test.ts` | `apps/web/src/server/utils/request-context.ts` | 17 | 85.5% | 85.1% | N/A (not run) | N/A
+| `apps/web/src/server/utils/request-memo.test.ts` | `apps/web/src/server/utils/request-memo.ts` | 7 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/utils/safe-json.test.ts` | `apps/web/src/server/utils/safe-json.ts` | 4 | 92.3% | 91.7% | N/A (not run) | N/A
+| `apps/web/src/server/utils/sanitize-payload.test.ts` | `apps/web/src/server/utils/sanitize-payload.ts` | 22 | 92.5% | 87.1% | N/A (not run) | N/A
+| `apps/web/src/server/utils/search.test.ts` | `apps/web/src/server/utils/search.ts` | 5 | 94.4% | 83.3% | N/A (not run) | N/A
+| `apps/web/src/server/utils/ua-parser.test.ts` | `apps/web/src/server/utils/ua-parser.ts` | 2 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/server/utils/with-api-handler.test.ts` | `apps/web/src/server/utils/with-api-handler.ts` | 11 | 94.1% | 86.7% | N/A (not run) | N/A
+| `apps/web/src/shared/config/motion.test.ts` | `apps/web/src/shared/config/motion.ts` | 11 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/shared/config/sentry-replay.test.ts` | `apps/web/src/shared/config/sentry-replay.ts` | 2 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/shared/config/short-links.test.ts` | `apps/web/src/shared/config/short-links.ts` | 2 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/shared/config/shortcuts.test.ts` | `apps/web/src/shared/config/shortcuts.ts` | 10 | 93.5% | 72.2% | N/A (not run) | N/A
+| `apps/web/src/shared/i18n/resolve-request-locale.test.ts` | `apps/web/src/shared/i18n/resolve-request-locale.ts` | 12 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/shared/i18n/use-error-message.test.ts` | `apps/web/src/shared/i18n/use-error-message.ts` | 7 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/shared/lib/appearance-preferences.test.ts` | `apps/web/src/shared/lib/appearance-preferences.ts` | 22 | 55.4% | 25.0% | N/A (not run) | N/A
+| `apps/web/src/shared/lib/appearance-preferences.themes.test.ts` | — | 2 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/shared/lib/avatar-utils.test.ts` | `apps/web/src/shared/lib/avatar-utils.ts` | 10 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/shared/lib/client-shiki.test.ts` | `apps/web/src/shared/lib/client-shiki.ts` | 9 | 91.5% | 85.7% | N/A (not run) | N/A
+| `apps/web/src/shared/lib/cn.test.ts` | `apps/web/src/shared/lib/cn.ts` | 1 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/shared/lib/comment-to-finding.test.ts` | `apps/web/src/shared/lib/comment-to-finding.ts` | 3 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/shared/lib/cookies.test.ts` | `apps/web/src/shared/lib/cookies.ts` | 11 | 100.0% | 92.3% | N/A (not run) | N/A
+| `apps/web/src/shared/lib/date-utils.test.ts` | `apps/web/src/shared/lib/date-utils.ts` | 15 | 88.6% | 95.8% | 72 / 5 / N/A | 86 total
+| `apps/web/src/shared/lib/default-name.test.ts` | `apps/web/src/shared/lib/default-name.ts` | 9 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/shared/lib/docs-integrity.test.ts` | — | 4 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/shared/lib/docs-metadata.test.ts` | `apps/web/src/shared/lib/docs-metadata.ts` | 4 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/shared/lib/file-saver.test.ts` | `apps/web/src/shared/lib/file-saver.ts` | 1 | 16.7% | 50.0% | N/A (not run) | N/A
+| `apps/web/src/shared/lib/get-initials.test.ts` | `apps/web/src/shared/lib/get-initials.ts` | 12 | 92.8% | 90.9% | N/A (not run) | N/A
+| `apps/web/src/shared/lib/github-url.test.ts` | `apps/web/src/shared/lib/github-url.ts` | 4 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/shared/lib/hooks/use-auto-scroll.test.ts` | `apps/web/src/shared/lib/hooks/use-auto-scroll.ts` | 1 | 3.5% | 0.0% | N/A (not run) | N/A
+| `apps/web/src/shared/lib/hooks/use-resizable.test.ts` | `apps/web/src/shared/lib/hooks/use-resizable.ts` | 39 | 97.6% | 91.1% | N/A (not run) | N/A
+| `apps/web/src/shared/lib/hooks/use-spin-delay.test.ts` | `apps/web/src/shared/lib/hooks/use-spin-delay.ts` | 6 | 95.5% | 92.3% | N/A (not run) | N/A
+| `apps/web/src/shared/lib/hooks/use-typewriter.test.ts` | `apps/web/src/shared/lib/hooks/use-typewriter.ts` | 5 | 50.0% | 58.8% | N/A (not run) | N/A
+| `apps/web/src/shared/lib/image-compression.test.ts` | `apps/web/src/shared/lib/image-compression.ts` | 11 | 19.0% | 13.6% | N/A (not run) | N/A
+| `apps/web/src/shared/lib/mermaid-preprocess.test.ts` | `apps/web/src/shared/lib/mermaid-preprocess.ts` | 6 | 88.0% | 81.3% | N/A (not run) | N/A
+| `apps/web/src/shared/lib/metadata.test.ts` | `apps/web/src/shared/lib/metadata.ts` | 7 | 64.0% | 75.0% | N/A (not run) | N/A
+| `apps/web/src/shared/lib/navigation-utils.test.ts` | `apps/web/src/shared/lib/navigation-utils.ts` | 13 | 95.5% | 95.0% | N/A (not run) | N/A
+| `apps/web/src/shared/lib/number-utils.test.ts` | `apps/web/src/shared/lib/number-utils.ts` | 1 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/shared/lib/onboarding-intent.test.ts` | `apps/web/src/shared/lib/onboarding-intent.ts` | 12 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/shared/lib/pagination.test.ts` | `apps/web/src/shared/lib/pagination.ts` | 10 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/shared/lib/posthog-client.test.ts` | `apps/web/src/shared/lib/posthog-client.ts` | 9 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/shared/lib/proxy-routing.test.ts` | `apps/web/src/shared/lib/proxy-routing.ts` | 25 | 100.0% | 93.3% | N/A (not run) | N/A
+| `apps/web/src/shared/lib/public-routes.test.ts` | `apps/web/src/shared/lib/public-routes.ts` | 3 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/shared/lib/safe-redirect.test.ts` | `apps/web/src/shared/lib/safe-redirect.ts` | 5 | 90.9% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/shared/lib/scroll.test.ts` | `apps/web/src/shared/lib/scroll.ts` | 6 | 17.2% | 12.5% | N/A (not run) | N/A
+| `apps/web/src/shared/lib/shiki.test.ts` | `apps/web/src/shared/lib/shiki.ts` | 10 | 100.0% | 100.0% | 17 / 10 / 0 | 27 total
+| `apps/web/src/shared/lib/sitemap.utils.test.ts` | `apps/web/src/shared/lib/sitemap.utils.ts` | 7 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/shared/lib/size-format.test.ts` | `apps/web/src/shared/lib/size-format.ts` | 4 | 100.0% | 100.0% | 24 / 2 / 0 | 26 total
+| `apps/web/src/shared/lib/theme-transition.test.ts` | `apps/web/src/shared/lib/theme-transition.ts` | 6 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/shared/lib/url-state.test.ts` | `apps/web/src/shared/lib/url-state.ts` | 8 | 92.8% | 92.3% | N/A (not run) | N/A
+| `apps/web/src/shared/ui/core/animated-circular-progress-bar.motion.test.ts` | — | 3 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/shared/ui/core/button.motion.test.ts` | — | 3 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/shared/ui/core/input-otp.motion.test.ts` | — | 2 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/shared/ui/core/sheet.motion.test.ts` | — | 4 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/shared/ui/core/sidebar.motion.test.ts` | — | 2 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/shared/ui/core/tooltip.motion.test.ts` | — | 3 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/shared/ui/kit/copy-button.motion.test.ts` | — | 3 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/shared/ui/visuals/marquee.motion.test.ts` | — | 2 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/shared/ui/visuals/text-animate.variants.test.ts` | `apps/web/src/shared/ui/visuals/text-animate.variants.ts` | 7 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/widgets/dashboard/model/date-range.test.ts` | `apps/web/src/widgets/dashboard/model/date-range.ts` | 18 | 95.0% | 88.9% | N/A (not run) | N/A
+| `apps/web/src/widgets/dashboard/model/get-started-steps.test.ts` | `apps/web/src/widgets/dashboard/model/get-started-steps.ts` | 6 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/widgets/dashboard/model/get-stats.test.ts` | `apps/web/src/widgets/dashboard/model/get-stats.ts` | 9 | 100.0% | 83.3% | N/A (not run) | N/A
+| `apps/web/src/widgets/hotkey-manager/model/use-actions-hotkeys.test.ts` | `apps/web/src/widgets/hotkey-manager/model/use-actions-hotkeys.ts` | 7 | 66.7% | 75.0% | N/A (not run) | N/A
+| `apps/web/src/widgets/hotkey-manager/model/use-navigation-hotkeys.test.ts` | `apps/web/src/widgets/hotkey-manager/model/use-navigation-hotkeys.ts` | 9 | 70.0% | 83.3% | N/A (not run) | N/A
+| `apps/web/src/widgets/public-header/ui/public-header-wrapper.motion.test.ts` | — | 2 | N/A | N/A | N/A (not run) | N/A
+
+## Integration / e2e / stripe
+
+Stryker excludes `src/tests/**`, so mutation is `N/A` by design; these suites cover behaviour that
+unit tests cannot prove, and their coverage is measured through the source files they exercise.
+
+| suite | it blocks |
+|---|---|
+| `apps/web/src/tests/integration/account-row-lock.test.ts` | 4 |
+| `apps/web/src/tests/integration/admin-audit.test.ts` | 8 |
+| `apps/web/src/tests/integration/admin-review.test.ts` | 7 |
+| `apps/web/src/tests/integration/admin-user-service.test.ts` | 19 |
+| `apps/web/src/tests/integration/agent-chat-route.test.ts` | 4 |
+| `apps/web/src/tests/integration/analysis-pr-impact.test.ts` | 11 |
+| `apps/web/src/tests/integration/analysis-save-results.test.ts` | 2 |
+| `apps/web/src/tests/integration/analytics-trends.test.ts` | 4 |
+| `apps/web/src/tests/integration/api-key-pagination.test.ts` | 3 |
+| `apps/web/src/tests/integration/audit-pagination.test.ts` | 1 |
+| `apps/web/src/tests/integration/banned-email.test.ts` | 17 |
+| `apps/web/src/tests/integration/billing-checkout-race.test.ts` | 2 |
+| `apps/web/src/tests/integration/billing-grace.test.ts` | 1 |
+| `apps/web/src/tests/integration/billing-idempotency.test.ts` | 4 |
+| `apps/web/src/tests/integration/billing-ledger.test.ts` | 7 |
+| `apps/web/src/tests/integration/billing-purge.test.ts` | 3 |
+| `apps/web/src/tests/integration/billing-schema.test.ts` | 10 |
+| `apps/web/src/tests/integration/billing-sweep.test.ts` | 2 |
+| `apps/web/src/tests/integration/billing-webhooks.test.ts` | 3 |
+| `apps/web/src/tests/integration/business-constraints.test.ts` | 4 |
+| `apps/web/src/tests/integration/capped-count.test.ts` | 3 |
+| `apps/web/src/tests/integration/concurrency.test.ts` | 2 |
+| `apps/web/src/tests/integration/dashboard-stats.test.ts` | 9 |
+| `apps/web/src/tests/integration/docs-per-type.test.ts` | 8 |
+| `apps/web/src/tests/integration/entitlements.test.ts` | 8 |
+| `apps/web/src/tests/integration/index-usage.test.ts` | 4 |
+| `apps/web/src/tests/integration/installation-webhook-handler.test.ts` | 10 |
+| `apps/web/src/tests/integration/pr-comments-cap.test.ts` | 2 |
+| `apps/web/src/tests/integration/property.test.ts` | 3 |
+| `apps/web/src/tests/integration/repo-create.test.ts` | 2 |
+| `apps/web/src/tests/integration/repos.test.ts` | 6 |
+| `apps/web/src/tests/integration/repository-webhook-handler.test.ts` | 5 |
+| `apps/web/src/tests/integration/security-complex.test.ts` | 3 |
+| `apps/web/src/tests/integration/security-fields.test.ts` | 3 |
+| `apps/web/src/tests/integration/staging.test.ts` | 10 |
+| `apps/web/src/tests/integration/tenancy-isolation.test.ts` | 7 |
+| `apps/web/src/tests/integration/user-accounts-retry.test.ts` | 4 |
+| `apps/web/src/tests/integration/user-accounts.test.ts` | 10 |
+| `apps/web/src/tests/integration/user-admin.test.ts` | 8 |
+| `apps/web/src/tests/integration/workspaces-schema.test.ts` | 7 |
+| `apps/web/src/tests/integration/workspaces.test.ts` | 15 |
+| `apps/web/src/tests/memory-redis.test.ts` | 8 |
+| `apps/web/src/tests/stripe/test-clocks.test.ts` | 8 |

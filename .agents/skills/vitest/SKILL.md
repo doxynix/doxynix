@@ -16,10 +16,12 @@ Vitest is a next-generation testing framework powered by Vite. It provides a Jes
 
 ## Doxynix
 
-Vitest is **5.0.2 (stable, not beta)**, declared in the root `catalog` and pinned per-workspace.
+Vitest is **5.1.0 in the root `catalog`** (what `packages/*` resolve) and **5.1.1 pinned directly in
+`apps/web`** — the drift is real, so check the workspace you are running before trusting a minor-only
+behavior difference.
 
-- Tests live in `apps/web, `packages/cli` and
-  `packages/shared` (1). `apps/siem-server` and `packages/config` have no `test` script.
+- Tests live in `apps/web`, `packages/cli` (42 files) and `packages/shared` (4).
+  `apps/siem-server` and `packages/config` have no `test` script.
 - Everything below is executed with Bun. Never `npm`, `npx`, `pnpm` or `yarn`.
 
 | Command | Script |
@@ -28,11 +30,14 @@ Vitest is **5.0.2 (stable, not beta)**, declared in the root `catalog` and pinne
 | `bun --filter @doxynix/web test:unit` | unit run scoped to `src` |
 | `bun --filter @doxynix/web test:coverage` | V8 coverage, same TZ flags |
 | `bun --filter @doxynix/web test:int` | `vitest run --config vitest.integration.config.ts` |
+| `bun --filter @doxynix/cli test` | `TZ=UTC vitest run --config vitest.config.ts` (42 files) |
+| `bun --filter @doxynix/shared test` | `TZ=UTC vitest run --config vitest.config.ts` (4 files) |
 
-Every `test*` script is wrapped by the workspace's `with-doppler` helper (which runs
+Every `apps/web` `test*` script is wrapped by the workspace's `with-doppler` helper (which runs
 `scripts/doppler.ts`), so the Doppler CLI must be installed and logged in locally; `CI=true` passes
 straight through. Always invoke it through `bun --filter`, never from the repo root — there is no
-root-level `with-doppler` script.
+root-level `with-doppler` script. Two exceptions: `test:stripe` calls `doppler run --config
+stripe_sandbox` itself, and the `packages/*` scripts need no Doppler at all.
 
 Run a single file through the same wrapper:
 
@@ -40,7 +45,8 @@ Run a single file through the same wrapper:
 bun --filter @doxynix/web test src/server/modules/analysis/analysis.mapper.test.ts
 ```
 
-Do not reach for `bunx vitest` — it skips the Doppler wrapper and the `TZ=UTC` pin.
+Do not reach for `bunx vitest` inside `apps/web` — it skips the Doppler wrapper and the `TZ=UTC`
+pin. In `packages/*` the only thing lost is `TZ=UTC`, which is still enough to make a date test lie.
 
 Unit files run in parallel and stay isolated. Disabling isolation (`--no-isolate`) fails ~38
 tests across 9 files because module-level mocks and `process.env` leak between files, so

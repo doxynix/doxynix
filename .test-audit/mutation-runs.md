@@ -1,0 +1,431 @@
+# Mutation runs — ledger
+
+One row per scoped Stryker campaign. Never edit numbers by hand: append a row from the run report and
+say where the report lives. A run without a saved report is marked `session record` and cannot be
+re-checked later.
+
+MSI is Stryker's own score: `killed / total mutants` (no-coverage counts against). `N/A` means the field
+was not in the report — it is never estimated.
+
+| date | test file (scope) | subject | total | killed | survived | no-cov | MSI | report |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
+| 2026-11-22 | `shared/lib/size-format.test.ts` | `shared/lib/size-format.ts` | 26 | 24 | 2 | 0 | 92.31% | session record (2 equivalents: `== null`, `<= 0` at 0) |
+| 2026-11-22 | `server/utils/optimizers.test.ts` | `server/utils/optimizers.ts` | 236 | 139 | 73 | N/A | 59.32% | session record (survivor groups archived at the bottom of this file) |
+| 2026-11-22 | `shared/lib/date-utils.test.ts` | `shared/lib/date-utils.ts` | 86 | 72 | 5 | N/A | 83.72% | session record (5 equivalents: NaN guard behind catch, dead `weeks`) |
+| 2026-11-22 | `shared/lib/shiki.test.ts` | `shared/lib/shiki.ts` | 27 | 17 | 10 | 0 | 62.96% | session record (10 equivalents: pass-through cache, lang normalisation) |
+| 2026-11-22 | `server/modules/analysis/services/staging.service.test.ts` | `.../staging.service.ts` | 46 | 6 | 7 | 33 | 13.04% | session record — **unit-only; superseded** by `tests/integration/staging.test.ts` (10 cases). Stryker cannot see integration tests, so this MSI is structurally low, not a to-do. |
+| 2026-11-23 | `server/modules/analysis/logic/context-manager.test.ts` | `.../context-manager.ts` | 307 | 295 | 10 | 2 | 96.09% | `apps/web/reports/testing/mutation/context-manager-2026-11-23.html`; two runs (40 then 44 tests) produced identical numbers, so the last test additions did not kill these. 12 survivor points pending verdict (L85/86, L93, L116/117, L221, L243, L253, L287, L326) |
+| 2026-11-24 | `server/modules/analysis/logic/context-manager.test.ts` | `.../context-manager.ts` | 307 | 296 | 9 | 2 | 96.42% | `apps/web/reports/testing/mutation/context-manager-2026-11-24.html` (+ `.json`); survivor verdicts below — 1 killed by a new case, 9 equivalent, 2 unreachable (`L116/117` no-coverage) |
+| 2026-11-24 | `server/modules/analysis/logic/pr-webhook-handler.test.ts` | `.../pr-webhook-handler.ts` | 108 | 83 | 25 | 0 | 76.85% | `apps/web/reports/testing/mutation/pr-webhook-handler-2026-11-24.html` (+ `.json`); 16 cases. Survivors: 20 diagnostic log payloads (logger mocked as a no-op input), 5 equivalent/unreachable — verdicts below. |
+| 2026-11-24 | `app/api/webhooks/github/route.test.ts` | `app/api/webhooks/github/route.ts` | 126 | 124 | 2 | 0 | 98.41% | `apps/web/reports/testing/mutation/github-webhook-route-2026-11-24.html` (+ `.json`); 19 cases. 2 survivors: request-context `method`/`path` diagnostics — verdicts below. |
+| 2026-11-24 | `server/modules/webhooks/sync-repo-metadata.test.ts` | `.../sync-repo-metadata.ts` | 46 | 41 | 5 | 0 | 89.13% | `apps/web/reports/testing/mutation/sync-repo-metadata-2026-11-24.html` (+ `.json`); 16 cases. 5 survivors are one redundant `else if` — verdicts below. |
+| 2026-11-25 | `server/core/auth/verify-api-key.test.ts` | `server/core/auth/verify-api-key.ts` | 83 | 79 | 3 | 1 | 95.18% | `apps/web/reports/testing/mutation/verify-api-key-2026-11-25.html` (+ `.json`); 17 cases (8 before). 4 survivors are the duplicated checksum guard — verdicts below. |
+| 2026-11-25 | `server/modules/api-keys/api-key.service.test.ts` | `.../api-key.service.ts` | 172 | 162 | 2 | 8 | 94.19% | `apps/web/reports/testing/mutation/api-key.service-2026-11-25.html` (+ `.json`); 38 cases (27 before). 10 survivors are the two unreachable `payload == null` integrity guards — verdicts below. |
+| 2026-11-25 | `server/modules/billing/billing.operations.test.ts` | `.../billing.operations.ts` | 253 | 242 | 11 | 0 | 95.65% | `apps/web/reports/testing/mutation/billing.operations-2026-11-25.html` (+ `.json`); 26 cases (12 before). 11 survivors are redundant fallbacks, an unreachable non-JSON branch and two regex relaxations — verdicts below. |
+| 2026-11-25 | `server/modules/billing/billing.ledger.test.ts` | `.../billing.ledger.ts` | 16 | 16 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/billing.ledger-2026-11-25.html` (+ `.json`); 6 cases (4 before). No survivors. |
+| 2026-11-25 | `server/modules/billing/billing.events.test.ts` | `.../billing.events.ts` | 311 | 295 | 12 | 4 | 94.86% | `apps/web/reports/testing/mutation/billing.events-2026-11-25.html` (+ `.json`); 44 cases (19 before). 16 survivors: the dead `idOf` checkout fallback, two unasserted log groups, three equivalent risk-dispatch guards — verdicts below. |
+| 2026-11-25 | `server/modules/users/user.service.test.ts` | `.../user.service.ts` | 227 | 222 | 5 | 0 | 97.80% | `apps/web/reports/testing/mutation/user.service-2026-11-25.html` (+ `.json`); 41 cases (19 before). 5 survivors: the transactional-client guard (equivalent at the API boundary) and three unasserted diagnostic strings — verdicts below. |
+| 2026-11-27 | `server/modules/users/admin-user.service.test.ts` | `.../admin-user.service.ts` | 225 | 225 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/admin-user.service-2026-11-27.html`; 50 cases (24 before). Three runs: 39.11% → 98.22% → 100%. No survivors. |
+| 2026-11-27 | `server/modules/workspaces/workspace.service.test.ts` | `.../workspace.service.ts` | 381 | 373 | 8 | 0 | 97.90% | `apps/web/reports/testing/mutation/workspace.service-2026-11-27.html`; 58 cases (14 before). Three runs: 28.35% → 85.04% → 97.90%. 8 survivors: 2 duplicate-report artifacts (identical killed twins) + 6 equivalent — verdicts below. |
+| 2026-11-27 | `server/modules/audit-logs/admin-audit.service.test.ts` | `.../admin-audit.service.ts` | 58 | 58 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/admin-audit-2026-11-27.html`; 11 cases (4 before). Two runs: 53.45% → 100%. No survivors. |
+| 2026-11-27 | `server/modules/audit-logs/audit.service.test.ts` | `.../audit.service.ts` | 22 | 22 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/audit-2026-11-27.html`; 9 cases (6 before). Two runs: 31.82% → 100%. No survivors. |
+| 2026-11-27 | `server/modules/banned-emails/banned-email.service.test.ts` | `.../banned-email.service.ts` | 75 | 75 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/banned-email-2026-11-27.html`; 20 cases (11 before). Three runs: 56.00% → 96.00% → 100%. No survivors. |
+| 2026-11-27 | `server/modules/repos/repo.service.test.ts` | `.../repo.service.ts` | 209 | 204 | 5 | 0 | 97.61% | `apps/web/reports/testing/mutation/repo-b5-2026-11-27.html`; 86 cases (53 before). Baseline 59.33% → 97.61%. 5 equivalents in the search-filter data flow — verdicts below. |
+| 2026-11-27 | `server/modules/repos/github-app.service.test.ts` | `.../github-app.service.ts` | 274 | 273 | 1 | 0 | 99.64% | `apps/web/reports/testing/mutation/github-app-b5-2026-11-27.html`; 37 cases (5 before). Baseline 12.04% → 99.64%. 1 stale report at `134:9`; red-proof below. |
+| 2026-11-27 | `server/modules/notifications/notifications.service.test.ts` | `.../notifications.service.ts` | 197 | 190 | 7 | 0 | 96.45% | `apps/web/reports/testing/mutation/notifications-b5-2026-11-27.html`; 46 cases (27 before). Baseline 67.01% → 96.45%. 7 equivalents in the same search-filter shape — verdicts below. |
+| 2026-11-28 | `server/modules/users/onboarding.service.test.ts` | `.../onboarding.service.ts` | 63 | 63 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/onboarding-b6-2026-11-28.html`; 13 cases (6 before). Baseline 34.92% → 100%. `getOnboardingState` had no tests. No survivors. |
+| 2026-11-28 | `server/modules/users/appearance.service.test.ts` | `.../appearance.service.ts` | 16 | 15 | 1 | 0 | 93.75% | `apps/web/reports/testing/mutation/appearance-b6-2026-11-28.html`; 6 cases (5 before). Baseline 68.75% → 93.75%. 1 equivalent — verdict below. |
+| 2026-11-28 | `server/modules/analytics/analytics.service.test.ts` | `.../analytics.service.ts` | 91 | 91 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/analytics-b6-2026-11-28.html`; 17 cases (9 before). Baseline 37.36% → 100%. No survivors. |
+| 2026-11-28 | `server/modules/analysis/services/analysis-lifecycle.service.test.ts` | `.../analysis-lifecycle.service.ts` | 269 | 269 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/lifecycle-b7-2026-11-28.html`; 43 cases (14 before). Baseline 23.79% (170 no-cov) → 100%. No survivors. |
+| 2026-11-28 | `server/modules/analysis/services/pr-impact.service.test.ts` | `.../pr-impact.service.ts` | 95 | 93 | 2 | 0 | 97.89% | `apps/web/reports/testing/mutation/pr-impact-b7-2026-11-28.html`; 22 cases (12 before). Baseline 38.95% → 97.89%. 2 measured equivalents — verdict below. |
+| 2026-11-28 | `server/modules/agent/agent.service.test.ts` | `.../agent.service.ts` | 69 | 69 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/agent-b7-2026-11-28.html`; 17 cases (12 before). Baseline 66.67% → 100%. No survivors. |
+| 2026-11-28 | `server/modules/analysis/services/docs.service.test.ts` | `.../docs.service.ts` | 124 | 124 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/docs-b8-2026-11-28.html`; 30 cases (16 before). Baseline 41.94% → 100%. No survivors. |
+| 2026-11-28 | `server/modules/analysis/services/doc-sync.service.test.ts` | `.../doc-sync.service.ts` | 72 | 72 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/doc-sync-b8-2026-11-28.html`; 8 cases (file was untested). Baseline 0% → 100%. No survivors. |
+| 2026-11-28 | `server/modules/analysis/services/fixes.service.test.ts` | `.../fixes.service.ts` | 142 | 139 | 1 | 0 | 99.30% | `apps/web/reports/testing/mutation/fixes-b8-2026-11-28.html`; 25 cases (6 before). Baseline 18.31% → 99.30%. 2 timeouts count as killed; 1 equivalent — verdict below. |
+| 2026-11-28 | `server/modules/analysis/services/workspace-search.service.test.ts` | `.../workspace-search.service.ts` | 102 | 95 | 7 | 0 | 93.14% | `apps/web/reports/testing/mutation/workspace-search-b9-2026-11-28.html`; 11 cases (5 before). Baseline 5.88% → 93.14%. 7 equivalents — verdicts below. |
+| 2026-11-28 | `server/modules/analysis/services/file-actions.service.test.ts` | `.../file-actions.service.ts` | 35 | 35 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/file-actions-b9-2026-11-28.html`; 10 cases (file was untested). Baseline 0% → 100%. No survivors. |
+| 2026-11-28 | `server/modules/analysis/services/pr-comments.service.test.ts` | `.../pr-comments.service.ts` | 149 | 149 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/pr-comments-b9-2026-11-28.html`; 21 cases (15 before). Baseline 51.68% → 100%. No survivors. |
+| 2026-11-28 | `server/modules/analysis/services/workspace.service.test.ts` | `.../workspace.service.ts` | 56 | 56 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/analysis-workspace-b10-2026-11-28.html`; 17 cases (5 before). Baseline 41.07% → 100%. No survivors. |
+| 2026-11-28 | `server/modules/analysis/admin-review.service.test.ts` | `.../admin-review.service.ts` | 82 | 82 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/admin-review-b10-2026-11-28.html`; 16 cases (10 before). Baseline 68.29% → 100%. No survivors. |
+
+### `context-manager.ts` survivor verdicts (2026-11-24)
+
+Killed: `221:7 ConditionalExpression` — `stage === "writer_contributing"` mutated to `true`.
+Killed by `labels an api router in a tooling directory by its api role in the writer_api stage`;
+under the mutation that case is the only red test. The earlier fixture (`scripts/build.ts` in
+`writer_contributing`) could not kill it because both operands are true there.
+
+| mutant | verdict | evidence |
+| --- | --- | --- |
+| `85:38 BlockStatement` `isExampleLike` body → `{}` | equivalent (dead code) | Both consumers OR the helper with `ProjectPolicy.isDocsFile` (`context-manager.ts:126`, `:201`), and every path the regex matches is already a docs path: `PATH_PATTERNS.DOCS` covers `examples/`, `samples/` (`patterns.ts:85`), `example/`, `sample/` (`:86-87`), and `isDocsFile` lowercases first (`path-classify/index.ts:61-63`). Measured: 10/10 example-like paths (nested, root, upper case) returned true from `isDocsFile`. The operand can never decide the result. |
+| `86:10 Regex` `(^\|\/)` → `(\/)` | equivalent | Same subsumption: the mutant can only narrow the match set, and every match it drops is docs anyway. |
+| `93:7 ConditionalExpression` `dir !== "."` → `false` | equivalent | `PROJECT_POLICY_RULES.manifests.rootFiles` (`project-policy-rules.ts:176-189`) holds bare filenames only — no entry contains `/` — so a nested path can never be `includes`-equal to one and the fallthrough returns the same `false`. |
+| `93:20 BlockStatement` guard body → `{}` | equivalent | Same data argument: control falls through to the identical `includes` check. |
+| `116:7 ConditionalExpression` inner `isSensitive` → `false` | equivalent (defence in depth) | `buildStageContextPack` drops sensitive paths at `context-manager.ts:256` before calling `stageAllowsFile` at `:261` with the same `lowerPath`; the predicate is pure (`path-classify/index.ts:112-118`) and `stageAllowsFile` is module-private with that one call site. |
+| `116:44 BlockStatement` (no coverage) | unreachable | Same branch; Stryker finds 0 covering tests, and no public input can survive `:256` and then satisfy `isSensitive` at `:116`. |
+| `117:12 BooleanLiteral` `return false` → `true` (no coverage) | unreachable | Same branch, same reason. |
+| `243:20 ArrayDeclaration` `[]` → `["Stryker was here"]` | equivalent | The sentinel can only change `preferredSet.has(file.path)` (`:254`) for a file literally named `Stryker was here`; every fixture and caller path is a repo-relative path. |
+| `253:25 MethodExpression` `toLowerCase` → `toUpperCase` | equivalent | Every consumer normalises case itself: `path-classify/index.ts:32` (all `pathClassify` predicates), `project-policy.ts:174` and `:544`, `context-manager.ts:86` (`i` flag), `:90-98`, `:103`, `score.ts:40`. |
+| `287:19 MethodExpression` `.trim()` → identity | equivalent | `CodeOptimizer.optimize` returns `this.basicClean(processed)` (`optimizers.ts:70`), and `basicClean` trims (`optimizers.ts:37-44`), so `cleanedContent` is already trimmed. |
+| `326:43 MethodExpression` `toLowerCase` → `toUpperCase` | equivalent | `buildSelectionReason` only forwards to case-insensitive predicates: `isRootManifest` (`context-manager.ts:90-98`), `ProjectPolicy.isConfigFile`/`isToolingFile`/`isApiPath` (`path-classify/index.ts:32`) and `getCategories` (`project-policy.ts:174`). |
+
+### `route.ts` survivor verdicts (2026-11-24)
+
+Killed after strengthening (first run 86.51% MSI, 11 survived / 6 no-coverage): the `?? ""` signature
+fallback (new empty-header case drives `verify` from its own second argument), the non-P2002
+`Prisma` error branch (one case covers the six previously no-coverage mutants and pins the
+`instanceof && code === "P2002"` narrowing plus the unexpected-error log), the five-minute boundary
+(`>` → `>=`, fake clock at exactly 300 s), the `status === "PROCESSING"` guard (a fresh `FAILED` row
+must be reprocessed), and the `new Webhooks({ secret })` constructor argument.
+
+| mutant | verdict | evidence |
+| --- | --- | --- |
+| `77:13 StringLiteral` `method: "webhook"` → `""` | unasserted diagnostic | The field lives only in the request store, which `appLogger` merges into log metadata; the suite mocks the logger and asserts only the error line (`Unhandled API error in webhooks/github`). It cannot change the response, the delivery rows or dispatch. |
+| `78:11 StringLiteral` `path: "/api/webhooks/github"` → `""` | unasserted diagnostic | Same store field and same reason; no public-interface observation exists without mocking `buildRequestStore` itself. |
+
+### `sync-repo-metadata.ts` survivor verdicts (2026-11-24)
+
+Killed after strengthening: `11:35` `visibility === "public"` (StringLiteral and the `ConditionalExpression`
+that drops it) — a new case pins that an explicit `public` visibility wins over `private: true`. GitHub
+never sends that pair, but the operands are independent fields, so the OR is real behaviour.
+
+| mutant | verdict | evidence |
+| --- | --- | --- |
+| `13:16 ConditionalExpression` `repository.visibility === "internal"` → `true` | equivalent | `repoVisibility` starts as `Visibility.PRIVATE` (`:10`), and every path into this branch assigns `PRIVATE` again (`:14`). Making the condition always true changes nothing. |
+| `13:16 ConditionalExpression` → `false` | equivalent | Same argument: skipping the branch leaves the initial `PRIVATE` (`:10`) in place. |
+| `13:16 EqualityOperator` → `!==` | equivalent | The branch only runs when line 11 fell through, i.e. `visibility` is not `public` and `private` is truthy; it still writes `PRIVATE` whatever the comparison says. |
+| `13:42 StringLiteral` `"internal"` → `""` | equivalent | No string value makes the assignment differ from the `PRIVATE` default. |
+| `13:54 BlockStatement` → `{}` | equivalent | Emptying the block removes an assignment of the value already in `repoVisibility`. |
+
+The whole `else if` is dead: `visibility` is `"public" | "private" | "internal"`, and on the only
+non-public path (`private` truthy) the initial value is already `PRIVATE`, so deleting `:13-15` cannot
+change the value written to the column.
+
+### `pr-webhook-handler.ts` survivor verdicts (2026-11-24)
+
+Killed after strengthening: the repo lookup contract (`select: { id, workspaceId }`, `where: { githubId }`), the `"prReviews"` feature name, `ready_for_review` in both the skip condition and the allowed list, `reopened` in the allowed list, the `quotaReserved` guard when the reservation itself fails, and the release `.catch` log (3 no-coverage mutants). Two cases were added beyond the required twelve: `does not re-analyze a ready-for-review PR that already has an analysis` and `starts an analysis when a PR is reopened`.
+
+| mutant | verdict | evidence |
+| --- | --- | --- |
+| 20 `ObjectLiteral`/`StringLiteral` mutants on `appLogger.debug/info/warn` payloads (L22/23, 32/33, 43/44, 59/60, 81/83, 139/141, 148 ×2, 155 ×2, 159/161, 173/175) | deliberately unasserted diagnostics | The suite treats the logger as a no-op input and asserts only the `error` path (`pr_webhook_error`, `PR analysis quota release failed`). Log text is not the handler's contract; pinning every field would make copy edits break tests without a behaviour change. |
+| `34:17 OptionalChaining` `entitlement?.planCode` → `entitlement.planCode` | equivalent | Real `analysisGate(null)` returns `{ allowed: false }` (`core/entitlements.ts:102-104`), and the handler returns at `pr-webhook-handler.ts:21-29` before this log. The line only runs with a non-null entitlement. |
+| `138:7 OptionalChaining` `pull_request.user?.type` → `pull_request.user.type` | unreachable (defensive) | GitHub's `pull_request` payload always carries `user`; the optional chain is a guard, not a code path the webhook can produce. |
+| `172:7 ConditionalExpression` `repos.length === 0` → `false` and `172:27 BlockStatement` → `{}` | equivalent | With an empty `repos`, both the guard and the skipped branch end in `Promise.allSettled([])`, which does nothing; only the `pr_webhook_repo_not_found` log differs. |
+| `196:17 OptionalChaining` `repos[index]?.id` → `repos[index].id` | equivalent | `index` comes from `settled.forEach` over the same array, so the element always exists; `?.` is defensive only. |
+
+### `verify-api-key.ts` survivor verdicts (2026-11-25)
+
+Killed after strengthening (first run 56.63% MSI, 30 survived / 6 no-coverage): all 20 `select` booleans
+(exact projection object instead of key list), the grace-window and expiry boundaries (fake clock at the
+exact instant: `revokedAfter === now`, `expiresAt === now`), the last-used refresh boundary
+(`now - lastUsed === 1 h` must not write), a missing row, a future expiry, an open grace window, a revoked
+key without a grace window, and both retirement-failure catches (update rejects → error logged with the
+message, promise still resolves `null`).
+
+| mutant | verdict | evidence |
+| --- | --- | --- |
+| `25:7 ConditionalExpression` `!validateApiKeyChecksum(token)` → `false` and `25:39 BlockStatement` → `{}` | equivalent | `extractPayloadFromKey` re-runs the same checksum (`hash.ts:57-59`) and returns `null` for every token the CPU guard rejects, so line `30` returns the same `null` — only the wasted HMAC differs. |
+| `30:7 ConditionalExpression` `payload == null` → `false` | equivalent (unreachable) | `extractPayloadFromKey` returns either `null` or `apiKey.slice(2, 34)` (`hash.ts:61`) of a 45-character key, so after `hash.ts:31-54` accepted the token the payload is never `null`; the branch cannot be taken. |
+| `30:24 BlockStatement` (no coverage) | unreachable | Same reason: no input reaches the `return null` inside that branch, which is why Stryker finds 0 covering tests. |
+
+### `api-key.service.ts` survivor verdicts (2026-11-25)
+
+Killed after strengthening (first run 69.77% MSI, 26 survived / 26 no-coverage): the 11 `API_KEY_SELECT`
+booleans (exact projection object), explicit `expiresAt` on create, the `P2002`-mapped conflict copy on
+both the `hashedKey` target and the generic fallback, revoke/update `where` objects, the rotate prefix
+slice, the rotate missing-row and retired-key `NOT_FOUND` message, touch/update zero-row and rejected
+`P2025` paths, and explicit scopes on update.
+
+| mutant | verdict | evidence |
+| --- | --- | --- |
+| `87:9 ConditionalExpression` `payload == null` → `false`, `87:26 BlockStatement` (no coverage), `88:26 ObjectLiteral`, `89:15 StringLiteral`, `91:24 StringLiteral` | unreachable (defensive) | `create` hashes the output of `generateApiKey()` (`api-key.service.ts:83-85`), which is `` `${prefix}${randomBytes(24).toString("base64url")}${checksum}` `` with a valid HMAC checksum (`hash.ts:25-29`); `validateApiKeyChecksum` therefore always accepts it and `extractPayloadFromKey` returns the 32-character payload (`hash.ts:57-61`). Only a mocked/hostile `hash` module could make `payload` null. |
+| `191:11 ConditionalExpression` `payload == null` → `false`, `191:28 BlockStatement` (no coverage), `192:28 ObjectLiteral`, `193:17 StringLiteral`, `195:26 StringLiteral` | unreachable (defensive) | Same invariant inside `rotate`: `fullKey` comes from `generateApiKey()` (`:188`) and `extractPayloadFromKey` is called on that output (`:189`). |
+
+### `billing.operations.ts` survivor verdicts (2026-11-25)
+
+Killed after strengthening (first run 59.68% MSI, 61 survived / 41 no-coverage): every `canonicalJson`
+type branch (SHA-256 literals for null/undefined/string/boolean/number/NaN/bigint/Date/array/nested object),
+every `sanitizeBillingResult` branch (scalars, NaN, bigint, Date, arrays, the depth limit at exactly 6 and
+7 levels, URL redaction under a non-sensitive key, undotted `a@b` not treated as an email), the `STARTED`
+insert args and projection, non-P2002/non-Prisma insert failures, the missing-race-row rethrow, `DbNull`
+for an empty result, all four `errorCodeFor` paths, the 64-character error-code slice, and the double-failure
+catch (original error kept, failure write attempted once).
+
+| mutant | verdict | evidence |
+| --- | --- | --- |
+| `75:7 ConditionalExpression` `typeof value === "string"` → `false`, `75:24 StringLiteral` `"string"` → `""`, `75:34 BlockStatement` → `{}` | equivalent | The fallback at `:108` is `JSON.stringify(String(value))`, which produces the same bytes as `JSON.stringify(value)` (`:76`) for every string. |
+| `87:7 ConditionalExpression` `typeof value === "bigint"` → `false`, `87:24 StringLiteral` `"bigint"` → `""`, `87:34 BlockStatement` → `{}` | equivalent | The same fallback stringifies a bigint through `String(value)` first, so `10n` still canonicalises to `"10"`; the branch only avoids a `JSON.stringify(BigInt)` throw, which the fallback never reaches. |
+| `99:7 ConditionalExpression` `typeof value === "object"` → `true` | unreachable | Only `function`/`symbol` reach this test; both callers pass `requestBody` assembled as plain JSON data (`billing.checkout.ts:121-126` sends `{ quantity }`, `billing.plan-changes.ts:175` the plan-change fields), and the value crosses tRPC/JSON boundaries where neither type exists. |
+| `150:7 ConditionalExpression` `typeof value === "object"` → `true` | unreachable | Same argument for `sanitizeBillingValue`: every other type is handled above, so only `function`/`symbol` would change path, and operation results come from Stripe SDK objects and plain data. |
+| `102:35 EqualityOperator` `<` → `<=` | equivalent | `Object.entries` keys are unique, so the comparator never receives two equal strings and `<`/`<=` order identically. |
+| `16:23 Regex` `/[^\s@]@[^\s@]+\.[^\s@]+/` (local part `+` dropped) | equivalent | Unanchored: for any dotted address the character before `@` (at least one exists) satisfies the single-character local part, so match existence is unchanged. |
+| `16:23 Regex` `/[^\s@]+@[^\s@]+\.[^\s@]/` (final `+` dropped) | equivalent | The trailing class only needs one character after the dot; a dotted address always has at least one, and a longer TLD still matches its first character. |
+
+### `billing.ledger.ts` survivor verdicts (2026-11-25)
+
+No survivors. First run 62.50% MSI (10 killed / 6 survived / 0 no-coverage): the five optional
+`?? null` / `Prisma.DbNull` defaults and `skipDuplicates: true` were unasserted. Two cases closed all
+six — one asserts the whole row written for an input with no optional links (`null` links,
+`Prisma.DbNull` by identity, `skipDuplicates: true`), the other pins that provided links and details
+are forwarded unchanged.
+
+### `billing.events.ts` survivor verdicts (2026-11-25)
+
+First run 47.59% MSI (148 killed / 115 survived / 48 no-coverage). Killed after strengthening: every
+`parseStoredEvent` guard together with the message it reports, the `PROCESSING`/`PROCESSED` update
+arguments and projections, the unowned path (entitlement upsert, issue row, alert, subscription
+lookup), the skipped subscription lookup for non-subscription unknowns, checkout expiry and
+status fallback, the invoice-paid ledger row plus its pre-transaction subscription read, the grace
+window (event creation time, and the processing-time fallback when `created` is absent), risk-object
+dispatch via early-fraud-warning, dead-letter issue/metrics/alert plus the 500-character slice and
+non-Error fallback, and the sweep's exact 15/30-minute thresholds, projection, `take: 50` and
+no-warning path.
+
+| mutant | verdict | evidence |
+| --- | --- | --- |
+| `35:81` (function body → `{}`), `36:7` (`value == null` → `true`), `40:10` ×3, `40:27` (no coverage) | equivalent (dead fallback) | `idOf` is only called at `billing.events.ts:183` as the fallback to `ownership.customerId`. For a checkout session `resolveOwnership` sets `ownership.customerId` to `idOf(canonical.session.customer)` (`billing.resolver.ts:114-115`, `:193-199`), so the fallback only runs when both are null; `null ?? undefined` and `null ?? null` both reach `?? ""`. The string branch at `:40` is never executed, which is why Stryker finds no covering test. |
+| `133:19 ObjectLiteral` + `136:10 StringLiteral` | unasserted diagnostic | `stripe_event_unowned_object` error log. The alert and the `UNOWNED_STRIPE_OBJECT` issue row are asserted; log field copy is not the handler's contract. |
+| `183:27 LogicalOperator` `??` → `&&` | equivalent | Both operands are the same value on every reachable path (`billing.resolver.ts:193-199`), and `a && a` ≡ `a ?? a` for null, undefined and a string alike. |
+| `261:16 ConditionalExpression → true`, `261:16 LogicalOperator` `&&` → `\|\|`, `261:43 ConditionalExpression → true` | equivalent | `resolveRiskLinks` returns an object on every path (`billing.risk.ts:71-115`), so `riskLinks != null` is always true; every non-risk canonical kind is an explicit no-op case in `applyRiskEvent` (`billing.risk.ts:278-283`), so forcing the guard true changes nothing. |
+| `273:18`/`273:41`, `305:19`/`305:42` | unasserted diagnostic | `stripe_event_processed` info and `stripe_event_dead_letter` error payloads. The db writes, metrics and alerts the two functions produce are asserted instead. |
+
+### `user.service.ts` survivor verdicts (2026-11-25)
+
+First run 41.41% MSI (94 killed / 47 survived / 86 no-coverage). Killed after strengthening: retry
+classification (P2002 and plain errors rethrown once without sleeping, three write conflicts end in
+the `BAD_REQUEST` retry advice, jitter pinned to 25 ms with `Math.random() = 0.5`), the missing
+`$transaction` client, the compound-key read/delete of `disconnectAccount`, unlinked provider,
+unverified-email and missing-user-row decisions, `deleteAccount` (projection, workspace ids passed to
+the seat sync, avatar blob deletion, blob-failure tolerance, unknown user), the `select` projections
+of the session queries, plus the previously untested `getLinkedAccounts`, `getMe`, `removeAvatar` and
+`updateUser`.
+
+| mutant | verdict | evidence |
+| --- | --- | --- |
+| `86:7 ConditionalExpression → false`, `86:32 BlockStatement → {}` | equivalent at the API boundary | With the guard removed `db.$transaction` is undefined → `TypeError` inside the `try` → `isWriteConflict` false → `handlePrismaError` maps an unknown failure to a TRPCError `INTERNAL_SERVER_ERROR` (`handle-error.ts:17-27`). The caller observes the same code; only the message differs. |
+| `89:16 StringLiteral` (guard message → `""`) | unasserted internal message | The guard's message is the only remaining difference and is never user-visible. |
+| `144:14`, `280:14` (`msg` → `""`) | unasserted diagnostic | The label of the avatar-deletion failure log; its `error`, `imageKey`/`keyToDelete` and `userId` fields are asserted. |
+
+### `admin-user.service.ts` survivor verdicts (2026-11-27)
+
+No survivors. The first run (39.11%) had 98 no-coverage mutants across the then-untested
+`deleteUser`, `getDetail`, `revokeSession`, `setBanned`, `assertFreshTotp` and the not-found paths; the
+second (98.22%) left four, all killed without weakening:
+
+- `168:22` and `332:26` — two `publicMessage` strings; the TOTP and ban-expiry cases now assert the
+  exact copy instead of only the code.
+- `199:22` `isTargetAdmin: target.role === "ADMIN"` in `deleteUser` — killed by deleting a plain user
+  when they are the only `USER` account (count = 1).
+- `361:9` `target.role === "ADMIN"` in `setRole` — killed by a USER → USER no-op, which must not trip
+  the last-admin guard.
+
+### `workspace.service.ts` survivor verdicts (2026-11-27)
+
+First run 28.35% MSI (108 killed / 67 survived / 206 no-coverage) — `acceptInvite`, `createInvite`,
+`previewInvite` and `listForUser` had no unit coverage at all. Second run 85.04% (324 killed / 56
+survived): the remaining gaps were unasserted callee arguments (`select`/`include`/`where` in the
+invite, member and workspace reads), two error mappings accepting any error, and the owner tally in
+`removeMember`. Third run 97.90% (373 killed / 8 survived / 0 no-coverage). Killed after
+strengthening: the invite hash lookup and expiry boundary (`<=` at the exact instant), email binding
+(mismatch and vanished user), the replay claim, existing-membership reuse, seat-sync request ids,
+create-invite normalization/hash/conflict/open-link, preview validity, plan fallback to `HOBBY` and a
+null entitlement, `listForUser` order, `addMember` P2002 vs P2025 vs missing client, `removeMember`
+last-OWNER with a non-owner remaining, P2034 vs P2025, and the serializable transaction argument.
+
+| mutant | verdict | evidence |
+| --- | --- | --- |
+| `188`/`190` at `290:7` (`ConditionalExpression → false`) and `199`/`202` at `293:9` (`→ true`) | duplicate report | Stryker emitted each node twice with identical location, replacement and `coveredBy`; one twin of each pair is `Killed` (188, 199), the other carries a stale `Survived`. Measured for `293:9`: patching the line to `if (true)` turns the blank-address case red on `expect(prismaMock.user.findUnique).not.toHaveBeenCalled`. Two identical mutants cannot differ in behaviour. |
+| `201` `293:9` `&&` → `\|\|` | equivalent | `emailHash` is derived from `email` on the next line (`:291`), and `getNormalizedHash` returns a string, so both operands are true or false together. |
+| `204` `293:26` `emailHash != null` → `true` | equivalent | Same data flow: when `email != null` the hash is always non-null, so the operand never decides the branch. |
+| `173` `266:11` `error instanceof AppError` → `false`, `174` `266:38` body → `{}` | equivalent | Skipping the rethrow falls through the P2002 guard (an `AppError` is not a `PrismaClientKnownRequestError`) to the final `throw error`, which rethrows the same `AppError`. |
+| `369` `472:11` → `false`, `370` `472:38` body → `{}` | equivalent | `removeMember`'s catch mirrors `addMember`: the P2034 guard is false for an `AppError`, so the final `throw error` preserves it. |
+
+### `audit-logs` and `banned-emails` survivor verdicts (2026-11-27)
+
+No survivors in any of the three batch-4 campaigns. Killed after strengthening:
+
+- `admin-audit.service` (53.45% → 100%): `getDetail` and `getPayloadHtml` had no tests at all — the
+  not-found message, the `select`, the skip-field stripping of the payload, and the
+  `highlightCode(json, "json", "dark", id)` contract are now pinned through a shiki mock.
+- `audit.service` (31.82% → 100%): `getLogPayloadHtml` had no tests — the read is scoped by
+  `{ id, userId }` (ownership), the sanitized payload is JSON-pretty-printed, and a foreign log
+  answers NOT_FOUND without calling the highlighter. The row mapper is asserted per item, which kills
+  the `() => undefined` arrow mutant.
+- `banned-email.service` (56.00% → 96.00% → 100%): the exact admin `select` and summary, the
+  `revoked > 0` warning through the real `revokeAccessForEmail` (auth boundary mocked), P2002 →
+  "This email is already blocked" and P2025 → NOT_FOUND, the unfiltered 2-query count, the shared
+  `MAX_PAGE * limit` cap, the `(page - 1) * limit` skip with `limit > 1`, the capped flag on a full
+  decrypted window, and the delete `where`.
+
+### `repo.service.ts`, `github-app.service.ts` and `notifications.service.ts` (2026-11-27)
+
+`github-app.service` was the batch's real hole: 12.04% MSI with 187 no-coverage mutants over
+`getInstallUrl`, `saveInstallation` and most of `syncInstallations`; the 5 existing cases only covered
+the ownership-update shape. The new 37-case suite pins the hashed state + 10-minute TTL, the
+`identifier` regex anchors, the user/OWNER/token checks, the 401/403 vs 500 GitHub mapping, the IDOR
+refusal, claim/refresh/foreign-workspace/consumed-state branches, the Unknown/User fallbacks, the
+full create mapping and the per_page/one-read sync contract. `repo.service` grew from 53 to 86 cases
+with `createRepo` (previously 0), `delete`, `deleteByOwner`, the exact page/count/include shapes and
+the P2002/P2025 mappings; `notifications.service` from 27 to 46 with `deleteOne`, `markAs`, the
+failure paths, the feed shape and the repo/search filter edges.
+
+| mutant | verdict | evidence |
+| --- | --- | --- |
+| `repo 51`, `repo 53`, `repo 60`, `repo 70`; `notif 30`, `32`, `39`, `46`, `47`, `49` | equivalent (data flow) | The token-search clause is only consumed when `repoSearchTerms.length > 0`, and `normalizedSearch === repoSearchTerms[0]` can only be true when the normalized input is a single token. Forcing the operator, the operand or `length === 1` therefore cannot change the emitted clause; measured for `repo 60`: patching the whole ternary condition to `true` turns the `buildWhereClause({})` cases red, while the reported mutant is the `normalizedSearch != null` operand, which is masked by the `&&`. |
+| `notif 133` (`150:33 → true`) | equivalent | The spread becomes `{ search: undefined }` instead of `{}`; `getPaginationMeta` copies `undefined` to `searchQuery` either way, so the response is identical. |
+| `github-app 82` (`134:9 → false`) | stale report | Measured: patching the line to `if (false)` makes `rejects a valid state that belongs to another user` fail with "promise resolved { success: true } instead of rejecting". The same location/replacement is reported twice by Stryker for other files in this repo (see workspace batch 3); the mutant is covered. |
+| `repo 181` (`241:33 → true`) | equivalent | Same `search: undefined` argument as `notif 133`; the only consumer is `getPaginationMeta`, which returns the same `searchQuery`. |
+
+### `onboarding`, `appearance` and `analytics` (2026-11-28)
+
+`onboarding.service` was the batch's gap: `getOnboardingState` had no tests at all (29 of the 63
+mutants were no-coverage), and `completeOnboarding` never had its `select`/not-found path or return
+value asserted. 6 → 13 cases. `analytics.service` had only the period arithmetic and argument
+recording; the large no-coverage block was the dashboard row mapping and the empty dashboard. 9 → 17
+cases. `appearance.service` needed only the read's `select`/`where` pinned; 5 → 6.
+
+| mutant | verdict | evidence |
+| --- | --- | --- |
+| `appearance 10` (`25:21` `??` → `&&`) | equivalent | When `getAppearance` returns `null`, `null && DEFAULT_APPEARANCE` is `null`; `{ ...null, ...patch }` spreads only the patch, and `AppearancePreferencesSchema` gives every field a `.catch(default)`, so the parsed/persisted object is identical. Measured: patching the line to `&&` leaves all 6 appearance cases green. |
+
+### `lifecycle`, `pr-impact` and `agent` (2026-11-28)
+
+`analysis-lifecycle.service` was the largest gap left in the repo: 23.79% MSI with 170 no-coverage
+mutants, because `assertRepoAccess`, `attachRunId`, `cancel`, `getLatest` and `saveResults` had no
+tests at all. 14 → 43 cases; the campaign now pins the branch cache probe (`branch ?? defaultBranch`,
+the `DONE`-only lookup), the advisory-lock key and `{ fresh: true }` entitlement read, the exact
+trigger payload/ttl, `quotaReserved` for cache hits, the release-on-failure path (including a release
+that itself fails), the cancel cloud/mark-failed split, the 1-hour scoped token, and `saveResults`:
+the workspace guard, scoring inputs, the persisted row, activation tracking, the three-event batch,
+the five doc upserts in order, and the background GitHub sync. `agent.service` gained
+`createSession` (repo scoping, missing repo, repo-less session) and the repo-resolution fallback;
+`pr-impact.service` gained `getAnalysis` and the navigation-hint chain.
+
+| mutant | verdict | evidence |
+| --- | --- | --- |
+| `pr-impact 53` (`117:11` → `false`) and `55` (`startsWith` → `endsWith`) | equivalent | Both the `"group:"` branch and the final `else` return `"map"`, and the group branch is only reachable when `primaryNodeId` starts with `group:` — which can only come from a file/node/zone id. When `primaryFile.nodeId` is set, `primaryNodeId` *is* that node, so the two branches can never disagree. Measured: replacing `startsWith` with `endsWith` leaves all 22 pr-impact cases green. |
+
+### `docs`, `doc-sync` and `fixes` (2026-11-28)
+
+`doc-sync.service` shipped with no test file at all (0% over 72 mutants); `fixes.service` had only
+`createFix` and `getByRepository`, leaving `applyFix`, `getById` and `openPullRequest` uncovered
+(18.31%); `docs.service` was mostly covered but missed the negative paths and exact read/cache args.
+The batch added 39 cases: docs path-vs-analysis lookup, cache key/tags, missing repo/document,
+`highlightFile`, the pin guards and full create row, plus a schema round-trip; doc-sync's
+generated-file map, installation gate, PR creation, FAILED marking and both catch paths; fixes'
+repo/fix/client chain, PR_OPENED + cache clear, `getById` cache validation and the whole
+`openPullRequest` surface (repo/installation/staged guards, AppError rethrow, Unknown error).
+
+| mutant | verdict | evidence |
+| --- | --- | --- |
+| `fixes 63` (`147:17` `"NOT_FOUND"` → `""`) | equivalent | This `AppError` is constructed inside `createFix` and immediately swallowed by its `catch`, which returns `{ error: error.message, success: false }`. The `code` never reaches the caller or the log payload (only the message does), so changing it cannot change behaviour. |
+| `fixes 46`/`48` (`132:9`) | timeout, counted as killed | The gated concurrency test (both reads must be in flight) deadlocks when the `prAnalysisId == null` branch is mutated; Stryker reports a timeout rather than a kill. |
+
+### `workspace-search`, `file-actions` and `pr-comments` (2026-11-28)
+
+`file-actions.service` had no test file (0% over 35 mutants); `workspace-search.service` had one search
+case against a 154-line pipeline (5.88% with 88 no-coverage); `pr-comments.service` was half-covered
+(51.68%) with the post-refactor argument shapes and failure paths unasserted. The batch added 22 cases:
+the file-action runtime context, sync-meta builder, cached-result rendering and both task wrappers;
+the full search pipeline (every result kind, score 0 skips, ordering, the 20-result cap, blank/short
+circuit, missing repo/structure/payload); and pr-comments' exact read/select shapes, the 5000 cap
+warning, the PR comment body and both failure branches.
+
+| mutant | verdict | evidence |
+| --- | --- | --- |
+| `workspace-search 5` (`23:9` `normalizedSearch == null` → `false`) | equivalent | When the normalized term is `null`, `tokenizeSearchInput` also returns `[]`, so the second operand of the `\|\|` still short-circuits into the empty result. |
+| `workspace-search 71` (`104:71` `?? []` → sentinel array) | equivalent | The sentinel entry has no `method`/`path`/`sourcePath`, so every value is filtered out of the haystack and `scoreSearchMatch` returns 0 — the route is skipped exactly as with an empty list. |
+| `workspace-search 101`–`106` (`150`/`151`) | equivalent | `dedupeSearchResults` already returns `orderBy(score desc, label asc)` after its `slice(0, 20)`; the service's extra `.sort` re-applies the same order. Removing it or mutating its comparator cannot change the already-ordered list. |
+
+### `analysis workspace` and `admin-review` (2026-11-28)
+
+The last two risk services. `analysis/services/workspace.service` was at 41.07% with
+`getDetailedMetrics`, `getStructureMap` and `getStructureNode` untested and the node-context edges
+(repo/structure/explain missing, file normalisation/de-duplication, findings→fixes wiring) unasserted;
+5 → 17 cases. `admin-review.service` was at 68.29% because the review/fix `select` constants, the
+`where` clause branches and the detail query were asserted loosely; 10 → 16 cases.
+
+No survivors in either campaign. Nothing to classify.
+
+## How to add a row
+
+```
+STRYKER_TEST_FILE=<relative test path from apps/web> \
+CI=true bun --filter @doxynix/web test:stryker -- --mutate "<relative source path from apps/web>"
+```
+
+Then:
+1. Copy `apps/web/reports/mutation/mutation.html` to
+   `apps/web/reports/testing/mutation/<source-basename>-<yyyy-mm-dd>.html` (the dir is gitignored) —
+   otherwise the next run overwrites the only evidence.
+2. Append a row above with the table numbers from the run.
+3. For every survivor: either `killed by <test name>` after strengthening, or one line explaining why the
+   mutant is equivalent. No row is "done" while survivors are unexplained.
+
+## Not covered on purpose
+
+- Integration and e2e tests: Stryker's config excludes `src/tests/**`, and running one test per mutant
+  against Postgres would take hours. Their MSI is `N/A`, not zero.
+- UI/marketing/generated files: excluded from the mutate globs.
+
+## Archived: 2026-11-22 survivor groups
+
+Merged from `stryker-survivors.md`. These are the raw before/after campaigns from the first day; the
+per-file verdict sections above supersede them where a later run exists (staging is now covered by the
+integration suite).
+
+
+Команда на файл: `STRYKER_TEST_FILE=<тест> bun --filter @doxynix/web test:stryker -- --mutate <файл>`
+(inPlace, `disableTypeChecks: false`, тайм-бокс 15 минут). После каждого прогона файл побайтово
+восстановлен, `.stryker-tmp` и `stryker-setup-*.js` отсутствуют, `@ts-nocheck` = 0.
+
+| файл | mutants | killed до → после | survived до → после | no cov до → после | MSI до → после |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `analysis/services/staging.service.ts` | 46 | 6 → 6 | 7 → 7 | 33 → 33 | 13.04% → 13.04% |
+| `server/utils/optimizers.ts` | 236 | 99 → **139** | 101 → **73** | 35 → **23** | 42.37% → **59.32%** |
+| `shared/lib/date-utils.ts` | 86 | 50 → **72** | 14 → **5** | 22 → **9** | 58.14% → **83.72%** |
+| `shared/lib/shiki.ts` | 27 | 14 → **17** | 13 → **10** | 0 → 0 | 51.85% → **62.96%** |
+
+## date-utils.ts — 5 оставшихся (все эквивалентные)
+
+| строка | N | мутация | вердикт |
+| --- | ---: | --- | --- |
+| `:16:9`, `:16:45` | 2 | NaN-guard убран | **эквивалентный**: без guard `Temporal.Instant.fromEpochMilliseconds(NaN)` бросает, внешний `catch` возвращает тот же `defaultValue` |
+| `:42:9` | 1 | `if (weeks > 0)` → `false` | **эквивалентный/мёртвый**: `Temporal.since(..., { largestUnit: "year" })` не выдаёт `weeks` (21 день приходит как `days`), ветка не исполняется |
+| `:85:9`, `:85:45` | 2 | NaN-guard убран | **эквивалентный**: тот же `catch` возвращает `"—"` |
+
+Убиты правками: дефолт `"—"` (тест без кастомного default), знак для будущих дат, ветки years/months/days/hours/minutes, `hour12: false`.
+
+## shiki.ts — 10 оставшихся (все эквивалентные в unit-окружении)
+
+| строка | N | вердикт |
+| --- | ---: | --- |
+| `:26:57` fallback `"text"` → `""` | 1 | **эквивалентный**: shiki нормализует пустой lang в тот же текстовый рендер (проверено пробником: тест `unknown === text` остаётся зелёным) |
+| `:31:19` `transformers: []` | 1 | **эквивалентный**: пустой/инертный трансформер не меняет HTML |
+| `:41:15`, `:41:27`, `:41:68` ключ кэша (`&&`, длина, `update("")`) | 3 | **эквивалентные в тестах**: `next/cache` в unit-окружении — pass-through, коллизия ключа не наблюдается. В проде это реальный риск; закрывается интеграционным тестом с живым Next-кэшем |
+| `:45:6` префикс ключа | 1 | **эквивалентный**: префикс не наблюдаем |
+| `:46:5`, `:47:19`, `:48:13`, `:48:14` `revalidate`/`tags` | 4 | **эквивалентные**: инвалидация по тегу/политика кэша не проверяются в unit |
+
+Убиты правками: `isKnownLang` (py ≠ plain text), дефолтный `typescript`, неизвестный язык не падает.
+
+## optimizers.ts — 73 оставшихся
+
+| строки | N | вердикт |
+| --- | ---: | --- |
+| `:22-31` (`isAiTextLike`) | 11 | **эквивалентные**: Date/RegExp-гарды и `return true/false` не меняют итог — объект без text/content/output уходит в `JSON.stringify`, массив/строка обрабатываются следующими ветками |
+| `:62-67` (`optimize` branch) | 9 | **слабые ассерты / частично no coverage**: `.js/.jsx/.mts/.cts` и `>=5000` не различаются; `optimizers.test.ts:54-71` не проверяет скелетон, а short-doc тест ловит только `> 5000 → true` |
+| `:77:9` IP regex | 7 | **эквивалентные для текущего входа**: альтернативные классы (`25[^0-5]`, `2[^0-4]`, `\D`) всё ещё матчат `192.168.0.1`; нужен корпус граничных IP (255.x, 0.x), чтобы убить |
+| `:84:25` license regex | 6 | **слабые**: тест `optimizers.test.ts:28-34` — заголовок в начале файла; `^\s*`/`\S*` и ленивые квантификаторы неразличимы, лицензия после кода не проверяется |
+| `:112-115` body node types | 4 | **эквивалентные для TS-фикстуры**: мутируются типы, которых нет в тестовом теле (`function_body`, `do_block`, ...) |
+| `:121:45` длина тела | 3 | **слабые**: одно тело в тесте; `true`/`>=60`/`+` дают тот же результат для него |
+| `:125-134` обход/сортировка | 3 | **слабые/эквивалентные**: один диапазон; порядок сортировки не наблюдается, лишний `childCount` даёт `null` и отсекается guard |
+| `:146-148` finally | 3 | **эквивалентные**: удаление tree/parser не влияет на вывод |
+| `:153`, `:157`, `:159`, `:160` truncate | 18 | **слабые**: тесты `:36-52` проверяют только маркер, поэтому regex-мутации, сохраняющие маркер, проходят |
+| `:90`, `:106` | 2 | **no coverage**: неизвестное расширение и `tree == null` не исполняются |
+| `:170-185` (`unwrapAiText`) | 6 | **эквивалентные**: string/object-ветки дают тот же результат через `String`/`JSON.stringify` |
+
+Убиты правками: точный вывод `redactSecrets` (IP-lookbehind, однобуквенный email, JWT-кавычка), skeletonizer (тело функции заменяется, подпись цела), short non-source документ.
+
+## staging.service.ts — без изменений
+
+7 survived / 33 no-coverage остаются: сервис не исполняется в тестах (`stageGeneratedFix`), план покрытия — отдельная задача (см. отчёт).

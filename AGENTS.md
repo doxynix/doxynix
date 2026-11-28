@@ -18,7 +18,7 @@ Oxlint only).
 | Full gate (run before claiming done) | `bun run validate` |
 | Format | `bun run format` (writes) · `bun run format:check` |
 | Lint / fix | `bun run lint` · `bun run lint:fix` |
-| Tests | `bun run test` — **only `apps/web` has tests**; the other workspaces have no `test` script |
+| Tests | `bun run test` (turbo, cached) — suites live in `apps/web`, `packages/cli` (42 files) and `packages/shared` (4); `apps/siem-server` and `packages/config` have no `test` script |
 | One test file | `bun --filter @doxynix/web test src/server/modules/analysis/analysis.mapper.test.ts` |
 | Duplication / dead code | `bun run dup` (jscpd, fails over 5%) · `bun run knip` |
 | Security scan | `bun run security:semgrep` (full) · `bun run security:semgrep:diff` (PR diff) |
@@ -52,8 +52,11 @@ shared tables between files. It refuses to run against a database whose name doe
 Setup is in `CONTRIBUTING.md` (create `dxnx_web_test`, point Doppler config `tst` at it, then
 `bun --filter @doxynix/web db:push:test` — `push`, not `migrate deploy`, because the DB is disposable).
 
-`bun run test` is the unit suite only; the unit config *excludes* `src/tests/integration`, so a CLI
-path filter can never reach those files — hence the separate `vitest.integration.config.ts`.
+`bun --filter @doxynix/web test` is the unit suite only; the unit config *excludes*
+`src/tests/integration`, so a path filter can never reach those files — hence the separate
+`vitest.integration.config.ts`. Package suites (`packages/cli`, `packages/shared`) are plain
+`TZ=UTC vitest run` with no Doppler, and root `turbo test` builds `^build` + `db:generate` first, so
+`bun --filter @doxynix/cli test` is the fast loop.
 
 ---
 

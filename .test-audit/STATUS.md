@@ -1,0 +1,566 @@
+# Test cleanup — STATUS
+
+Single checklist for the test audit. Source data lives in the sibling files:
+`ROADMAP.md` (plan), `ledger.md` (historical per-file inventory), `report.md` (findings, to archive),
+`phase3.md` (change log, to archive), `placement.md` (level decisions), `mutation-runs.md` (campaigns
+and survivor verdicts).
+
+## TL;DR (read this first)
+
+- **Goal**: make tests tell the truth (fail when the behaviour regresses), remove tests that only
+  decorate, cover files that have no tests, and add UI/e2e where silent breakage hides. Not chasing
+  100% coverage or 100% mutation score.
+- **Right now**: M1 is **closed** — batch 10 finished the risk list with `analysis/services/workspace`
+  **100.00%** (56/56) and `admin-review.service` **100.00%** (82/82); every survivor in every
+  campaign is classified. Next options are M2 (lower-value mutation files), U1 (RTL depth),
+  V1 (visual baselines) or E1 (e2e journeys) — see `ROADMAP.md`.
+- **Last finished**: the persistence-debt integration trio (real unique index, `saveResults`
+  transaction, 5000-comment cap; integration 41/245), then batch 9 — `file-actions` 100%,
+  `workspace-search` 93.14%, `pr-comments` 100%. Before that: batch 8 — `docs` 100%,
+  `doc-sync` 100%, `fixes` 99.30%; batch 7 — `analysis-lifecycle` 100%, `pr-impact` 97.89%,
+  `agent` 100%; batches 1–6 at 93–100%.
+- **Numbers**: unit 351/3406, integration 38/239, coverage 66.4% lines / 64.5% branches, gates green.
+- **Where to look**: this file (status), `ROADMAP.md` (plan), `mutation-runs.md` (results),
+  `placement.md` (level decisions), `docs/testing/TEST-MATRIX.md` (generated per-test matrix).
+- **Nothing is committed**; the tree is the state.
+
+## Session log
+
+- 2026-11-22: inventory of 432 test files, 83 weak verdicts, first 10 fixes, Stryker unblocked.
+- 2026-11-23: placement audit, P1 (dedupe/dead mocks/gate), first context-manager campaign.
+- 2026-11-24: P2 moves, P3 coverage sweep (a–g), test matrix, release prep, e2e attempt (UNVERIFIED).
+- 2026-11-25: M1 batch 1 done (three files, 94–96% MSI, +34 tests); M1 batch 2 done
+  (`billing.ledger` 62.50% → 100%, `billing.events` 47.59% → 94.86%, `user.service` 41.41% → 97.80%,
+  +49 tests); batch 3 next.
+- 2026-11-27: M1 batch 3 — `admin-user.service` 39.11% → 98.22% → **100.00%** (225 killed, +26 cases);
+  `owned-subscription` issue-row/seat-sync failures pinned (+3 cases); `workspace.service` 28.35% →
+  85.04% → **97.90%** (373 killed, 6 equivalents + 2 duplicate reports, 14 → 58 cases).
+  M1 batch 4 — `admin-audit.service` 53.45% → **100%**, `audit.service` 31.82% → **100%**,
+  `banned-email.service` 56.00% → 96.00% → **100%** (+25 cases, all three no survivors).
+  M1 batch 5 — `repo.service` 59.33% → **97.61%** (5 equivalents), `github-app.service` 12.04% →
+  **99.64%** (1 stale report, red-proven), `notifications.service` 67.01% → **96.45%** (7 equivalents),
+  +76 cases, 0 no-coverage mutants left.
+- 2026-11-28: M1 batch 6 — `onboarding.service` 34.92% → **100%** (`getOnboardingState` had no tests),
+  `appearance.service` 68.75% → **93.75%** (1 measured equivalent), `analytics.service` 37.36% →
+  **100%** (dashboard mapping/empty state), +16 cases.
+  M1 batch 7 — `analysis-lifecycle.service` 23.79% → **100%** (269/269, +29 cases),
+  `pr-impact.service` 38.95% → **97.89%** (2 measured equivalents, +10 cases), `agent.service`
+  66.67% → **100%** (+5 cases).
+  M1 batch 8 — `docs.service` 41.94% → **100%** (+14 cases), `doc-sync.service` 0% (no test file) →
+  **100%** (+8 cases), `fixes.service` 18.31% → **99.30%** (2 timeouts, 1 equivalent, +19 cases).
+  M1 batch 9 — `file-actions.service` 0% → **100%** (+10 cases, new file), `workspace-search.service`
+  5.88% → **93.14%** (7 equivalents, +6 cases), `pr-comments.service` 51.68% → **100%** (+6 cases).
+- 2026-11-28 (later): persistence debt — three integration files, 6 cases, all red-proven: the real
+  `[githubId, workspaceId]` index (dropped → duplicate accepted), `saveResults` atomicity (premature
+  write → rollback case sees DONE), the 5000 cap (lowered to 2 → ordered case truncates). Integration
+  38/239 → **41/245**. Measured finding: Prisma reports a composite unique by its SQL name
+  (`repos_github_id_workspace_id_key`), so `uniqueConstraint.githubId` never matches and the
+  moderator sees `defaultConflict` instead.
+- 2026-11-28 (last): M1 batch 10 — `analysis/services/workspace.service` 41.07% → **100%** (56/56,
+  +12 cases), `admin-review.service` 68.29% → **100%** (82/82, +7 cases). M1 closed: all risk
+  services 93–100% with every survivor classified.
+
+## Goal
+
+Remove tests that give false confidence, add tests where a real regression could pass, and keep the
+suites fast. "Clean" means: every remaining test can fail for the reason its name states, every
+high-risk branch is covered by some level, and no gate is silently green.
+
+## Coverage policy (phase 2, later)
+
+Coverage is a map, not a target. There is no threshold, and none will be added.
+
+- Read coverage as the **union** of unit and integration. A file at 0% in the unit run that the
+  integration suite exercises is not a gap (7 such files today).
+- Work only on files that carry risk: money, access rules, tenancy, webhook handling, AI context
+  budgeting. Generated code, `src/shared/ui/**`, config and pages stay excluded as configured.
+- A branch is worth a test when the fallback hides a failure (`?? 0` in a dashboard aggregate) or when
+  the failure path is the product (`P2002`, quota, policy denial) — not because a number is low.
+- Mutation score is diagnostic the same way: surviving mutants are read as "untested behaviour", never
+  chased to 100%. Equivalent mutants are documented, not killed.
+
+## Definition of done
+
+- [x] All 432 test files classified (verdict per file in `ledger.md`)
+- [x] Every non-OK verdict fixed or explicitly refuted (83/83: 80 fixed, 2 refuted, 1 unverified)
+- [x] Mutation testing runs and its weak asserts fixed for the sampled files
+- [ ] Placement audit executed (report ready, 60 candidates; execution started)
+- [ ] Stripe sandbox suite executed (needs credentials) and E2E suite executed (needs browser)
+- [ ] No unrelated diff mixed into the tree (`apps/web/next.config.ts` is pre-existing)
+
+## Current numbers
+
+| Metric | Value |
+| --- | --- |
+| Unit (`apps/web`) | 351 files / 3703 tests green |
+| Integration | 41 files / 245 tests green (serial) |
+| `packages/cli` / `packages/shared` | 42 / 289 · 4 / 17 green |
+| Ledger | 80 FIXED · 0 CONFIRMED · 1 UNVERIFIED · 2 REFUTED |
+| Coverage (unit only) | 70.26% lines · 68.80% branches (statements 70.15%, functions 65.94%) |
+| Branch-untouched files (unit only) | 88 (union with integration not recomputed) |
+| Stryker (size-format) | 92.31% MSI (2 equivalent survivors) |
+| Stryker (context-manager) | 96.42% MSI (9 equivalent + 2 unreachable survivors documented) |
+| Stryker (pr-webhook-handler) | 76.85% MSI (20 unasserted diagnostic logs + 5 equivalent/unreachable documented) |
+| Stryker (github webhook route) | 98.41% MSI (124 killed / 2 survived / 0 no-cov; 2 request-context `method`/`path` diagnostics documented) |
+| Stryker (sync-repo-metadata) | 89.13% MSI (41 killed / 5 survived / 0 no-cov; 5 equivalent survivors in the redundant `internal` branch) |
+| Stryker (verify-api-key) | 95.18% MSI (79 killed / 3 survived / 1 no-cov; 4 equivalent survivors in the duplicated checksum/payload guard) |
+| Stryker (api-key.service) | 94.19% MSI (162 killed / 2 survived / 8 no-cov; 10 unreachable `payload == null` integrity-guard mutants) |
+| Stryker (billing.operations) | 95.65% MSI (242 killed / 11 survived / 0 no-cov; 11 equivalent/unreachable: redundant scalar fallbacks, non-JSON branch, two regex relaxations) |
+| Stryker (billing.ledger) | 100.00% MSI (16 killed / 0 survived / 0 no-cov; no survivors) |
+| Stryker (billing.events) | 94.86% MSI (295 killed / 12 survived / 4 no-cov; 16 survivors: dead `idOf` checkout fallback, unasserted log payloads, equivalent risk-dispatch guards) |
+| Stryker (user.service) | 97.80% MSI (222 killed / 5 survived / 0 no-cov; 5 survivors: transactional-client guard equivalent at the API boundary + unasserted diagnostic strings) |
+| Stryker (admin-user.service) | 100.00% MSI (225 killed / 0 survived / 0 no-cov; three runs 39.11 → 98.22 → 100) |
+| Stryker (workspace.service) | 97.90% MSI (373 killed / 8 survived / 0 no-cov; 6 equivalents + 2 duplicate-report twins; runs 28.35 → 85.04 → 97.90) |
+| Stryker (admin-audit.service) | 100.00% MSI (58 killed / 0 survived / 0 no-cov; 53.45 → 100) |
+| Stryker (audit.service) | 100.00% MSI (22 killed / 0 survived / 0 no-cov; 31.82 → 100) |
+| Stryker (banned-email.service) | 100.00% MSI (75 killed / 0 survived / 0 no-cov; 56.00 → 96.00 → 100) |
+| Stryker (repo.service) | 97.61% MSI (204 killed / 5 survived / 0 no-cov; 5 equivalents; 59.33 → 97.61) |
+| Stryker (github-app.service) | 99.64% MSI (273 killed / 1 survived / 0 no-cov; 1 stale report with red-proof; 12.04 → 99.64) |
+| Stryker (notifications.service) | 96.45% MSI (190 killed / 7 survived / 0 no-cov; 7 equivalents; 67.01 → 96.45) |
+| Stryker (onboarding.service) | 100.00% MSI (63 killed / 0 survived / 0 no-cov; 34.92 → 100) |
+| Stryker (appearance.service) | 93.75% MSI (15 killed / 1 survived / 0 no-cov; 1 measured equivalent; 68.75 → 93.75) |
+| Stryker (analytics.service) | 100.00% MSI (91 killed / 0 survived / 0 no-cov; 37.36 → 100) |
+| Stryker (analysis-lifecycle.service) | 100.00% MSI (269 killed / 0 survived / 0 no-cov; 23.79 → 100) |
+| Stryker (pr-impact.service) | 97.89% MSI (93 killed / 2 survived / 0 no-cov; 2 measured equivalents; 38.95 → 97.89) |
+| Stryker (agent.service) | 100.00% MSI (69 killed / 0 survived / 0 no-cov; 66.67 → 100) |
+| Stryker (docs.service) | 100.00% MSI (124 killed / 0 survived / 0 no-cov; 41.94 → 100) |
+| Stryker (doc-sync.service) | 100.00% MSI (72 killed / 0 survived / 0 no-cov; 0 → 100, file was untested) |
+| Stryker (fixes.service) | 99.30% MSI (139 killed + 2 timeouts / 1 survived / 0 no-cov; 1 equivalent; 18.31 → 99.30) |
+| Stryker (workspace-search.service) | 93.14% MSI (95 killed / 7 survived / 0 no-cov; 7 equivalents; 5.88 → 93.14) |
+| Stryker (file-actions.service) | 100.00% MSI (35 killed / 0 survived / 0 no-cov; 0 → 100, file was untested) |
+| Stryker (pr-comments.service) | 100.00% MSI (149 killed / 0 survived / 0 no-cov; 51.68 → 100) |
+| Stryker (analysis workspace.service) | 100.00% MSI (56 killed / 0 survived / 0 no-cov; 41.07 → 100) |
+| Stryker (admin-review.service) | 100.00% MSI (82 killed / 0 survived / 0 no-cov; 68.29 → 100) |
+| Placement scan | 430 files: 368 OK, 23 source-grep, 20 db-arg, 16 heavy-mock, 1 real-db |
+
+## Plan
+
+`ROADMAP.md` — phases M1/M2 (mutation by risk), U1 (RTL), V1 (visual regression for colours/layout),
+E1 (3–5 e2e journeys), C1 (close untested files), plus the artifact-hygiene rules.
+
+## Mutation ledger
+
+Every scoped campaign is recorded in `mutation-runs.md`: date, test scope, subject, total/killed/
+survived/no-cov, MSI and where the report lives. A row without a saved report is marked
+`session record`. Integration tests are `N/A` — Stryker excludes them by design.
+
+## Done (with evidence)
+
+- [x] Inventory of all test files; 83 WEAK / 8 DECORATION / 1 MISPLACED found (`ledger.md`)
+- [x] Weak assertions fixed across 80 files with red→green proof (`phase3.md`)
+- [x] Source-grep analytics tests replaced by semgrep rule + harness tests; `security:semgrep:test` 1/1
+- [x] Tautologies removed (hash-of-same-object, same-builder comparisons, `expect.any(String)` hashes)
+- [x] Stryker unblocked: dead glob fixed, `coverageAnalysis: perTest`, `inPlace` + `disableTypeChecks: false`,
+      `test:stryker` now points at `stryker.config.json`
+- [x] Mutation-driven fixes: size-format, optimizers, date-utils, shiki (MSI 84.6→92.3 / 42.4→59.3 /
+      58.1→83.7 / 51.9→63.0)
+- [x] Staging service: 33 no-coverage mutants closed by `tests/integration/staging.test.ts` (10 cases)
+- [x] Test double fixed: hash TTL, `ttl` command, `hgetall` wire format, `drop`/`hset` dual-map leaks
+- [x] `RESEND_API_KEY` moved into `setup-env.ts` (offline `CI=true bun run test` works)
+- [x] Coverage insurance: `**/*.spec.ts` excluded; `knip` ignores the semgrep fixture
+- [x] `AGENTS.md` and `vitest` skill corrected (tests exist in packages; versions; Doppler exceptions)
+- [x] Placement audit written (`placement.md`) with 7 auditor overrides of subagent verdicts
+- [x] **P1a** — 5 dead mocks removed from `analysis.utils.test.ts` (import graph verified, 52 tests
+      unchanged); 2 mocked "concurrency" cases deleted as duplicates, replacement red-proven against
+      real Postgres (`billing-webhooks.test.ts:113`)
+- [x] **P1b** — zero-OWNER race pinned in `workspaces.test.ts:292` (15/15). Red proof: only the
+      compound mutation (Serializable + ownerCount guard removed) is deterministic; either guard alone
+      masks the other, and the `breaks when:` comment says so.
+
+- [x] **P1c** — two gate rules added (`motion-legacy-curve`, `motion-direction-reverse`),
+      `motion-consumers.test.ts` deleted, `marquee.motion.test.ts` rewritten as a jsdom render test.
+      Auditor re-proved the gate by injecting a legacy curve (1 violation, exit 1) and reverting.
+- [x] **P2a** — `billing.reconciliation` "second run on the same day": mocked `P2002` replaced by a real
+      unique-index test in `tests/integration/billing-schema.test.ts:166` (same day → P2002, different
+      days → both insert). Red-proven by dropping the real index; the mocked case and its helper deleted.
+- [x] **P2b** — `owned-subscription` ownership predicate moved to `tests/integration/user-admin.test.ts:162`
+      (3 cases: live+subscription refuses, live+null allows, NO_SUBSCRIPTION allows). Auditor re-proved
+      by dropping the `sourceSubscriptionId` filter: exactly the live+null case went red.
+- [x] **P2c** — `billing.events` schedule test now asserts the task config (mocked `schedules.task` +
+      import) instead of grepping the source; `review-comment` `select`-shape case deleted. Auditor
+      re-proved the schedule test by changing `*/15` to `*/30` (only that test red).
+- [x] **P2d** — `instrumentation-client.test.ts` no longer reads its source: init options are read from
+      `sentry.init.mock.calls[0]`. Auditor checked `readFileSync` is gone and 4/4 pass; the subagent's
+      red proofs (`integrations: []`, `enableLogs: false`) each turned exactly one test red.
+- [x] **P2e** — `init.test.ts` analytics block is behavioural: hook registration is proven through the
+      harness, triggers are read from real payloads (`task_timeout`/`manual_cancel`/`platform_failure`),
+      the error text leak and `duration_ms: null` are asserted from `trackServerEvent` calls. Auditor
+      re-proved the leak test by injecting `secret-marker-123` into the payload (1 failed).
+- [x] **P2f** — `workspace.router` no longer reads sources: the router is introspected
+      (`_def.procedures`, with `members` as a positive control); the CTA rule moved to a jsdom render
+      test `features/workspace/ui/workspace-members-page.test.ts` (hobby → billing link, pro → invite,
+      non-owner → no CTA). Auditor ran both files: 4/4.
+
+- [x] **P3a** — `context-manager.ts` (live AI-context budgeting): 44-test suite written, dead
+      `prepareSmartContext` deleted, scoped Stryker **40.39% → 96.09% → 96.42%** (296 killed /
+      9 survived / 2 no-cov, 45 tests). Boundary token accounting and emergency-slice length are
+      asserted exactly. Remaining 11 survivors closed in `mutation-runs.md`: one killed by a new
+      case (`api router in a tooling directory is labelled api-evidence, not tooling-evidence`),
+      the rest proved equivalent/unreachable with code evidence (`isExampleLike` is dead because
+      `isDocsFile` subsumes it, the `dir !== "."` guard is redundant against a slash-free
+      root-manifest list, the second `isSensitive` call is unreachable behind `:256`, and case
+      folding / `trim()` are re-applied by the callees).
+
+- [x] **P3b** — `pr-webhook-handler.ts` (PR webhook orchestrator, previously 0 tests): 16-case
+      colocated suite covering the bot/draft/action filters, repo lookup shape, gate → plan feature →
+      config chain, create vs update, quota reserve/release, trigger payload and the `allSettled`
+      fan-out. Five red proofs (bot guard, draft guard, gate check, existing+opened skip, release in
+      the catch) each turned exactly their named test red. Scoped Stryker: **76.85% MSI** (83 killed /
+      25 survived / 0 no-cov); behavioural survivors closed by strengthening plus 2 extra cases
+      (`ready_for_review` skip, `reopened`), the 25 remaining classified in `mutation-runs.md` as 20
+      unasserted diagnostic log payloads + 5 equivalent/unreachable.
+
+- [x] **P3c (part 1)** — `app/api/webhooks/github/route.ts` (signature verification → delivery
+      idempotency → dispatch → SUCCESS/FAILED, previously 0 tests): 19-case colocated suite covering
+      both 400 guards, the forged-signature 401, new-delivery PROCESSING/receive/SUCCESS, the
+      SUCCESS replay, fresh-202, stale reclaim (plus a fake-clock exact five-minute boundary), the
+      FAILED reprocess, the lost-duplicate 409, the non-P2002 DB error, receive-failure
+      FAILED+500, the `{ secret }` constructor wiring and all six handler registrations (including
+      the issue/review-comment trigger fan-out). Three red proofs each turned exactly their named
+      case red (remove `verify` → invalid-signature case; remove the SUCCESS early return → replay
+      case; remove `markWebhookDeliveryFailed` → receive-failure case). Scoped Stryker **98.41%
+      MSI** (124 killed / 2 survived / 0 no-cov); the two survivors are request-context
+      `method`/`path` diagnostics documented in `mutation-runs.md`.
+
+- [x] **P3d** — `app/api/agent/chat/route.test.ts` keeps its 5 unit cases untouched; new
+      `src/tests/integration/agent-chat-route.test.ts` (4 cases) drives the real `POST` through
+      `withApiHandler` and `withAdvisoryLock` against Postgres. Only boundaries/inputs are mocked:
+      `ai`, `next/headers`, `resolve-session`, `resolve-workspace`, `entitlements`, `realtime`,
+      `usage`, `agent.tools`. Proves: (1) the session + user message commit inside the real
+      `$transaction` — a probe inside `streamText` reads 1 row, and the session row carries `userId`
+      + `New Chat` with the serialised parts; (2) the `toUIMessageStream` end handler writes the
+      assistant row, retitles the session from `generateText` and publishes on realtime; (3) another
+      user's client `sessionId` returns **409 `SESSION_ID_TAKEN`** and leaves zero message rows while
+      the owner's session stays intact; (4) no `sessionId` writes no session/message and skips the
+      title. Red proofs: deleting `chatMessage.create` → case 1 `AssertionError: expected +0 to be 1`;
+      removing the P2002 branch → case 3 `AssertionError: expected null to be 'SESSION_ID_TAKEN'`.
+      Measured correction: removing that branch does **not** return 500 — `normalizeError` already maps
+      P2002 to `CONFLICT`, so the branch buys the machine-readable `SESSION_ID_TAKEN` code, not the
+      status. The case-1 probe is issued at `streamText` time; Prisma's async scheduling means a write
+      immediately *after* the call can still be observed, so the test pins "the row is committed before
+      the stream is consumed", which the delete mutation proves. Stryker is `N/A` by design:
+      `vitest.stryker.config.ts` excludes `src/tests/**`.
+
+- [x] **P3e** — `server/modules/webhooks/sync-repo-metadata.ts` (repository webhook metadata sync,
+      previously 0 tests / 0% unit coverage): 16-case colocated suite pinning the visibility mapping
+      (public / internal / private / missing-visibility fallback / explicit-public precedence), the
+      license `NOASSERTION` → name fallback and missing license, unix-seconds vs ISO `pushed_at`,
+      `null` `pushed_at`, the 1000-character description truncation, the `githubId` where scope, the
+      affected-row debug log, and both catch paths (Error and non-Error rejection, function resolves).
+      Three red proofs: negated visibility condition → 4 red (`expected 'PUBLIC' to be 'PRIVATE'`,
+      plus the full-column-set call); slice removed → truncation case red (`expected 'aaa…' to be
+      'aaa…'`); try/catch removed → both rejection cases red (`promise rejected … instead of
+      resolving`). Scoped Stryker **89.13% MSI** (41 killed / 5 survived / 0 no-cov); the 5 survivors
+      are the redundant `visibility === "internal"` branch that re-assigns the initial `PRIVATE`,
+      documented in `mutation-runs.md`.
+
+- [x] **P3f** — `server/modules/webhooks/installation-webhook-handler.ts` (installation lifecycle
+      webhook, previously 0 tests / 0% unit coverage):
+      `src/tests/integration/installation-webhook-handler.test.ts` (10 cases) drives the handler against
+      real Postgres. `created` rewrites accountLogin/accountAvatar/htmlUrl/repositorySelection and
+      clears `isSuspended`; `suspend`/`unsuspend` flip the flag; `deleted` removes the row; a null
+      account resolves without a write; an account without a `login` property resolves without a write;
+      an unhandled action (`new_permissions_accepted`) writes nothing; `created` for an unknown id does
+      not create; a login longer than 39 characters is truncated; a lowercase `repository_selection`
+      is normalised to the enum. Only `@/server/core/app-logger` is mocked as a no-op (logger calls are
+      not asserted), and the source stayed untouched. Red proofs: remove the `suspend` branch →
+      `AssertionError: expected { id: 7202n, … } to match object { isSuspended: true }`; remove the
+      `deleted` branch → `AssertionError: expected { id: 7204n, … } to be null`; remove the
+      `account == null` guard → `promise rejected "TypeError: Cannot read properties of null (reading
+      'login')" instead of resolving`; remove `.slice(0, 39)` → `AssertionError: expected
+      'abcdefghijklmnopqrstuvwxyz0123456789a…' to have a length of 39 but got 42`; remove
+      `.toUpperCase()` → the four `created` cases fail with `PrismaClientValidationError: Invalid
+      value for argument 'repositorySelection'. Expected RepositorySelection.` (the named case is
+      `normalises a lowercase repository selection to the enum value`); remove the `!("login" in
+      account)` half → `promise rejected "TypeError: Cannot read properties of undefined (reading
+      'slice')" instead of resolving`. Stryker is `N/A` by design: `src/tests/**` is excluded.
+
+- [x] **P3g** — `server/modules/webhooks/repository-webhook-handler.ts` (repository lifecycle webhook,
+      previously 0 tests / 0% coverage): 5-case integration suite in
+      `src/tests/integration/repository-webhook-handler.test.ts` drives the handler against real
+      Postgres with two workspaces sharing one `githubId` (the unique key is `[githubId, workspaceId]`).
+      `deleted` removes both rows and leaves a same-workspace row for another `githubId` intact;
+      `renamed`/`transferred` rewrite both rows through the real `syncRepoMetadata`; `archived` keeps
+      both rows and syncs; `created` leaves both rows at the seeded baseline. Only
+      `@/server/core/app-logger` is mocked as a no-op (logger payloads are not asserted), and the
+      source stayed untouched. Red proofs: delete the `deleted` branch → `AssertionError: expected
+      [ { …(22) }, { …(22) } ] to have a length of +0 but got 2`; drop `githubId` from the deleteMany
+      `where` → the same case fails with `promise rejected "PrismaClientKnownRequestError" instead of
+      resolving` (`P2025` on the decoy row); remove `"renamed"` from `syncActions` → `AssertionError:
+      expected { …(22) } to match object { defaultBranch: 'trunk', …(13) }`. Stryker is `N/A` by
+      design: `src/tests/**` is excluded, so no scoped mutation run applies.
+
+- [x] **M1 batch 3a** — `users/admin-user.service.ts` (admin role/ban/delete lifecycle): three scoped
+      runs, **39.11% → 98.22% → 100.00%** (225 killed / 0 survived / 0 no-cov), 24 → 50 cases. The first
+      run's 98 no-coverage mutants were the then-untested `deleteUser`, `getDetail`, `revokeSession`,
+      `setBanned`, `assertFreshTotp` and not-found paths; the second run's four survivors were two
+      unasserted `publicMessage` strings, the `isTargetAdmin` ternary in `deleteUser` and the
+      `target.role === "ADMIN"` half of the `setRole` guard — each killed by a plain-user case or the
+      exact message. Report: `admin-user.service-2026-11-27.html`.
+- [x] **M1 batch 3b** — `users/owned-subscription.ts` (seat sync around account deletion): not in
+      Stryker's `*.service.ts` glob, so no mutation row. The seat-sync failure now asserts the exact
+      `BILLING_ISSUE` write (`dedupeKey`, `details`, `kind`, `severity`, `source`, `workspaceId`), the
+      non-`Error` rejection → `"unknown"` label, and that a failing issue write neither stops the next
+      workspace nor removes the first log. 3 → 6 cases. The ownership predicate stays in
+      `tests/integration/user-admin.test.ts` (P2b).
+
+- [x] **M1 batch 3c** — `workspaces/workspace.service.ts` (workspace/member/invite lifecycle): three
+      scoped runs, **28.35% → 85.04% → 97.90%** (373 killed / 8 survived / 0 no-cov), 14 → 58 cases.
+      `acceptInvite`, `createInvite`, `previewInvite`, `listForUser` had no unit coverage at all; the
+      new suite pins the sha256 token lookup, the exact expiry boundary, email binding (mismatch and
+      vanished user), the single-use claim, existing-membership reuse, the seat-sync request ids,
+      address normalization/hash/conflict, plan fallback to `HOBBY`, `addMember` P2002 vs P2025 vs a
+      missing transactional client, and `removeMember` last-OWNER with a non-owner remaining, P2034 vs
+      P2025 plus the `Serializable` option. Survivors: 6 equivalent (two error-rethrow fall-throughs,
+      two data-flow dead operands, duplicate-report twins) — verdicts in `mutation-runs.md`.
+      Integration still owns the transactional race (`workspaces.test.ts:295`).
+
+- [x] **M1 batch 4a** — `audit-logs/admin-audit.service.ts` (admin audit viewer): 53.45% → **100.00%**
+      (58 killed / 0 survived / 0 no-cov), 4 → 11 cases. `getDetail` and `getPayloadHtml` had no tests;
+      now pinned: the `NOT_FOUND` message, `select` shapes, the skip-field strip of the payload, and the
+      `highlightCode(json, "json", "dark", id)` contract (shiki mocked as a boundary).
+- [x] **M1 batch 4b** — `audit-logs/audit.service.ts` (personal activity log): 31.82% → **100.00%**
+      (22 killed / 0 survived / 0 no-cov), 6 → 9 cases. `getLogPayloadHtml` now proves the ownership
+      scope (`where: { id, userId }`), the sanitized pretty-print and the foreign-log `NOT_FOUND`; the
+      list test asserts each row is mapped, killing the `() => undefined` arrow mutant.
+- [x] **M1 batch 4c** — `banned-emails/banned-email.service.ts`: 56.00% → 96.00% → **100.00%**
+      (75 killed / 0 survived / 0 no-cov), 11 → 20 cases. Pinned the exact admin `select`/summary, the
+      `revoked > 0` warning through the real `revokeAccessForEmail` (Better-Auth boundary mocked),
+      P2002 → "This email is already blocked", P2025 → `NOT_FOUND`, the unfiltered 2-query count, the
+      `MAX_PAGE * limit` cap, `(page - 1) * limit` with `limit > 1`, the capped flag and the delete
+      `where`. The first run's three survivors were all search-branch gaps (unasserted query object,
+      skip arithmetic collapsing at `limit = 1`, always-true capped flag).
+
+- [x] **M1 batch 5a** — `repos/repo.service.ts`: 59.33% → **97.61%** (204 killed / 5 survived /
+      0 no-cov), 53 → 86 cases. `createRepo` had no tests; now pinned: URL parse failure,
+      `GitHubAuthRequiredError`, the shared Octokit mapping, the private-repo paywall *before* the
+      write, the full GitHub→row mapping, topics/license fallbacks, PRIVATE visibility, P2002 with and
+      without a named constraint. `delete`/`deleteByOwner` and the exact getAll/getSlim/getByOwner
+      shapes are covered too. Five equivalents live in the search-filter data flow.
+- [x] **M1 batch 5b** — `repos/github-app.service.ts`: 12.04% → **99.64%** (273 killed / 1 survived /
+      0 no-cov), 5 → 37 cases. Covers the full install flow: hashed state + 10-minute TTL, anchored
+      identifier regex, user/OWNER/token gates, 401/403 vs 500 mapping, the IDOR refusal, claim vs
+      refresh vs foreign-workspace vs consumed-state, Unknown/User fallbacks, the complete create
+      mapping and the sync per_page/one-read contract. The single survivor at `134:9` is a stale
+      report — `if (false)` was measured red on the mismatch case.
+- [x] **M1 batch 5c** — `notifications/notifications.service.ts`: 67.01% → **96.45%** (190 killed /
+      7 survived / 0 no-cov), 27 → 46 cases. `deleteOne`, `markAs`, the failure paths
+      (delete/feed/stats/mark-all), the exact feed/getAll shapes, and the repo/search filter edges
+      (trim, both halves required, sub-2-char search). The seven survivors are the same equivalent
+      search-filter shape as `repo.service`.
+
+- [x] **M1 batch 6a** — `users/onboarding.service.ts`: 34.92% → **100.00%** (63 killed / 0 survived /
+      0 no-cov), 6 → 13 cases. `getOnboardingState` had no tests; it now pins the row→state mapping,
+      the `welcome → github → repo` step derivation, the `=== true` coercions, `repoCount ?? 0`, the
+      not-found path, and the `select` on `completeOnboarding`. Return shapes are asserted too.
+- [x] **M1 batch 6b** — `users/appearance.service.ts`: 68.75% → **93.75%** (15 killed / 1 survived /
+      0 no-cov), 5 → 6 cases. The `findUnique` `select`/`where` is pinned; the single survivor
+      (`??` → `&&`) is a measured equivalent — the schema's `.catch()` backfills every field.
+- [x] **M1 batch 6c** — `analytics/analytics.service.ts`: 37.36% → **100.00%** (91 killed / 0 survived /
+      0 no-cov), 9 → 17 cases. Covers the full dashboard row mapping (rounding, `?? 0`, languages,
+      highlights, activity, risks), the zeroed dashboard, the preset window ignoring a supplied `to`,
+      and the trends window (`repoId ?? null`, custom fallback, row mapping).
+
+- [x] **M1 batch 7a** — `analysis/services/analysis-lifecycle.service.ts`: 23.79% → **100.00%**
+      (269 killed / 0 survived / 0 no-cov), 14 → 43 cases. `assertRepoAccess`, `attachRunId`, `cancel`,
+      `getLatest` and `saveResults` had no tests. Pins the branch cache probe, the advisory-lock key +
+      `{ fresh: true }`, the exact trigger payload/ttl, cache-hit vs reservation, release-on-failure
+      (including a failing release), the cancel split, the scoped 1-hour token, and the whole
+      `saveResults` transaction: scoring inputs, persisted row, activation, the 3-event batch, the five
+      doc upserts, and the background GitHub sync.
+- [x] **M1 batch 7b** — `analysis/services/pr-impact.service.ts`: 38.95% → **97.89%** (93 killed /
+      2 survived / 0 no-cov), 12 → 22 cases. `getAnalysis` was untested; the navigation-hint chain
+      (file → affected node → zone → group map) is now pinned. The two survivors are measured
+      equivalents: both the group branch and the final else return `"map"`.
+- [x] **M1 batch 7c** — `agent/agent.service.ts`: 66.67% → **100.00%** (69 killed / 0 survived /
+      0 no-cov), 12 → 17 cases. `createSession` (repo scoping, denial, repo-less) and the
+      `currentRepo` miss fallback are covered.
+
+- [x] **M1 batch 8a** — `analysis/services/docs.service.ts`: 41.94% → **100.00%** (124 killed /
+      0 survived / 0 no-cov), 16 → 30 cases. Adds the path-vs-analysis document lookup, the
+      `unstable_cache` key/tags, missing repo/document branches, `highlightFile` extension handling,
+      the pin guards and the full create row, plus a schema round-trip (which kills the empty-schema
+      mutants a `safeParse().success` check could not).
+- [x] **M1 batch 8b** — `analysis/services/doc-sync.service.ts`: 0% → **100.00%** (72 killed /
+      0 survived / 0 no-cov), new 8-case file. Pins the generated-file map (only non-null docs, order
+      preserved), the installation gate, branch/fix creation, `applyFix` payload, `PR_OPENED`, the
+      failed-PR path with a failing FAILED write, non-Error stringification and the no-fix case.
+- [x] **M1 batch 8c** — `analysis/services/fixes.service.ts`: 18.31% → **99.30%** (139 killed +
+      2 timeouts / 1 survived / 0 no-cov), 6 → 25 cases. Adds `applyFix` (repo/fix/client chain,
+      PR_OPENED + staging clear), `getById` (cache validation), and the whole `openPullRequest`
+      surface (repo/installation/staged guards, AppError rethrow, Unknown error). Survivor: the unused
+      `code` of an AppError that `createFix` swallows.
+
+- [x] **M1 batch 9a** — `analysis/services/file-actions.service.ts`: 0% → **100.00%** (35 killed /
+      0 survived / 0 no-cov), new 10-case file. Pins the runtime context, the sync-meta builder, the
+      cached-result render/cache key and both task wrappers + the enum schema.
+- [x] **M1 batch 9b** — `analysis/services/workspace-search.service.ts`: 5.88% → **93.14%**
+      (95 killed / 7 survived / 0 no-cov), 5 → 11 cases. Full pipeline: every result kind, score-0
+      skips, ordering, the 20-result cap, blank/short circuit and the missing repo/structure/payload
+      branches. Seven equivalents (redundant double sort, unreachable short-circuit, sentinel route).
+- [x] **M1 batch 9c** — `analysis/services/pr-comments.service.ts`: 51.68% → **100.00%**
+      (149 killed / 0 survived / 0 no-cov), 15 → 21 cases. Exact read/select shapes, the 5000-cap
+      warning (and its absence below the cap), the PR comment body, both failure branches and the
+      response schema.
+
+- [x] **Persistence debt — integration** (the blind spot the unit batches named):
+      `src/tests/integration/repo-create.test.ts` (2) seeds a same-`githubId` row with a different
+      owner/name so only the `[githubId, workspaceId]` index can fail; red proof: dropping
+      `repos_github_id_workspace_id_key` made the duplicate succeed (`promise resolved instead of
+      rejecting`). `analysis-save-results.test.ts` (2) proves the transaction commits the analysis
+      row + docs + notification together; red proof: moving the analysis update before the
+      `$transaction` made the rollback case see `DONE` instead of `PENDING`.
+      `pr-comments-cap.test.ts` (2) inserts 5001 real comments and asserts 5000 findings + the cap
+      warning; red proof: `MAX_FIXABLE_COMMENTS = 2` made the ordered case truncate at two.
+      Integration: 38/239 → **41/245**.
+
+- [x] **M1 batch 10a** — `analysis/services/workspace.service.ts`: 41.07% → **100.00%** (56 killed /
+      0 survived / 0 no-cov), 5 → 17 cases. Covers `getDetailedMetrics`, `getStructureMap`,
+      `getStructureNode`, the node-context null edges, path normalisation/de-duplication, the
+      findings→fixes wiring and the workspace overview/structure null branch.
+- [x] **M1 batch 10b** — `analysis/admin-review.service.ts`: 68.29% → **100.00%** (82 killed /
+      0 survived / 0 no-cov), 10 → 16 cases. Pins the review/fix `select` constants, every
+      `buildWhereClause` branch (status, `minRiskScore: 0`, fix status, numeric vs free-text search,
+      blank search) and the detail query/message.
+
+- [x] **P4** — motion tests placement: source-grep motion tests replaced by gates/RTL.
+      New `check-styles` rules: `motion-press-scale`, `motion-animate-pulse-static` (repo ui + docs
+      viewer), `motion-position-transition` (shared/ui), `motion-duration-four-digit`, `overlay-no-blur`
+      (sheet/dialog), plus FILE_RULEs `agent-panel-geometry`, `button-press-budget`,
+      `copy-button-budget`, `repo-docs-fade-budget`, `sheet-exit-not-slower`. Deleted the duplicate
+      source-grep files (`button`, `input-otp`, `copy-button`, `sidebar`, `animated-circular-progress-bar`,
+      `repo-docs-content`, `sheet`, `agent`); `public-header` rewritten as a jsdom contract test with
+      the motion boundary mocked; `tooltip` converted by the UI lane. Red proofs: injected
+      `active:scale-95` / `transition-[left]` / `duration-1500` → 3 violations; `animate-pulse` under
+      `entities/repo/ui` → violation; sheet closed duration 400 → `sheet-exit-not-slower`; revert → OK.
+      Remaining for E1: the real-scroll check of `public-header` in a browser (contract test covers
+      the reduced-motion branch only).
+
+## In progress
+
+- [ ] **M2 queue (3 files per batch, serial mutation lane)** — 25/25 `.service.ts` done; 4/78
+      `utils`+`shared/lib` done. Order:
+      1. `pagination`, `search`, `hash` *(running)*
+      2. `email-guard`, `sanitize-payload`, `safe-json`
+      3. `handle-error`, `access-revocation`, `admin-access`
+      4. `request-memo`, `request-context`, `redis`
+      5. `string-utils`, `path-operations`, `ua-parser`
+      6. `shared/lib/proxy-routing`, `public-routes`, `safe-redirect`
+      7. `shared/lib/comment-to-finding`, `docs-search`, `metadata`
+      8. hooks via RTL/jsdom (`use-debounce`, `use-click-outside`, `use-intersection-observer`,
+         `use-resize-observer`, `use-typewriter`, `use-single-key-shortcuts`) — mutation optional
+      Skip as data/dead: `constants`, `next.types`, `language-metadata`, `theme-transition`,
+      `sitemap.utils`.
+      **Stop rule**: a batch that yields only equivalents or dead code is recorded and the area is
+      closed.
+- [ ] **Lane rules** — Stryker is `inPlace`, so mutation is always a single lane; `test:int`
+      force-resets the shared DB, so integration runs alone; V1/E1 run on a clean tree after mutation.
+      Only the parent session writes `.test-audit`/`docs`.
+- [ ] Nothing else running.
+
+## Known gap from P1c
+
+- [ ] `check-styles` globs `**/*.{ts,tsx}` only, so a legacy curve hardcoded in CSS is no longer
+      caught (the deleted test also scanned `.css`). Today `src/app/globals.css` is clean, so nothing
+      is slipping; add a small `.css` pass for the curve rule if CSS motion starts being edited.
+
+## Release prep (nothing committed)
+
+Gates after the last change: `bun run validate` **7/7 tasks green** (unit 351/3703, type-check 0, lint 0
+errors, `check:styles` OK, i18n 25 pre-existing warnings, `arch:check` 0 violations / 4 known ignored),
+`format:check` green, coverage 70.26% lines / 68.80% branches, `@ts-nocheck` 0, `.stryker-tmp` absent,
+Playwright artifacts removed. Integration was run after the debt work: **41 files / 245 tests green**.
+
+E2E remains **UNVERIFIED**: chromium is now installed, but with `CI=true` Playwright runs a production
+build (timed out at 5 min in this session) and the dev path goes through Doppler, which is closed by
+policy here. Retry with a longer budget or let the owner run `test:e2e` with Doppler.
+
+Suggested commit split (not executed — the owner asked for no commits):
+
+1. `fix(cli): keep slashes in branch names` — `packages/cli/src/core/git.ts` + its test.
+2. `test(web): make suites catch regressions` — modified/added unit+integration tests, `memory-redis`,
+   `setup-env`, `vitest.config` coverage exclude.
+3. `chore(test): enable scoped mutation` — `stryker.config.json`, `package.json` scripts, `tsconfig`,
+   `.gitignore`, `knip.json`, `.semgrep` rule+fixture, `.semgrepignore`, `apps/web/scripts/test-matrix.ts`.
+4. `refactor(web): drop dead exports/guards` — `context-manager.ts` (`prepareSmartContext`),
+   `repo-map/node-connections.ts` (redundant self-id filter).
+5. `docs(skills): testing strategy` — `.agents/skills/testing`, `AGENTS.md`, `.test-audit`,
+   `docs/testing/TEST-MATRIX.md`.
+6. `chore(web): next.config.ts` — **pre-existing unrelated diff**, commit or discard separately.
+
+## Findings needing a ticket (not test work)
+
+- [ ] Concurrent membership writes can surface as `INTERNAL_SERVER_ERROR` (500) instead of `CONFLICT`:
+      `workspace.service.ts:476` translates Prisma's P2034 but not the driver-adapter
+      `TransactionWriteConflict` shape. Observed 1-in-3 under the new race test; it is why the loser's
+      error code is not pinned.
+- [ ] `repoService.createRepo`'s `uniqueConstraint: { githubId: "This repository is already added" }`
+      mapping is unreachable for the real `[githubId, workspaceId]` index: Prisma reports the
+      constraint by its SQL name (`repos_github_id_workspace_id_key`), so `handlePrismaError` falls
+      through to `defaultConflict` ("You have already added this repository"). Measured by the new
+      integration test; decide whether to keep the generic copy or match the SQL name explicitly.
+
+## Backlog, in priority order
+
+- [ ] **P3 (optional)** — `proxy.ts` (request meta, bypass routes, redirect wiring; `proxy-routing`
+      helpers are already tested) and the client hooks (`use-pr-details`, `use-welcome-flow`,
+      `use-profile-actions`, `use-auto-scroll`)
+- [ ] **P4 (planned, not started)** — motion tests placement. Ten `*.motion.test.ts` files still read
+      source text; `marquee.motion.test.ts` is already the RTL reference. Integration is never the
+      target (no DB/API in motion); e2e is the last resort (one spec, no browser in CI).
+      1. Add gate rules to `apps/web/scripts/check-styles.ts`: `active:scale`, `zoom-in-0`,
+         `animate-pulse`, `transition-[left,right,width]`, and a duration rule that catches four-digit
+         values (`duration-1000+`) without banning the allowed `duration-300`.
+      2. Delete the now-duplicate source-grep files: `button`, `input-otp`, `copy-button`,
+         `animated-circular-progress-bar`, `sidebar`, `repo-docs-content`.
+      3. Convert to jsdom/RTL (behaviour, not text): `tooltip` (300ms delay via fake timers +
+         transform-origin), `agent` and `public-header` (stub `matchMedia` to reduced motion and assert
+         no `y` offset / no translate class).
+      4. `sheet.motion`: keep one positive assertion for the 200ms close, or move the class check onto a
+         rendered panel; decide while editing.
+      Acceptance: `check:styles` fails on an injected violation; each RTL test fails when the prop or
+      reduced-motion branch is removed; no `*.motion.test.ts` reads source text afterwards; unit /
+      type-check / lint green. Optional scoped Stryker for the two RTL component tests (mutation globs
+      need `--mutate` for `shared/ui`).
+- [x] **P3d** — done; see the Done entry. The unit file's 5 cases stay; the real transaction and the
+      foreign-session `CONFLICT` live in `tests/integration/agent-chat-route.test.ts` (4 cases).
+- [x] **P3-matrix** — `docs/testing/TEST-MATRIX.md` generated by `bun --filter @doxynix/web test:matrix`
+      from a FULL coverage run + `.test-audit/mutation-runs.md`; colocated rows show source coverage and
+      mutation killed/survived/no-cov, integration rows print N/A. The generator warns and marks
+      coverage N/A when `coverage-summary.json` comes from a scoped run. Fixed on 2026-11-27: the script
+      passed already-ROOT-relative paths into `path.relative`, so under `bun --filter` (cwd = `apps/web`)
+      every path came out as `apps/web/apps/web/...`, which also broke mutation-row matching (every
+      campaign printed N/A). Paths are now emitted as scanned.
+
+## Accepted, not to be re-opened without a reason
+
+- `billing.portal` "is exposed only through ownerProcedure" and "never logs the portal url" stay as
+  source-grep: the behavioural version needs a new integration file with real OWNER/MEMBER plus a
+  Stripe mock for one line of code; the logging rule has no semgrep fixture path that would work.
+- `pr-impact.service` forwarding tests stay unit: the mocks are inputs, and the orchestrator's cache
+  key is the assertion worth keeping.
+- [ ] **P3** — 48 unused exports from `knip` (per-case judgment, not a batch)
+- [ ] **P3** — coverage gaps: `context-manager.ts` (121 branches), `utils/call.ts` (107),
+      webhook routes/handlers, `proxy.ts`, client hooks
+- [ ] **P3** — execute stripe sandbox and e2e suites; record results in `ledger.md`
+
+## Not touched on purpose
+
+- `docs/superpowers/plans/2026-11-25-prompt-*.md` (+ `prompt-architecture-index.md`) belong to another
+  AI session: do not read, edit, move or delete them. Our only file under `docs/` is the generated
+  `docs/testing/TEST-MATRIX.md`.
+
+- Unused component/icon files the owner wants to keep (`navigation-menu`, 4 brand icons,
+  `metrics.ts`, `animated-circular-progress-bar`); they are restored and remain unused
+- `apps/web/next.config.ts` — pre-existing unrelated change, must be split out before any commit
+- `packages/cli/src/core/git.ts` — real bug fix from an earlier phase, kept as the only non-test diff
+
+## Execution rules
+
+One item per change, red→green proof, no mass rewrites. Every **new or strengthened test file** also gets
+a scoped mutation run (`STRYKER_TEST_FILE=<test> --mutate <source>`); survivors are classified as a weak
+assertion (fix it) or an equivalent mutant (document it). A test that kills no mutant is decoration.
+
+Never run two test suites at once on this machine
+(shared `dxnx_web_test` reset + in-memory Redis on 18777). Integration runs use the isolated database
+`dxnx_web_isolated_test` when another run may be active.
