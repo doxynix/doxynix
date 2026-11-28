@@ -689,6 +689,8 @@ Suggested commit split (not executed — the owner asked for no commits):
 
 ## Not touched on purpose
 
+- `.agents/` — the owner is replacing the `ui-taste` skill: no reads, edits, deletes, staging or
+  commits anywhere under it until they say otherwise. Stage explicit paths only; never `git add -A`.
 - `docs/superpowers/plans/2026-11-25-prompt-*.md` (+ `prompt-architecture-index.md`) belong to another
   AI session: do not read, edit, move or delete them. Our only file under `docs/` is the generated
   `docs/testing/TEST-MATRIX.md`.
