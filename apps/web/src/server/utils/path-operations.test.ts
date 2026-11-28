@@ -36,6 +36,8 @@ describe("path-operations", () => {
       const items = [{ path: "/a" }, { path: "/b" }, { path: "/a" }, { path: "/b" }];
       expect(uniqueObjectPaths(items)).toEqual(["/a", "/b"]);
       expect(uniqueObjectPaths(items, 1)).toEqual(["/a"]);
+      // a zero limit must slice to nothing rather than mean "no limit"
+      expect(uniqueObjectPaths(items, 0)).toEqual([]);
     });
 
     it("should normalize paths and deduplicate equivalent ones", () => {
@@ -57,6 +59,15 @@ describe("path-operations", () => {
       expect(uniqueStringPaths(paths, 2)).toEqual(["/a", "/b"]);
     });
 
+    it("should drop empty, null, undefined and false entries", () => {
+      expect(uniqueStringPaths([null, false, undefined, ""])).toEqual([]);
+      expect(uniqueStringPaths([null, false, undefined, "/a"])).toEqual(["/a"]);
+    });
+
+    it("should normalize equivalent paths to a single entry", () => {
+      expect(uniqueStringPaths(["/a/./b", "/a//b", "/x/../a/b"])).toEqual(["/a/b"]);
+    });
+
     it("should handle undefined and null limits", () => {
       const paths = ["/a", "/b"];
       expect(uniqueStringPaths(paths, undefined)).toEqual(["/a", "/b"]);
@@ -74,6 +85,15 @@ describe("path-operations", () => {
     it("should return all paths if target path is not found", () => {
       const paths = ["/a", "/b"];
       expect(excludePath(paths, "/non-existent")).toEqual(["/a", "/b"]);
+    });
+
+    it("should compare normalized paths on both sides", () => {
+      expect(excludePath(["/a/./b", "/a/b"], "/a/b")).toEqual([]);
+      expect(excludePath(["/a/b"], "/a/./b")).toEqual([]);
+    });
+
+    it("should deduplicate the remaining paths", () => {
+      expect(excludePath(["/a", "/a", "/b", "/b"], "/c")).toEqual(["/a", "/b"]);
     });
   });
 });
