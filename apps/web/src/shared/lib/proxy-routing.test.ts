@@ -110,6 +110,11 @@ describe("shared/lib/middleware-routing:resolvePageRedirect", () => {
     expect(resolvePageRedirect("/privacy", true)).toBeNull();
   });
 
+  it("does not redirect a bare locale path", () => {
+    expect(resolvePageRedirect("/en", false)).toBeNull();
+    expect(resolvePageRedirect("/en", true)).toBeNull();
+  });
+
   it("treats a partial locale match as a path prefix, not a locale (legacy behavior)", () => {
     expect(resolvePageRedirect("/en-US/dashboard", false)).toBeNull();
   });
@@ -144,6 +149,11 @@ describe("shared/lib/middleware-routing:resolveDocsPath", () => {
     expect(resolveDocsPath("/ru/dashboard")).toBeNull();
     expect(resolveDocsPath("/docsx")).toBeNull();
   });
+
+  it("does not rewrite a bare locale path", () => {
+    expect(resolveDocsPath("/ru")).toBeNull();
+    expect(resolveDocsPath(`/${DEFAULT_LOCALE}`)).toBeNull();
+  });
 });
 
 describe("shared/lib/middleware-routing:buildRateLimitBody", () => {
@@ -154,7 +164,15 @@ describe("shared/lib/middleware-routing:buildRateLimitBody", () => {
 
     expect(body.error.json).toMatchObject({
       code: -32_029,
-      data: { httpStatus: 429, messageCode: "MEMBER_RATE_LIMITED" },
+      data: {
+        code: "TOO_MANY_REQUESTS",
+        httpStatus: 429,
+        kind: "trpc",
+        messageCode: "MEMBER_RATE_LIMITED",
+        params: null,
+        requestId: "req-1",
+        zodError: null,
+      },
       message: "You're sending requests too often. Please wait.",
     });
     expect(readErrorPayload(body.error.json).messageCode).toBe("MEMBER_RATE_LIMITED");
