@@ -687,6 +687,38 @@ Suggested commit split (not executed — the owner asked for no commits):
       webhook routes/handlers, `proxy.ts`, client hooks
 - [ ] **P3** — execute stripe sandbox and e2e suites; record results in `ledger.md`
 
+## Next session — 2026-11-30
+
+State at pause: branch pushed, PR **#2447** open; unit **373 / 4224**, coverage **77.35 / 74.50**,
+integration **41 / 245**, `validate` **7/7**. All test/doc work is committed; only `.agents/` and
+`docs/superpowers/` are untracked and must stay that way.
+
+Planned order (risk-first, each block = tests + red proof + scoped campaign):
+
+1. `server/utils/call.ts` + `analysis/ai/*` (`ai-pipeline`, `sentinel-stage`, `mapper-stage`,
+   `architect-stage`, `writer-runner`, `writer-tasks`, `tokenizer`, `safety-context`) — **unit** with
+   the model boundary mocked; asserts fallback order, retries, budgets, truncation, stage I/O.
+2. `billing/tasks/*` and `webhooks/{stripe,resend,github/action}` routes — **unit / route-level**;
+   signatures use `billing/test-fixtures/sign.ts`.
+3. `core/auth/{auth-adapter,index}` — **integration** (real Postgres) + unit for callbacks; fix the
+   unchecked `emails.send` result for magic links red-first.
+4. `core/github/*` and `core/trpc/{context,server}` — **unit** with Octokit/request stubs.
+5. Hooks with real logic (`use-notification-actions`, `use-pr-details`, `use-profile-actions`,
+   `use-repo-analysis-launch`, `use-map-layout`) — **jsdom `renderHook`**.
+6. Per-language query fixtures (`extractors/queries/*`) — **unit**, one fixture per language.
+7. e2e/visual block (`proxy.ts`, realtime delivery, blob upload, motion) — needs Doppler
+   (`GITHUB_APP_PRIVATE_KEY`); `proxy.ts` is e2e-level, not unit.
+
+Level rubric: pure logic → unit; hooks/timers/DOM → jsdom; shared primitives only → RTL; DB/tenancy →
+integration; signatures/auth/streaming → route-level or e2e; real CSS/layout/download → e2e.
+
+Skip by policy: data/config (`code-samples`, `*-labels`, `date-fns-locales`, `sentry*`, `llms*.txt`),
+thin TRPC query wrappers, unit tests for `proxy.ts`. Before covering a 0%-unit module, check the
+integration suite (some are integration-only: `staging.service`, installation webhook).
+
+Commands: coverage + matrix:
+`CI=true bun --filter @doxynix/web test:coverage && CI=true bun --filter @doxynix/web test:matrix`.
+
 ## Not touched on purpose
 
 - `.agents/` — the owner is replacing the `ui-taste` skill: no reads, edits, deletes, staging or
