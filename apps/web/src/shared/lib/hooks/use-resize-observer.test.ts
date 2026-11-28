@@ -158,7 +158,7 @@ describe("useResizeObserver", () => {
   it("disconnects the previous observer when a different node is attached", () => {
     const { result } = renderHook(() => useResizeObserver<HTMLDivElement>());
     const first = document.createElement("div");
-    const second = document.createElement("section");
+    const second = document.createElement("div");
     withSize(first, 10, 10);
     withSize(second, 20, 20);
 
