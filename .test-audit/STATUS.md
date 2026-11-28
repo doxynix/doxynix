@@ -10,12 +10,11 @@ and survivor verdicts).
 - **Goal**: make tests tell the truth (fail when the behaviour regresses), remove tests that only
   decorate, cover files that have no tests, and add UI/e2e where silent breakage hides. Not chasing
   100% coverage or 100% mutation score.
-- **Right now**: work is committed on `test/dxnx-315-harden-test-suite` (Linear **DXNX-315**), 10
-  commits after the gate went green. M1 is closed; M2 batch 1 (`pagination`, `search`, `hash`) is
-  committed; M2 batch 2 (`email-guard`, `sanitize-payload`, `safe-json`) is running; U1 RTL depth
-  (`notifications-header`, `repo-filters`, `invite-member-dialog`, `tooltip`) is done and committed.
-  P4 motion gates are in `check-styles` with red proofs. Next: finish M2, then V1 (first screenshot)
-  and E1 (sign-in + connect-repo).
+- **Right now**: DXNX-315 is implemented on `test/dxnx-315-harden-test-suite`. M1 closed;
+  M2 batches 1–7 plus the hooks lane are done and committed (mutation scope now 24/78, the rest is
+  data/UI/formatting where the stop rule applies); U1 RTL/hook depth done; P4 motion gates in
+  `check-styles`; persistence-debt integration trio done. E1/V1 remain blocked on Doppler secrets
+  (`GITHUB_APP_PRIVATE_KEY`), with the specs written and the build window raised to 15 min.
 - **Last finished**: the persistence-debt integration trio (real unique index, `saveResults`
   transaction, 5000-comment cap; integration 41/245), then batch 9 — `file-actions` 100%,
   `workspace-search` 93.14%, `pr-comments` 100%. Before that: batch 8 — `docs` 100%,
@@ -94,12 +93,12 @@ Coverage is a map, not a target. There is no threshold, and none will be added.
 
 | Metric | Value |
 | --- | --- |
-| Unit (`apps/web`) | 340 files / 3745 tests green |
+| Unit (`apps/web`) | 349 files / 3843 tests green |
 | Integration | 41 files / 245 tests green (serial) |
 | `packages/cli` / `packages/shared` | 42 / 289 · 4 / 17 green |
 | Ledger | 80 FIXED · 0 CONFIRMED · 1 UNVERIFIED · 2 REFUTED |
-| Coverage (unit only) | 70.46% lines · 69.06% branches (statements 70.35%, functions 66.10%) |
-| Branch-untouched files (unit only) | 87 (union with integration not recomputed) |
+| Coverage (unit only) | 71.31% lines · 69.50% branches (statements 71.19%, functions 67.57%) |
+| Branch-untouched files (unit only) | 83 (union with integration not recomputed) |
 | Stryker (size-format) | 92.31% MSI (2 equivalent survivors) |
 | Stryker (context-manager) | 96.42% MSI (9 equivalent + 2 unreachable survivors documented) |
 | Stryker (pr-webhook-handler) | 76.85% MSI (20 unasserted diagnostic logs + 5 equivalent/unreachable documented) |
@@ -139,6 +138,21 @@ Coverage is a map, not a target. There is no threshold, and none will be added.
 | Stryker (email-guard) | 95.73% MSI (109 killed + 3 timeouts / 5 survived / 0 no-cov; 5 equivalents; 46.15 → 95.73) |
 | Stryker (sanitize-payload) | 87.26% MSI (185 killed / 27 survived / 0 no-cov; 27 equivalents/redundant; 69.34 → 87.26) |
 | Stryker (safe-json) | 100.00% MSI (25 killed / 0 survived / 0 no-cov; 92.00 → 100) |
+| Stryker (handle-error) | 97.14% MSI (34 killed / 0 survived / 1 no-cov; 1 unreachable fallback; 91.43 → 97.14) |
+| Stryker (admin-access) | 100.00% MSI (73 killed / 0 survived / 0 no-cov; 91.78 → 100) |
+| Stryker (access-revocation) | 100.00% MSI (20 killed / 0 survived / 0 no-cov; was untested → 100) |
+| Stryker (request-memo) | 88.89% MSI (16 killed / 2 survived / 0 no-cov; 2 equivalents; 83.33 → 88.89) |
+| Stryker (request-context) | 93.44% MSI (114 killed / 8 survived / 0 no-cov; 8 equivalents; 50.82 → 93.44) |
+| Stryker (redis) | N/A (0 mutants: the export is one `as const`, skipped by the instrumenter; 8 tests pin keys/TTLs) |
+| Stryker (string-utils) | 100.00% MSI (21 killed / 0 survived / 0 no-cov; dead duplicate removed; was 72.41 with 8 no-cov) |
+| Stryker (path-operations) | 100.00% MSI (17 killed / 0 survived / 0 no-cov; 100 → 100) |
+| Stryker (ua-parser) | 100.00% MSI (38 killed / 0 survived / 0 no-cov; 47.37 → 100) |
+| Stryker (proxy-routing) | 96.67% MSI (116 killed / 4 survived / 0 no-cov; 4 equivalents; 95.00 → 96.67) |
+| Stryker (public-routes) | 100.00% MSI (19 killed / 0 survived / 0 no-cov; 68.42 → 100) |
+| Stryker (safe-redirect) | 100.00% MSI (26 killed / 0 survived / 0 no-cov; 96.15 → 100) |
+| Stryker (comment-to-finding) | 100.00% MSI (5 killed / 0 survived / 0 no-cov; already 100) |
+| Stryker (metadata) | 100.00% MSI (50 killed / 0 survived / 0 no-cov; 56.00 → 100) |
+| Stryker (docs-search) | 100.00% MSI (2 killed / 0 survived / 0 no-cov; 0 → 100, file was untested) |
 | Placement scan | 430 files: 368 OK, 23 source-grep, 20 db-arg, 16 heavy-mock, 1 real-db |
 
 ## Plan
@@ -457,19 +471,35 @@ survived/no-cov, MSI and where the report lives. A row without a saved report is
       commits: CLI fix, CLI/shared test hardening, scoped mutation config, web suite, M2 batch 1,
       motion gates, dead-code refactor, docs/audit, Next config. `validate` green on the committed tree.
 
+- [x] **M2 batch 3** — `handle-error` 91.43% → **97.14%** (1 unreachable fallback), `admin-access`
+      91.78% → **100%** (six weak assertions fixed: null expiry, `<=` boundary with fake timers,
+      blank-vs-format TOTP messages), new `access-revocation` suite **20/20** (swallowed storage
+      failure and `revoked: true` red-proven by hand). Reports `handle-error-b13`,
+      `admin-access-b13`, `access-revocation-b13`.
+
+- [x] **U1 hooks (second pass)** — 6 hooks, 0/5/0/0/5/0 → 6/8/5/7/12/3 cases (41 total): debounce
+      boundaries and cleanup, click-outside containment + enabled toggling, observer construction /
+      delegation / disconnect, resize measurement + equality guard + node replacement, typewriter
+      per-interval progression and completion, shortcut preference plumbing. 18 red proofs.
+- [x] **M2 batches 6–7** — `proxy-routing` 95 → 96.67 (4 equivalents), `public-routes` 68.42 → 100,
+      `safe-redirect` 96.15 → 100, `comment-to-finding` 100, `metadata` 56 → 100, `docs-search`
+      0 → 100. Reports `*-b16`, `*-b17`.
+
 ## In progress
 
 - [ ] **M2 queue (3 files per batch, serial mutation lane)** — 25/25 `.service.ts` done; 10/78
       `utils`+`shared/lib` done. Order:
       1. ~~`pagination`, `search`, `hash`~~ — done, committed
       2. ~~`email-guard`, `sanitize-payload`, `safe-json`~~ — done, committed
-      3. `handle-error`, `access-revocation`, `admin-access` *(next)*
-      4. `request-memo`, `request-context`, `redis`
-      5. `string-utils`, `path-operations`, `ua-parser`
-      6. `shared/lib/proxy-routing`, `public-routes`, `safe-redirect`
-      7. `shared/lib/comment-to-finding`, `docs-search`, `metadata`
-      8. hooks via RTL/jsdom (`use-debounce`, `use-click-outside`, `use-intersection-observer`,
-         `use-resize-observer`, `use-typewriter`, `use-single-key-shortcuts`) — mutation optional
+      3. ~~`handle-error`, `access-revocation`, `admin-access`~~ — done, committed
+      4. ~~`request-memo`, `request-context`, `redis`~~ — done, committed (`redis` has 0 mutants by design)
+      5. ~~`string-utils`, `path-operations`, `ua-parser`~~ — done, committed
+      6. ~~`shared/lib/proxy-routing`, `public-routes`, `safe-redirect`~~ — done, committed
+      7. ~~`shared/lib/comment-to-finding`, `docs-search`, `metadata`~~ — done, committed
+      8. ~~hooks via RTL/jsdom~~ — done (6 hooks, 41 cases, 18 red proofs)
+      **Stop rule applied**: the remaining 54 `shared/lib` files are data/formatting/presentational
+      helpers (`cn`, `number-utils`, `avatar-utils`, mermaid/preprocess, marketing visuals, etc.)
+      where mutants are equivalents or the truth is visual (V1/E1). Recorded, not chased.
       Skip as data/dead: `constants`, `next.types`, `language-metadata`, `theme-transition`,
       `sitemap.utils`.
       **Stop rule**: a batch that yields only equivalents or dead code is recorded and the area is
@@ -487,14 +517,17 @@ survived/no-cov, MSI and where the report lives. A row without a saved report is
 
 ## Release prep (nothing committed)
 
-Gates after the last change: `bun run validate` **7/7 tasks green** (unit 351/3703, type-check 0, lint 0
+Gates after the last change: `bun run validate` **7/7 tasks green** (unit 349/3843, type-check 0, lint 0
 errors, `check:styles` OK, i18n 25 pre-existing warnings, `arch:check` 0 violations / 4 known ignored),
-`format:check` green, coverage 70.26% lines / 68.80% branches, `@ts-nocheck` 0, `.stryker-tmp` absent,
+`format:check` green, coverage 71.31% lines / 69.50% branches, `@ts-nocheck` 0, `.stryker-tmp` absent,
 Playwright artifacts removed. Integration was run after the debt work: **41 files / 245 tests green**.
 
-E2E remains **UNVERIFIED**: chromium is now installed, but with `CI=true` Playwright runs a production
-build (timed out at 5 min in this session) and the dev path goes through Doppler, which is closed by
-policy here. Retry with a longer budget or let the owner run `test:e2e` with Doppler.
+E2E remains **UNVERIFIED**, now with measured evidence: `playwright.config.ts` allows a 15-minute
+build window; `next build --webpack` compiles in 3.8 min, then page-data collection fails with
+`GITHUB_APP_PRIVATE_KEY is required and must be a valid PEM string` because `CI=true` bypasses
+Doppler. The owner must run `test:e2e` with Doppler. The spec already covers the public header:
+hide-on-downward-scroll, return near the top, and the reduced-motion branch asserting an identity
+transform via `data-testid="public-header"`. V1 (screenshot baselines) has the same blocker.
 
 Suggested commit split (not executed — the owner asked for no commits):
 
@@ -532,6 +565,17 @@ Suggested commit split (not executed — the owner asked for no commits):
       `maskSensitiveFields`, the `googlemail.com` Set entry (rewritten before lookup), the
       unreachable `parts[0] == null` check, the no-op `includes("gh")` guard, and the redundant
       `typeof err.code === "string"` check.
+- [ ] `use-resize-observer` returns a new ref callback on every render and calls
+      `setSize({ height, width })` with a fresh object unconditionally. Attaching it in JSX (as
+      `repo-code-tree.tsx:40` and `repo-file-tree.tsx:29` do) re-attaches each render and can loop;
+      a throwaway probe hit `Maximum update depth exceeded`. React Compiler's memoisation currently
+      masks it in production. Fix: equality-guard the rect `setSize` and `useCallback` the ref.
+- [ ] `use-intersection-observer` captures `optionsRef.current` only at mount (`useEffect(..., [])`),
+      so a changed `rootMargin`/`threshold` never takes effect while `optionsRef` is still updated
+      (dead write). Either recreate the observer on option change or drop the ref.
+- [ ] `use-single-key-shortcuts` only exposes the preference; the actual keyboard-dispatch rules live
+      in `widgets/hotkey-manager/model/*` and `features/*-hotkeys.ts` (out of scope here). Keyboard
+      coverage belongs with those hooks.
 
 ## Backlog, in priority order
 

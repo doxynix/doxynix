@@ -6,14 +6,13 @@ hunted. A test exists only if it can fail for the reason its name states.
 
 ## Where we are (2026-11-28)
 
-- 351 unit files / 3703 tests; 41 integration files / 245 tests.
-- Unit coverage 70.26% lines / 68.80% branches, read as the **union** with integration.
-- Mutation ledger: 37 scoped campaigns; **M1 is closed** — every risk service sampled scores 93–100%
-  MSI with every survivor classified (batch 9: `file-actions` 100%, `workspace-search` 93.14%,
-  `pr-comments` 100%; batch 10: analysis `workspace` 100%, `admin-review` 100%).
-- Persistence debt closed with three real-Postgres tests (unique index, `saveResults` transaction,
-  5000-comment cap); each has a recorded red proof.
-- Next: U1 (RTL), V1 (visual baselines), E1 (e2e journeys), then M2 only if it still yields value.
+- 349 unit files / 3843 tests; 41 integration files / 245 tests.
+- Unit coverage 71.31% lines / 69.50% branches, read as the **union** with integration.
+- Mutation ledger: 58 scoped campaigns; M1 closed, M2 at 24/78 with the stop rule applied to the
+  remaining data/formatting/visual helpers. Every survivor is classified.
+- Persistence debt closed with three real-Postgres tests; U1 RTL/hook depth and P4 motion gates done.
+- E1/V1 specs are written; execution is blocked on Doppler secrets (`GITHUB_APP_PRIVATE_KEY`), with a
+  15-minute Playwright build window.
 - UI: 5 jsdom/RTL files; 1 e2e spec; no visual regression coverage — colours/layout can regress silently.
 - 103 files (~10 950 lines) are in the mutation scope; ~90 files had no branch covered by the unit suite
   (the union with integration is lower; the number is dropping).

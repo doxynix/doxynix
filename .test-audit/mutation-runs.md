@@ -53,6 +53,21 @@ was not in the report — it is never estimated.
 | 2026-11-28 | `server/utils/email-guard.test.ts` | `server/utils/email-guard.ts` | 117 | 109 | 5 | 0 | 95.73% | `apps/web/reports/testing/mutation/email-guard-b12-2026-11-28.html`; 26 cases (8 before). Baseline 46.15% → 95.73%. 3 timeouts count as killed; 5 equivalents — verdicts below. |
 | 2026-11-28 | `server/utils/sanitize-payload.test.ts` | `server/utils/sanitize-payload.ts` | 212 | 185 | 27 | 0 | 87.26% | `apps/web/reports/testing/mutation/sanitize-payload-b12-2026-11-28.html`; 40 cases (27 before). Baseline 69.34% → 87.26%. 27 equivalents/redundant — verdicts below. |
 | 2026-11-28 | `server/utils/safe-json.test.ts` | `server/utils/safe-json.ts` | 25 | 25 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/safe-json-b12-2026-11-28.html`; 5 cases (4 before). Baseline 92.00% → 100%. No survivors. |
+| 2026-11-28 | `server/utils/handle-error.test.ts` | `server/utils/handle-error.ts` | 35 | 34 | 0 | 1 | 97.14% | `apps/web/reports/testing/mutation/handle-error-b13-2026-11-28.html`; 20 cases (18 before). Baseline 91.43% → 97.14%; the one no-cov is the unreachable `?? "unknown"` fallback. |
+| 2026-11-28 | `server/utils/admin-access.test.ts` | `server/utils/admin-access.ts` | 73 | 73 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/admin-access-b13-2026-11-28.html`; 17 cases (15 before). Baseline 91.78% → 100%. Six weak assertions strengthened. |
+| 2026-11-28 | `server/utils/access-revocation.test.ts` | `server/utils/access-revocation.ts` | 20 | 20 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/access-revocation-b13-2026-11-28.html`; 5 cases (file was untested). Baseline n/a → 100%. No survivors. |
+| 2026-11-28 | `server/utils/request-memo.test.ts` | `server/utils/request-memo.ts` | 18 | 16 | 2 | 0 | 88.89% | `apps/web/reports/testing/mutation/request-memo-b14-2026-11-28.html`; 8 cases (7 before). Baseline 83.33% → 88.89%. 2 equivalents — verdicts below. |
+| 2026-11-28 | `server/utils/request-context.test.ts` | `server/utils/request-context.ts` | 122 | 114 | 8 | 0 | 93.44% | `apps/web/reports/testing/mutation/request-context-b14-2026-11-28.html`; 36 cases (17 before). Baseline 50.82% → 93.44%. 8 equivalents — verdicts below. |
+| 2026-11-28 | `server/utils/redis.test.ts` | `server/utils/redis.ts` | n/a | n/a | n/a | n/a | n/a | 8 cases (file was untested). Stryker instruments **0 mutants**: the export is one `as const` (`TSAsExpression`) and the instrumenter skips type nodes. The tests still pin every key/TTL; MSI is `N/A`, not zero. |
+| 2026-11-28 | `server/utils/string-utils.test.ts` | `server/utils/string-utils.ts` | 21 | 21 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/string-utils-b15-2026-11-28.html`; 6 cases (file had no test). Before deleting the unused duplicate helpers: 29 mutants / 72.41% with 8 no-cov. |
+| 2026-11-28 | `server/utils/path-operations.test.ts` | `server/utils/path-operations.ts` | 17 | 17 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/path-operations-b15-2026-11-28.html`; 14 cases (10 before). Baseline 100% → 100%; additions pin `normalize` equivalence and falsy filtering. |
+| 2026-11-28 | `server/utils/ua-parser.test.ts` | `server/utils/ua-parser.ts` | 38 | 38 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/ua-parser-b15-2026-11-28.html`; 7 cases (2 before). Baseline 47.37% (18 killed / 15 survived / 5 no-cov) → 100%. |
+| 2026-11-28 | `shared/lib/proxy-routing.test.ts` | `shared/lib/proxy-routing.ts` | 120 | 116 | 4 | 0 | 96.67% | `apps/web/reports/testing/mutation/proxy-routing-b16-2026-11-28.html`; 27 cases (25 before). Baseline 95.00% → 96.67%. 4 equivalents — verdicts below. |
+| 2026-11-28 | `shared/lib/public-routes.test.ts` | `shared/lib/public-routes.ts` | 19 | 19 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/public-routes-b16-2026-11-28.html`; 4 cases (3 before). Baseline 68.42% → 100%. No survivors. |
+| 2026-11-28 | `shared/lib/safe-redirect.test.ts` | `shared/lib/safe-redirect.ts` | 26 | 26 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/safe-redirect-b16-2026-11-28.html`; 14 cases (12 before). Baseline 96.15% → 100%; the catch is reachable via `new URL("//", base)`. |
+| 2026-11-28 | `shared/lib/comment-to-finding.test.ts` | `shared/lib/comment-to-finding.ts` | 5 | 5 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/comment-to-finding-b17-2026-11-28.html`; 3 cases (already 100%, unchanged). |
+| 2026-11-28 | `shared/lib/metadata.test.ts` | `shared/lib/metadata.ts` | 50 | 50 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/metadata-b17-2026-11-28.html`; 16 cases (12 before). Baseline 56.00% (28 killed / 6 survived / 16 no-cov) → 100%. |
+| 2026-11-28 | `shared/lib/docs-search.test.ts` | `shared/lib/docs-search.ts` | 2 | 2 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/docs-search-b17-2026-11-28.html`; 1 case (file had no test). Baseline 0% → 100%. |
 
 ### `context-manager.ts` survivor verdicts (2026-11-24)
 
@@ -365,6 +380,78 @@ every log line and stored email passes through. No source edits; every strengthe
 | `hash` (4) | `34:5`, `11:19` ×2, `66:27` | equivalent: any non-45 key yields a non-8-char checksum slice, the one-sided anchors accept the same 8-char slice, and `hashValue` ignores unknown mode entries. |
 | `email-guard` (5) | `23:23`, `23:35`, `55:7`, `78:5`, `10:3` | equivalent/unreachable: a trailing `@` already yields `local@`, `lastIndexOf === length+1` is impossible, `split` always returns `parts[0]`, `Set.includes` is false for non-strings, and `googlemail.com` is rewritten before the Set lookup. |
 | `sanitize-payload` (27) | `50:*` (3), bigint (6), `81:24`, `128:7`, `157:24`, `179:18`, `record.data` pre-pass (14) | equivalent/redundant: the `includes("gh")` guard only skips a no-op replace, `safeJsonClone` stringifies bigint itself, the key literal is not sensitive, `null` is caught one level up, and the pre-pass duplicates the generic traversal (removal would delete 14 mutants). |
+
+### `handle-error`, `admin-access` and `access-revocation` (2026-11-28)
+
+M2 batch 3. `access-revocation` had no test file; `admin-access` was at 91.78% with six weak
+assertions; `handle-error` had one uncovered fallback. 18/15/0 → 20/17/5 cases.
+
+| file | survivors | verdict |
+| --- | --- | --- |
+| `handle-error` | `32:64` `?? "unknown"` (no coverage) | unreachable: `kind === "prisma"` is only set by `normalizeError` on a `PrismaClientKnownRequestError`, whose `code` is a required string, so the fallback cannot execute. |
+| `admin-access` | 6 weak assertions → fixed | the null-expiry case (epoch would read as expired), the exact `<=` ban boundary (fake timers), and the blank-vs-format TOTP codes now assert the distinguishing message + `code`. Remaining: none. |
+| `access-revocation` | none | new suite kills 20/20 on the first run; the swallowed-storage-failure and `revoked: true` writes were also red-proven by hand because the default mutators cannot express them. |
+
+No product bug. `maskSensitiveFields` side effects and the empty-domain `validateEmailSafety` note stay
+in `STATUS.md` tickets.
+
+### `request-memo`, `request-context`, `redis` (2026-11-28)
+
+M2 batch 4. `request-context` had 53 no-coverage mutants and 17 cases; `request-memo` was at 83.33%;
+`redis.ts` had no test file and — measured — cannot be mutated at all.
+
+| file | survivors | verdict |
+| --- | --- | --- |
+| `request-memo` | `8:42`, `8:63` | equivalent: `JSON.stringify(undefined)` is `undefined` and `join` renders it exactly like the empty part; the sentinel marker cannot collide because every string part is JSON-quoted (the numeric-collision test now pins the only forgeable vector). |
+| `request-context` | seven `anonymizeIp` guards + `145:7` | equivalent: every value the guards filter (`null`, `undefined`, `""`, whitespace, `"unknown"`) is rejected by `ipaddr.process` and the `catch` returns `null`; an empty `trimmed` already fails `/^[\w-]+$/`. |
+| `redis` | 0 mutants instrumented | the file is one `as const` export; Stryker's `TSAsExpression` skip leaves nothing to mutate. Eight tests pin keys, bucket names, token suffixing and TTLs. MSI is `N/A`, not 0. |
+
+Red proofs include the numeric memo-key collision, the 64/65 request-id boundary, request-id
+precedence, the `published: false` audit flag, the missing-`randomUUID` error, and the `fix-result`
+key separator.
+
+### `string-utils`, `path-operations`, `ua-parser` (2026-11-28)
+
+M2 batch 5. The value here was as much deletion as testing: `string-utils` carried a stale duplicate
+of `path-operations` (`uniqueNormalizedPaths`, which even called `normalize(normalize(p))`, and the
+exported `uniqueObjectPaths`) with **no importers**. They were deleted before measuring, which removed
+the 8 no-coverage mutants; only `hasText`/`isEmpty` remain and the file is 100%. `ua-parser` went from
+47.37% (5 no-cov) to 100% by pinning the rendered strings and the browser-name-without-version case.
+
+| area | survivors | verdict |
+| --- | --- | --- |
+| `path-operations` | wrapper `normalize()` in `getFileExtension`/`getFileName` | equivalent: pathe's `basename`/`extname` already split both separators and ignore `./..`, probed with Windows-style and relative paths. |
+| `string-utils` | none after deletion | dead duplicate removed rather than tested. |
+| `ua-parser` | none | the missing-version and trim mutants were killed by an iPhone UA without `Version/`. |
+
+Noted, not filed: pathe keeps trailing slashes, so `uniqueStringPaths(["/a/b/", "/a/b"])` keeps two
+entries; no caller passes trailing-slash repo paths today.
+
+### `proxy-routing`, `public-routes`, `safe-redirect` (2026-11-28)
+
+M2 batch 6, the only `shared/lib` routing files with branches (not data). `public-routes` was at
+68.42% (sitemap metadata unasserted), `safe-redirect` at 96.15% with an uncovered catch, and
+`proxy-routing` at 95%.
+
+| file | survivors | verdict |
+| --- | --- | --- |
+| `proxy-routing` | `47:66`, `52:23`, `49:28`, `74:66` | equivalent: `protectedRoutes`/`authRoutes` are one-element arrays, so `some` ≡ `every`; the `\|\| "/"` fallback is only reached on a bare locale path and only feeds `hasPathBoundary("/dashboard" \| "/auth" \| "/docs")`, where `""` and `"/"` both fail. Both bare-locale cases are now covered. |
+| `public-routes` | none | the `changeFrequency`/priority/sitemap entry for every page is pinned. |
+| `safe-redirect` | none | `new URL("//", base)` and `new URL("/\\", base)` both throw, so the catch returning `FALLBACK` is real behaviour and is now red-proven. |
+
+Observation (not asserted): `buildRateLimitBody` uses raw `startsWith("/trpc")` without the
+`hasPathBoundary` guard, so `/trpcfoo` gets a tRPC-shaped envelope; unknown paths 404 anyway.
+
+### `comment-to-finding`, `metadata`, `docs-search` (2026-11-28)
+
+M2 batch 7. `metadata` was the real gap (56%, 16 no-coverage): the whole `buildAlternates` map, the
+path branch and `createNotFoundMetadata` were unexercised, and three `toEqual` assertions were blind
+to `{ alternates: undefined }` keys (switched to `toStrictEqual`). `docs-search` had no test; one case
+pins the source + `{ language: "english" }`. `comment-to-finding` was already 100%.
+
+No survivors in any of the three. Red proofs: path branch dropped, `robots` flipped to index/follow,
+`x-default` pointed at the active locale instead of `DEFAULT_LOCALE`, `openGraph.url` emptied, and the
+stemming language changed.
 
 ## How to add a row
 

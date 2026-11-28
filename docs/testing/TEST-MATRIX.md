@@ -288,21 +288,24 @@ Generated 2026-11-28 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/modules/workspaces/workspace.router.test.ts` | `apps/web/src/server/modules/workspaces/workspace.router.ts` | 1 | 5.9% | 0.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/workspaces/workspace.schemas.test.ts` | `apps/web/src/server/modules/workspaces/workspace.schemas.ts` | 3 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/workspaces/workspace.service.test.ts` | `apps/web/src/server/modules/workspaces/workspace.service.ts` | 58 | 100.0% | 100.0% | 373 / 8 / 0 | 381 total
-| `apps/web/src/server/utils/admin-access.test.ts` | `apps/web/src/server/utils/admin-access.ts` | 15 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/utils/access-revocation.test.ts` | `apps/web/src/server/utils/access-revocation.ts` | 5 | 100.0% | 100.0% | 20 / 0 / 0 | 20 total
+| `apps/web/src/server/utils/admin-access.test.ts` | `apps/web/src/server/utils/admin-access.ts` | 17 | 100.0% | 100.0% | 73 / 0 / 0 | 73 total
 | `apps/web/src/server/utils/call.usage.test.ts` | — | 2 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/server/utils/email-guard.test.ts` | `apps/web/src/server/utils/email-guard.ts` | 19 | 100.0% | 100.0% | 109 / 5 / 0 | 117 total
-| `apps/web/src/server/utils/handle-error.test.ts` | `apps/web/src/server/utils/handle-error.ts` | 18 | 100.0% | 92.8% | N/A (not run) | N/A
+| `apps/web/src/server/utils/handle-error.test.ts` | `apps/web/src/server/utils/handle-error.ts` | 20 | 100.0% | 92.8% | 34 / 0 / 1 | 35 total
 | `apps/web/src/server/utils/hash.test.ts` | `apps/web/src/server/utils/hash.ts` | 18 | 100.0% | 100.0% | 50 / 4 / 0 | 54 total
 | `apps/web/src/server/utils/language-metadata.test.ts` | `apps/web/src/server/utils/language-metadata.ts` | 3 | 96.3% | 88.9% | N/A (not run) | N/A
 | `apps/web/src/server/utils/optimizers.test.ts` | `apps/web/src/server/utils/optimizers.ts` | 16 | 94.0% | 88.6% | 139 / 73 / N/A | 236 total
 | `apps/web/src/server/utils/pagination.test.ts` | `apps/web/src/server/utils/pagination.ts` | 28 | 100.0% | 100.0% | 150 / 5 / 0 | 155 total
-| `apps/web/src/server/utils/path-operations.test.ts` | `apps/web/src/server/utils/path-operations.ts` | 10 | 100.0% | 100.0% | N/A (not run) | N/A
-| `apps/web/src/server/utils/request-context.test.ts` | `apps/web/src/server/utils/request-context.ts` | 17 | 85.5% | 85.1% | N/A (not run) | N/A
-| `apps/web/src/server/utils/request-memo.test.ts` | `apps/web/src/server/utils/request-memo.ts` | 7 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/utils/path-operations.test.ts` | `apps/web/src/server/utils/path-operations.ts` | 14 | 100.0% | 100.0% | 17 / 0 / 0 | 17 total
+| `apps/web/src/server/utils/redis.test.ts` | `apps/web/src/server/utils/redis.ts` | 8 | 100.0% | 100.0% | n/a / n/a / n/a | n/a total
+| `apps/web/src/server/utils/request-context.test.ts` | `apps/web/src/server/utils/request-context.ts` | 36 | 100.0% | 100.0% | 114 / 8 / 0 | 122 total
+| `apps/web/src/server/utils/request-memo.test.ts` | `apps/web/src/server/utils/request-memo.ts` | 8 | 100.0% | 100.0% | 16 / 2 / 0 | 18 total
 | `apps/web/src/server/utils/safe-json.test.ts` | `apps/web/src/server/utils/safe-json.ts` | 5 | 100.0% | 100.0% | 25 / 0 / 0 | 25 total
 | `apps/web/src/server/utils/sanitize-payload.test.ts` | `apps/web/src/server/utils/sanitize-payload.ts` | 35 | 100.0% | 100.0% | 185 / 27 / 0 | 212 total
 | `apps/web/src/server/utils/search.test.ts` | `apps/web/src/server/utils/search.ts` | 12 | 100.0% | 100.0% | 42 / 0 / 0 | 42 total
-| `apps/web/src/server/utils/ua-parser.test.ts` | `apps/web/src/server/utils/ua-parser.ts` | 2 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/server/utils/string-utils.test.ts` | `apps/web/src/server/utils/string-utils.ts` | 6 | 100.0% | 100.0% | 21 / 0 / 0 | 21 total
+| `apps/web/src/server/utils/ua-parser.test.ts` | `apps/web/src/server/utils/ua-parser.ts` | 7 | N/A | N/A | 38 / 0 / 0 | 38 total
 | `apps/web/src/server/utils/with-api-handler.test.ts` | `apps/web/src/server/utils/with-api-handler.ts` | 11 | 94.1% | 86.7% | N/A (not run) | N/A
 | `apps/web/src/shared/config/motion.test.ts` | `apps/web/src/shared/config/motion.ts` | 11 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/shared/config/sentry-replay.test.ts` | `apps/web/src/shared/config/sentry-replay.ts` | 2 | 100.0% | 100.0% | N/A (not run) | N/A
@@ -315,30 +318,36 @@ Generated 2026-11-28 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/shared/lib/avatar-utils.test.ts` | `apps/web/src/shared/lib/avatar-utils.ts` | 10 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/shared/lib/client-shiki.test.ts` | `apps/web/src/shared/lib/client-shiki.ts` | 9 | 91.5% | 85.7% | N/A (not run) | N/A
 | `apps/web/src/shared/lib/cn.test.ts` | `apps/web/src/shared/lib/cn.ts` | 1 | 100.0% | 100.0% | N/A (not run) | N/A
-| `apps/web/src/shared/lib/comment-to-finding.test.ts` | `apps/web/src/shared/lib/comment-to-finding.ts` | 3 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/shared/lib/comment-to-finding.test.ts` | `apps/web/src/shared/lib/comment-to-finding.ts` | 3 | 100.0% | 100.0% | 5 / 0 / 0 | 5 total
 | `apps/web/src/shared/lib/cookies.test.ts` | `apps/web/src/shared/lib/cookies.ts` | 11 | 100.0% | 92.3% | N/A (not run) | N/A
 | `apps/web/src/shared/lib/date-utils.test.ts` | `apps/web/src/shared/lib/date-utils.ts` | 15 | 88.6% | 95.8% | 72 / 5 / N/A | 86 total
 | `apps/web/src/shared/lib/default-name.test.ts` | `apps/web/src/shared/lib/default-name.ts` | 9 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/shared/lib/docs-integrity.test.ts` | — | 4 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/shared/lib/docs-metadata.test.ts` | `apps/web/src/shared/lib/docs-metadata.ts` | 4 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/shared/lib/docs-search.test.ts` | `apps/web/src/shared/lib/docs-search.ts` | 1 | 100.0% | 100.0% | 2 / 0 / 0 | 2 total
 | `apps/web/src/shared/lib/file-saver.test.ts` | `apps/web/src/shared/lib/file-saver.ts` | 1 | 16.7% | 50.0% | N/A (not run) | N/A
 | `apps/web/src/shared/lib/get-initials.test.ts` | `apps/web/src/shared/lib/get-initials.ts` | 12 | 92.8% | 90.9% | N/A (not run) | N/A
 | `apps/web/src/shared/lib/github-url.test.ts` | `apps/web/src/shared/lib/github-url.ts` | 4 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/shared/lib/hooks/use-auto-scroll.test.ts` | `apps/web/src/shared/lib/hooks/use-auto-scroll.ts` | 1 | 3.5% | 0.0% | N/A (not run) | N/A
+| `apps/web/src/shared/lib/hooks/use-click-outside.test.ts` | `apps/web/src/shared/lib/hooks/use-click-outside.ts` | 8 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/shared/lib/hooks/use-debounce.test.ts` | `apps/web/src/shared/lib/hooks/use-debounce.ts` | 6 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/shared/lib/hooks/use-intersection-observer.test.ts` | `apps/web/src/shared/lib/hooks/use-intersection-observer.ts` | 5 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/shared/lib/hooks/use-resizable.test.ts` | `apps/web/src/shared/lib/hooks/use-resizable.ts` | 39 | 97.6% | 91.1% | N/A (not run) | N/A
+| `apps/web/src/shared/lib/hooks/use-resize-observer.test.ts` | `apps/web/src/shared/lib/hooks/use-resize-observer.ts` | 7 | 94.7% | 87.5% | N/A (not run) | N/A
+| `apps/web/src/shared/lib/hooks/use-single-key-shortcuts.test.ts` | `apps/web/src/shared/lib/hooks/use-single-key-shortcuts.ts` | 3 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/shared/lib/hooks/use-spin-delay.test.ts` | `apps/web/src/shared/lib/hooks/use-spin-delay.ts` | 6 | 95.5% | 92.3% | N/A (not run) | N/A
-| `apps/web/src/shared/lib/hooks/use-typewriter.test.ts` | `apps/web/src/shared/lib/hooks/use-typewriter.ts` | 5 | 50.0% | 58.8% | N/A (not run) | N/A
+| `apps/web/src/shared/lib/hooks/use-typewriter.test.ts` | `apps/web/src/shared/lib/hooks/use-typewriter.ts` | 12 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/shared/lib/image-compression.test.ts` | `apps/web/src/shared/lib/image-compression.ts` | 11 | 19.0% | 13.6% | N/A (not run) | N/A
 | `apps/web/src/shared/lib/mermaid-preprocess.test.ts` | `apps/web/src/shared/lib/mermaid-preprocess.ts` | 6 | 88.0% | 81.3% | N/A (not run) | N/A
-| `apps/web/src/shared/lib/metadata.test.ts` | `apps/web/src/shared/lib/metadata.ts` | 7 | 64.0% | 75.0% | N/A (not run) | N/A
+| `apps/web/src/shared/lib/metadata.test.ts` | `apps/web/src/shared/lib/metadata.ts` | 11 | 100.0% | 100.0% | 50 / 0 / 0 | 50 total
 | `apps/web/src/shared/lib/navigation-utils.test.ts` | `apps/web/src/shared/lib/navigation-utils.ts` | 13 | 95.5% | 95.0% | N/A (not run) | N/A
 | `apps/web/src/shared/lib/number-utils.test.ts` | `apps/web/src/shared/lib/number-utils.ts` | 1 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/shared/lib/onboarding-intent.test.ts` | `apps/web/src/shared/lib/onboarding-intent.ts` | 12 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/shared/lib/pagination.test.ts` | `apps/web/src/shared/lib/pagination.ts` | 10 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/shared/lib/posthog-client.test.ts` | `apps/web/src/shared/lib/posthog-client.ts` | 9 | 100.0% | 100.0% | N/A (not run) | N/A
-| `apps/web/src/shared/lib/proxy-routing.test.ts` | `apps/web/src/shared/lib/proxy-routing.ts` | 25 | 100.0% | 93.3% | N/A (not run) | N/A
-| `apps/web/src/shared/lib/public-routes.test.ts` | `apps/web/src/shared/lib/public-routes.ts` | 3 | 100.0% | 100.0% | N/A (not run) | N/A
-| `apps/web/src/shared/lib/safe-redirect.test.ts` | `apps/web/src/shared/lib/safe-redirect.ts` | 5 | 90.9% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/shared/lib/proxy-routing.test.ts` | `apps/web/src/shared/lib/proxy-routing.ts` | 27 | 100.0% | 100.0% | 116 / 4 / 0 | 120 total
+| `apps/web/src/shared/lib/public-routes.test.ts` | `apps/web/src/shared/lib/public-routes.ts` | 4 | 100.0% | 100.0% | 19 / 0 / 0 | 19 total
+| `apps/web/src/shared/lib/safe-redirect.test.ts` | `apps/web/src/shared/lib/safe-redirect.ts` | 5 | 100.0% | 100.0% | 26 / 0 / 0 | 26 total
 | `apps/web/src/shared/lib/scroll.test.ts` | `apps/web/src/shared/lib/scroll.ts` | 6 | 17.2% | 12.5% | N/A (not run) | N/A
 | `apps/web/src/shared/lib/shiki.test.ts` | `apps/web/src/shared/lib/shiki.ts` | 10 | 100.0% | 100.0% | 17 / 10 / 0 | 27 total
 | `apps/web/src/shared/lib/sitemap.utils.test.ts` | `apps/web/src/shared/lib/sitemap.utils.ts` | 7 | 100.0% | 100.0% | N/A (not run) | N/A
