@@ -54,11 +54,23 @@ describe("buildPrDetailItems", () => {
     });
   });
 
-  it("falls back to zeroes and null without data", () => {
+  it("reads the impact summary counts", () => {
+    const items = buildPrDetailItems({ analysis, impact, labels });
+
+    expect(items[2]).toEqual({ kind: "number", label: "files", value: 12 });
+    expect(items[3]).toEqual({ kind: "number", label: "zones", value: 3 });
+  });
+
+  it("falls back to an empty sha, zeroes and null without data", () => {
     const items = buildPrDetailItems({ analysis: undefined, impact: undefined, labels });
 
-    expect(items[2]).toEqual({ kind: "number", label: "files", value: 0 });
-    expect(items[4]).toEqual({ kind: "time", label: "created", value: null });
+    expect(items).toEqual([
+      { kind: "copy", label: "sha", value: "" },
+      { kind: "status", label: "status", value: undefined },
+      { kind: "number", label: "files", value: 0 },
+      { kind: "number", label: "zones", value: 0 },
+      { kind: "time", label: "created", value: null },
+    ]);
   });
 });
 
