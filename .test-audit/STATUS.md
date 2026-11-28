@@ -525,9 +525,11 @@ survived/no-cov, MSI and where the report lives. A row without a saved report is
       from the first run). Real gaps found: optional `onAction` crash, `"Key"` prefix, repeat guard,
       initial idle flags, null install URL. Remaining survivors are equivalents/dead guards in
       `mutation-runs.md`.
-- [ ] **Next: `analysis/tasks`** — `analyze-file`, `document-file`, `handle-task-error`,
-      `pr-analysis-logger`, `writer.tasks`, plus `analyze-repo`/`analyze-pr`/`generate-fix` branches:
-      unit with Trigger/AI boundaries (subagent running).
+- [x] **`analysis/tasks`** — 8 task test files, 74 cases. The five 0% modules (`analyze-file`,
+      `document-file`, `handle-task-error`, `pr-analysis-logger`, `writer.tasks`) are at **100% MSI**;
+      `analyze-pr`/`analyze-repo`/`generate-fix` deepened for real branches. Fixed: `handleError`
+      could leave the analysis stuck in `ANALYZING` when `fs.rm` threw. Recorded: document preview
+      loses `analysisId`/`commitSha`, changelog token budget is hardcoded.
 - [ ] **FSD model queue (remaining)** — `terminal-logs`, `match-repo-map-nodes`, `repo-map-hover`,
       `api-keys.utils`, `notification-filters.utils`, `usage-forecast`, `get-health-color`,
       `stat-delta`, `todo-markers`, `repo-setup-utils`, `repo-workspace-navigation`, `repo-code-view`,

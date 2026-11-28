@@ -99,6 +99,11 @@ was not in the report — it is never estimated.
 | 2026-11-28 | `widgets/welcome-flow/model/use-github-oauth.test.ts` | `.../use-github-oauth.ts` | 23 | 23 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/use-github-oauth-h2-2026-11-28.html`; 5 cases. 91.30% → 100%: the `Welcome` namespace and initial idle state. |
 | 2026-11-28 | `widgets/welcome-flow/model/use-welcome-flow.test.ts` | `.../use-welcome-flow.ts` | 120 | 114 | 5 | 1 | 95.00% | `apps/web/reports/testing/mutation/use-welcome-flow-h2-2026-11-28.html`; 27 cases. 91.67% → 95.00%: `Welcome` namespace, initial `isSaving`/`isImporting`, and saving during skip. Remaining: `owner == null` is dead (`split` never yields null), the StrictMode dedupe ref/`[]` deps are not observable in one mount, and the `?error=` effect only matters for a client-side producer that does not exist yet. |
 | 2026-11-28 | `widgets/hotkey-manager/model/use-overlay-hotkey-scope.test.ts` | `.../use-overlay-hotkey-scope.ts` | 22 | 18 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/use-overlay-hotkey-scope-hooks-2026-11-28.html`; 9 cases. 4 timeouts count as detected by Stryker; no survivors. |
+| 2026-11-28 | `server/modules/analysis/tasks/analyze-file.task.test.ts` | `.../analyze-file.task.ts` | 17 | 17 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/analyze-file-task-h2-2026-11-28.html`; 5 cases (was 0%, no test). Workspace-scoped repo guard, audit payload, cached preview incl. `analysisId`/`commitSha`, realtime `AUDIT`, registered task id. |
+| 2026-11-28 | `server/modules/analysis/tasks/document-file.task.test.ts` | `.../document-file.task.ts` | 17 | 17 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/document-file-task-h2-2026-11-28.html`; 5 cases (was 0%, no test). Repo guard, document payload, `file-result` key + 86 400 TTL, `DOCUMENTATION` event, redis failure suppresses the event, registered task id. |
+| 2026-11-28 | `server/modules/analysis/tasks/handle-task-error.test.ts` | `.../handle-task-error.ts` | 15 | 15 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/handle-task-error-2026-11-28.html`; 4 cases (was 0%, no test). FAILED row + realtime payload, non-Error is not leaked, cleanup failure is logged and no longer blocks the FAILED state. |
+| 2026-11-28 | `server/modules/analysis/tasks/pr-analysis-logger.test.ts` | `.../pr-analysis-logger.ts` | 44 | 44 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/pr-analysis-logger-2026-11-28.html`; 6 cases (was 0%, no test). All twelve log methods: msg, level, phase, token budget, findings/risk, comments, quota warn, webhook identity. |
+| 2026-11-28 | `server/modules/analysis/tasks/writer.tasks.test.ts` | `.../writer.tasks.ts` | 30 | 30 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/writer-tasks-2026-11-28.html`; 7 cases (was 33%). Trigger ids, positional executor arguments, architecture extras, changelog derivation, limiter pass-through. |
 
 ### `context-manager.ts` survivor verdicts (2026-11-24)
 
@@ -572,7 +577,25 @@ Second half of the hook sweep, re-run after classification:
   welcome `?error=` effect reads `error` with `[]` deps — it works only because the error arrives via a
   full-page server redirect before mount.
 
+### Analysis tasks — the 0% cluster (2026-11-28)
+
+Five task modules had no test at all and were covered from scratch, then mutation-campaigned to 100%
+(17/17, 17/17, 15/15, 44/44, 30/30). The three existing task tests were also deepened for real branches
+(missing repo, status transitions, commit-check failures, cache hits, quota reservation, content
+fetching caps, comment posting) without a second campaign.
+
+The one product defect found and fixed: `handleError` awaited `cleanup()` (an `fs.rm` that can throw
+`EBUSY`/`EACCES`) before writing `FAILED`, so a cleanup failure left the analysis stuck in `ANALYZING`
+with no realtime event. Cleanup is now best-effort and logged as `TASK_CLEANUP_ERROR`; the red proof is
+in `handle-task-error.test.ts`.
+
+Recorded, not fixed: the document preview is cached without `analysisId`/`commitSha` (no consumer
+today; `pinAuditToDocs` reads only the audit cache), and `writer.tasks.ts` hardcodes the changelog
+`selectedTokens: 25_000` instead of deriving it from the analysis.
+
 ## How to add a row
+
+
 
 ```
 STRYKER_TEST_FILE=<relative test path from apps/web> \

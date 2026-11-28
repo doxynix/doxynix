@@ -80,6 +80,10 @@ const PREVIEW = {
 };
 
 describe("document-single-file task", () => {
+  it("registers the id that callers trigger", () => {
+    expect((documentFileTask as unknown as { id: string }).id).toBe("document-single-file");
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.findRepo.mockResolvedValue({ id: REPO_ID });
