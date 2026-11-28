@@ -42,10 +42,13 @@ equivalents (record why).
 
 ### U1 — component/RTL depth
 
-Targets: `notifications-header`, `repo-filters`, `workspace-members-page`, `invite/remove-member`
-dialogs, `use-pr-details`, `use-welcome-flow`, `use-profile-actions`, `use-auto-scroll`, `tooltip`
-delay, `agent`/`public-header` reduced motion (P4).
-Assert behaviour: what the user sees, which request fires, what the disabled/error state looks like.
+**Policy (owner, 2026-11-28):** no selective per-component RTL. A test for one feature component while
+its siblings have none is noise; either a shared primitive/hook gets a jsdom test, or the user-visible
+flow goes to Playwright (V1/E1). The four feature-component tests (`notifications-header`,
+`repo-filters`, `invite-member-dialog`, `workspace-members-page`) were therefore deleted; hooks keep
+their jsdom suites, and `tooltip` keeps its motion contract.
+
+Remaining U1 work: primitives/hooks with real logic, then e2e flows.
 
 ### V1 — visual regression (this is how “цвета поехали” gets caught)
 

@@ -467,12 +467,15 @@ survived/no-cov, MSI and where the report lives. A row without a saved report is
       Remaining for E1: the real-scroll check of `public-header` in a browser (contract test covers
       the reduced-motion branch only).
 
-- [x] **U1 (first pass)** — RTL depth: `notifications-header` 1 → 6 cases (reset payload/disabled
-      matrix, per-tab counts, empty-bucket guard, read/all URL mapping), `repo-filters` 1 → 6
-      (reset keys, status/visibility/sort payloads and `page: null`), new `invite-member-dialog`
-      7 cases (open request, disabled-until-address, send/clear/toast, forwardable link, retry,
-      Escape reset) and `tooltip` rewritten from source-grep to a real Radix jsdom test (299/300 ms
-      default, caller delay, transform-origin). Every case has a recorded red proof.
+- [x] **U1 (first pass)** — RTL depth: `notifications-header`, `repo-filters`, `invite-member-dialog`
+      and `workspace-members-page` were deepened (1→6, 1→6, new 7) with red proofs, and `tooltip` was
+      rewritten from source-grep to a real Radix jsdom test (299/300 ms default, caller delay,
+      transform-origin). **Owner decision (same day): the four component tests were deleted** — the
+      repo does not maintain selective per-component RTL; UI truth is Playwright (V1/E1), and jsdom is
+      kept for hooks, primitives and motion contracts. Hooks (41 cases) and `tooltip` remain.
+- [x] **Accepted policy** — component-level RTL is not maintained: do not add a test for one feature
+      component while its siblings have none. Either a shared primitive/hook gets a jsdom test, or the
+      user-visible flow gets an e2e/visual baseline.
 - [x] **M2 batch 1** — `pagination` 61.29% → **96.77%** (5 equivalents), `search` 69.05% → **100%**,
       `hash` 92.59% (4 equivalents, incl. the `length`/anchor redundancy and the unknown-hash-mode
       sentinel). Reports `pagination-b11`, `search-b11`, `hash-b11`.
@@ -503,6 +506,25 @@ survived/no-cov, MSI and where the report lives. A row without a saved report is
       namespace, flat `appRouter.analysis` mount). Kept `workspace.router.test.ts` (no local upgrade
       mutation + positive control). `github-url` host confusion kept and documented: it is a UI-only
       enable-check, and the test deliberately supports enterprise `github.mycorp.com`.
+
+- [x] **FSD model batch 1 (override)** — `dashboard-parsers` 100, `git-metrics` 68.89 → **100**
+      (14 unpinned color/tooltip literals), `analysis-payload` 100. These are the first campaigns
+      outside the default mutate glob; each run uses an explicit `--mutate`.
+- [x] **FSD model batch 2 (override)** — `realtime-parsers` 100, `node-connections` 95.56 → **100**
+      (two weak assertions, one passed via `isSelfName` instead of `isSelfPath`), `pr-details`
+      94.74 → **100** (empty-sha + `affectedZones` fallbacks unpinned).
+- [ ] **Hooks lanes (running)** — `shared/lib/hooks` (`auto-scroll`, `copy-to-clipboard`, `mobile`,
+      `modifier-key`, `panel-layout`, `shiki-highlight`, `can-hover`, `mounted`, `appearance-preferences`)
+      and `widgets/{hotkey-manager,welcome-flow}`.
+- [ ] **Next: `analysis/tasks`** — `analyze-file`, `document-file`, `handle-task-error`,
+      `pr-analysis-logger`, `writer.tasks`, plus `analyze-repo`/`analyze-pr`/`generate-fix` branches:
+      unit with Trigger/AI boundaries.
+- [ ] **FSD model queue (remaining)** — `terminal-logs`, `match-repo-map-nodes`, `repo-map-hover`,
+      `api-keys.utils`, `notification-filters.utils`, `usage-forecast`, `get-health-color`,
+      `stat-delta`, `todo-markers`, `repo-setup-utils`, `repo-workspace-navigation`, `repo-code-view`,
+      `floating-card-stats`, `file-diff`, `analysis-display`, `editor-extensions`, `history-window`,
+      `tool-context`, `magic-link`, `two-factor-code`, `high-five-filters`, `notification-cache`,
+      `settings/model/avatar-utils`.
 
 ## In progress
 
