@@ -28,4 +28,9 @@ describe("safeJsonClone", () => {
     const cloned = safeJsonClone(obj);
     expect(cloned).toEqual({ a: null });
   });
+
+  it("returns undefined for null or undefined input", () => {
+    expect(safeJsonClone(null)).toBeUndefined();
+    expect(safeJsonClone(undefined)).toBeUndefined();
+  });
 });
