@@ -36,7 +36,8 @@ describe("deriveNodeConnections", () => {
     const result = deriveNodeConnections({
       ...base,
       explain: { ...base.explain, nextSuggestedPaths: [] },
-      inspect: { ...base.inspect, relatedPaths: ["src/app.ts"] },
+      inspect: { ...base.inspect, relatedPaths: ["custom-node-id"] },
+      node: { ...NODE, id: "custom-node-id", path: "src/app.ts" },
     });
     expect(result.connections).toEqual([]);
   });
