@@ -104,6 +104,7 @@ was not in the report — it is never estimated.
 | 2026-11-28 | `server/modules/analysis/tasks/handle-task-error.test.ts` | `.../handle-task-error.ts` | 15 | 15 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/handle-task-error-2026-11-28.html`; 4 cases (was 0%, no test). FAILED row + realtime payload, non-Error is not leaked, cleanup failure is logged and no longer blocks the FAILED state. |
 | 2026-11-28 | `server/modules/analysis/tasks/pr-analysis-logger.test.ts` | `.../pr-analysis-logger.ts` | 44 | 44 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/pr-analysis-logger-2026-11-28.html`; 6 cases (was 0%, no test). All twelve log methods: msg, level, phase, token budget, findings/risk, comments, quota warn, webhook identity. |
 | 2026-11-28 | `server/modules/analysis/tasks/writer.tasks.test.ts` | `.../writer.tasks.ts` | 30 | 30 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/writer-tasks-2026-11-28.html`; 7 cases (was 33%). Trigger ids, positional executor arguments, architecture extras, changelog derivation, limiter pass-through. |
+| 2026-11-28 | `features/notifications/model/notification-cache.test.ts` | `.../notification-cache.ts` | 94 | 94 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/notification-cache-2026-11-28.html`; 25 cases (was 25% lines / 3 of 9 functions). Every patch function: per-page matching, deletion filtering, immutable input, missing-data pass-through, unread/read/total arithmetic with clamping. |
 
 ### `context-manager.ts` survivor verdicts (2026-11-24)
 
