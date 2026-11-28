@@ -72,6 +72,21 @@ describe("useLayoutHotkeys", () => {
     expect(mocks.toggleSidebar).not.toHaveBeenCalled();
   });
 
+  it("does not open the command menu on an auto-repeated keydown", () => {
+    renderHook(() => useLayoutHotkeys(), { wrapper });
+
+    pressCtrl("k", { repeat: true });
+
+    expect(mocks.toggle).not.toHaveBeenCalled();
+  });
+
+  it("prevents the browser default for the bound chords", () => {
+    renderHook(() => useLayoutHotkeys(), { wrapper });
+
+    expect(fireEvent.keyDown(document, { code: "KeyB", ctrlKey: true, key: "b" })).toBe(false);
+    expect(fireEvent.keyDown(document, { code: "KeyK", ctrlKey: true, key: "k" })).toBe(false);
+  });
+
   it("fires while an input is focused", () => {
     renderHook(() => useLayoutHotkeys(), { wrapper });
     const input = document.createElement("input");
@@ -89,6 +104,8 @@ describe("useLayoutHotkeys", () => {
     renderHook(() => useLayoutHotkeys(), { wrapper });
     const editor = document.createElement("div");
     editor.contentEditable = "true";
+    // jsdom does not implement isContentEditable, so mirror a browser explicitly.
+    Object.defineProperty(editor, "isContentEditable", { value: true });
     document.body.append(editor);
 
     fireEvent.keyDown(editor, { code: "KeyB", ctrlKey: true, key: "b" });

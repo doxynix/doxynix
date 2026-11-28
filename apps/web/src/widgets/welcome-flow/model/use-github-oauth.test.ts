@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   signIn: vi.fn(),
   toast: { error: vi.fn() },
   track: vi.fn(),
+  useTranslations: vi.fn(),
 }));
 
 vi.mock("@/shared/lib/auth-client", () => ({
@@ -24,7 +25,10 @@ vi.mock("@/shared/lib/posthog-client", () => ({
 }));
 
 vi.mock("next-intl", () => ({
-  useTranslations: () => (key: string) => key,
+  useTranslations: (namespace: string) => {
+    mocks.useTranslations(namespace);
+    return (key: string) => key;
+  },
 }));
 
 vi.mock("sonner", () => ({ toast: mocks.toast }));
@@ -46,6 +50,14 @@ describe("useGithubOAuth", () => {
     mocks.signIn.mockReset();
     mocks.toast.error.mockReset();
     mocks.track.mockReset();
+    mocks.useTranslations.mockReset();
+  });
+
+  it("starts idle and reads the Welcome translation namespace", () => {
+    const { result } = renderHook(() => useGithubOAuth());
+
+    expect(result.current.isLoading).toBe(false);
+    expect(mocks.useTranslations).toHaveBeenCalledWith("Welcome");
   });
 
   it("asks GitHub for a /welcome callback and refreshes the session", async () => {

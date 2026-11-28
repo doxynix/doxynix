@@ -131,6 +131,14 @@ describe("useGlobalActionsHotkeys", () => {
     expect(mocks.onAction).not.toHaveBeenCalled();
   });
 
+  it("still opens the dialog when no onAction callback is provided", async () => {
+    renderHook(() => useGlobalActionsHotkeys(), { wrapper });
+
+    pressCreateRepo();
+
+    await waitFor(() => expect(mocks.setOpen).toHaveBeenCalledWith(true));
+  });
+
   it("unregisters the sequence on unmount", async () => {
     const { unmount } = renderHook(() => useGlobalActionsHotkeys(mocks.onAction), { wrapper });
 

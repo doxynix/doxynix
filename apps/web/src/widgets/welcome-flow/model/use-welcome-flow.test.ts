@@ -23,6 +23,7 @@ const mocks = vi.hoisted(() => ({
   track: vi.fn(),
   updateUser: vi.fn(),
   useQueryState: vi.fn(),
+  useTranslations: vi.fn(),
 }));
 
 vi.mock("@/shared/api/trpc", () => ({
@@ -66,7 +67,10 @@ vi.mock("@/shared/lib/posthog-client", () => ({
 }));
 
 vi.mock("next-intl", () => ({
-  useTranslations: () => (key: string) => key,
+  useTranslations: (namespace: string) => {
+    mocks.useTranslations(namespace);
+    return (key: string) => key;
+  },
 }));
 
 vi.mock("nuqs", () => ({
@@ -149,6 +153,15 @@ describe("useWelcomeFlow", () => {
     mocks.updateUser.mockReset();
     mocks.updateUser.mockResolvedValue({ data: {}, error: null });
     mocks.useQueryState.mockReset();
+    mocks.useTranslations.mockReset();
+  });
+
+  it("starts idle and reads the Welcome translation namespace", () => {
+    const { result } = renderFlow();
+
+    expect(result.current.state.isSaving).toBe(false);
+    expect(result.current.state.isImporting).toBe(false);
+    expect(mocks.useTranslations).toHaveBeenCalledWith("Welcome");
   });
 
   it("starts from the server state with the profile name and intent", () => {
@@ -331,6 +344,24 @@ describe("useWelcomeFlow", () => {
     expect(mocks.complete).toHaveBeenCalledWith({ skipped: true });
     expect(mocks.push).toHaveBeenCalledWith("/dashboard");
     expect(mocks.toast.error).not.toHaveBeenCalled();
+  });
+
+  it("reports saving while the skip request is in flight", async () => {
+    const complete = deferred<{ success: boolean }>();
+    mocks.complete.mockReturnValue(complete.promise);
+    const { result } = renderFlow();
+
+    act(() => {
+      result.current.actions.skip();
+    });
+    expect(result.current.state.isSaving).toBe(true);
+
+    await act(async () => {
+      complete.resolve({ success: true });
+    });
+
+    expect(result.current.state.isSaving).toBe(false);
+    expect(mocks.push).toHaveBeenCalledWith("/dashboard");
   });
 
   it("keeps skipping retryable when completing the onboarding fails", async () => {

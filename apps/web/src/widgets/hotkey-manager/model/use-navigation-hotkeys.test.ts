@@ -62,6 +62,11 @@ describe("resolveNavigationRoute", () => {
     expect(resolveNavigationRoute("x", "KeyC")).toBeNull();
     expect(resolveNavigationRoute("g", "Digit1")).toBeNull();
   });
+
+  it("should ignore non-letter key codes whose tail matches a route letter", () => {
+    expect(resolveNavigationRoute("g", "Help")).toBeNull();
+    expect(processNavigationSequence("g", "Undo")).toEqual({ action: "reset" });
+  });
 });
 
 describe("processNavigationSequence", () => {
@@ -194,6 +199,14 @@ describe("useNavigationHotkeys", () => {
     pressGoTo("KeyR");
 
     expect(mocks.push).toHaveBeenCalledTimes(1);
+  });
+
+  it("still navigates when no onAction callback is provided", () => {
+    renderHook(() => useNavigationHotkeys(), { wrapper });
+
+    pressGoTo("KeyR");
+
+    expect(mocks.push).toHaveBeenCalledWith("/dashboard/repos");
   });
 
   it("unregisters the sequences on unmount", () => {

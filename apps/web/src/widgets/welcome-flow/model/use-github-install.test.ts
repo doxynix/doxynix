@@ -86,6 +86,12 @@ describe("useGithubInstall", () => {
     expect(mocks.getInstallUrl).not.toHaveBeenCalled();
   });
 
+  it("starts with the install action idle", () => {
+    const { result } = renderInstall();
+
+    expect(result.current.isLoading).toBe(false);
+  });
+
   it("redirects to the URL returned by the API", async () => {
     mocks.getInstallUrl.mockResolvedValue(INSTALL_URL);
     const { result } = renderInstall();
@@ -152,6 +158,19 @@ describe("useGithubInstall", () => {
     expect(mocks.assign).not.toHaveBeenCalled();
     expect(mocks.toast.error).toHaveBeenCalledTimes(1);
     expect(mocks.errorMessage).toHaveBeenCalledTimes(1);
+    expect(mocks.track).toHaveBeenCalledWith("github_app_install_failed");
+  });
+
+  it("does not navigate when the API resolves a null URL", async () => {
+    mocks.getInstallUrl.mockResolvedValue(null);
+    const { result } = renderInstall();
+
+    await act(async () => {
+      result.current.install();
+    });
+
+    expect(mocks.assign).not.toHaveBeenCalled();
+    expect(mocks.toast.error).toHaveBeenCalledTimes(1);
     expect(mocks.track).toHaveBeenCalledWith("github_app_install_failed");
   });
 

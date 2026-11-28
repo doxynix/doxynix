@@ -519,8 +519,12 @@ survived/no-cov, MSI and where the report lives. A row without a saved report is
       96.88, `use-panel-layout` 92.59, `use-appearance-preferences` 92.16, `use-copy-to-clipboard`
       88.37, `use-mounted` 83.33, `use-modifier-key` 71.43, `use-mobile` 100. Every remaining survivor
       is classified as an equivalent/unreachable in `mutation-runs.md`.
-- [ ] **Hooks lane — widgets (running)** — `hotkey-manager` ×4 and `welcome-flow` ×3 survivors are
-      being classified; the re-run is the next single Stryker campaign batch.
+- [x] **Hooks lane — widgets** — 6 suites, 71 → 81 cases; `use-layout-hotkeys` and
+      `use-github-oauth` at 100%, `use-welcome-flow` 95.00, `use-github-install` 84.00,
+      `use-navigation-hotkeys` 80.70, `use-actions-hotkeys` 79.17 (`use-overlay-hotkey-scope` 100
+      from the first run). Real gaps found: optional `onAction` crash, `"Key"` prefix, repeat guard,
+      initial idle flags, null install URL. Remaining survivors are equivalents/dead guards in
+      `mutation-runs.md`.
 - [ ] **Next: `analysis/tasks`** — `analyze-file`, `document-file`, `handle-task-error`,
       `pr-analysis-logger`, `writer.tasks`, plus `analyze-repo`/`analyze-pr`/`generate-fix` branches:
       unit with Trigger/AI boundaries (subagent running).

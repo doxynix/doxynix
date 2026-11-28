@@ -92,6 +92,13 @@ was not in the report — it is never estimated.
 | 2026-11-28 | `shared/lib/hooks/use-can-hover.test.ts` | `.../use-can-hover.ts` | 10 | 10 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/use-can-hover-h2-2026-11-28.html`; 5 cases. 80.00% → 100% (query-sensitive `matchMedia` stub pins the exact query in both subscribe and snapshot). |
 | 2026-11-28 | `shared/lib/hooks/use-mounted.test.ts` | `.../use-mounted.ts` | 6 | 5 | 1 | 0 | 83.33% | `apps/web/reports/testing/mutation/use-mounted-hooks-2026-11-28.html`; 3 cases. Unchanged; 1 equivalent (no-op subscribe returning `undefined`). |
 | 2026-11-28 | `shared/lib/hooks/use-appearance-preferences.test.ts` | `.../use-appearance-preferences.ts` | 51 | 47 | 4 | 0 | 92.16% | `apps/web/reports/testing/mutation/use-appearance-preferences-h2-2026-11-28.html`; 13 cases. 68.63% → 92.16%: theme-transition branch, hydrate-once guard, `publishCodeTheme` on a storage event, unrelated key with a different stored value, SSR `useCodeTheme`. 4 equivalents: unsubscribe from the listener set is unobservable after unmount, and the two `[]` deps arrays compare equal element-wise. |
+| 2026-11-28 | `widgets/hotkey-manager/model/use-layout-hotkeys.test.ts` | `.../use-layout-hotkeys.ts` | 15 | 15 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/use-layout-hotkeys-h2-2026-11-28.html`; 10 cases. 73.33% → 100%: repeat guard on the command menu, `preventDefault`, and `isContentEditable` (jsdom does not implement it, so the case defines it). |
+| 2026-11-28 | `widgets/hotkey-manager/model/use-actions-hotkeys.test.ts` | `.../use-actions-hotkeys.ts` | 48 | 38 | 8 | 1 | 79.17% | `apps/web/reports/testing/mutation/use-actions-hotkeys-h2-2026-11-28.html`; 13 cases. 77.08% → 79.17%: optional `onAction` (production calls the hook with no argument). Remaining: 7 dead/never-null guards, `join` with one entry, `stopPropagation` with no consumer, inert `preventDefault`, the unreachable block at `54:65`, and one module-init RuntimeError. |
+| 2026-11-28 | `widgets/hotkey-manager/model/use-navigation-hotkeys.test.ts` | `.../use-navigation-hotkeys.ts` | 57 | 46 | 8 | 2 | 80.70% | `apps/web/reports/testing/mutation/use-navigation-hotkeys-h2-2026-11-28.html`; 18 cases. 77.19% → 80.70%: optional `onAction`, and `"Key"` prefix (real codes like `Help`/`Undo` have matching tails). Remaining: route-table guards that are equivalent for the current `SHORTCUTS`, dead null guards, inert `preventDefault`, two no-coverage blocks, one RuntimeError. |
+| 2026-11-28 | `widgets/welcome-flow/model/use-github-install.test.ts` | `.../use-github-install.ts` | 25 | 21 | 1 | 3 | 84.00% | `apps/web/reports/testing/mutation/use-github-install-h2-2026-11-28.html`; 8 cases. 72.00% → 84.00%: initial idle state, null URL must error instead of `assign(null)`. Remaining: the `error != null` clause is equivalent at this boundary; the `.catch` body is unreachable because TanStack `refetch()` resolves failures into `{ data, error }`. |
+| 2026-11-28 | `widgets/welcome-flow/model/use-github-oauth.test.ts` | `.../use-github-oauth.ts` | 23 | 23 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/use-github-oauth-h2-2026-11-28.html`; 5 cases. 91.30% → 100%: the `Welcome` namespace and initial idle state. |
+| 2026-11-28 | `widgets/welcome-flow/model/use-welcome-flow.test.ts` | `.../use-welcome-flow.ts` | 120 | 114 | 5 | 1 | 95.00% | `apps/web/reports/testing/mutation/use-welcome-flow-h2-2026-11-28.html`; 27 cases. 91.67% → 95.00%: `Welcome` namespace, initial `isSaving`/`isImporting`, and saving during skip. Remaining: `owner == null` is dead (`split` never yields null), the StrictMode dedupe ref/`[]` deps are not observable in one mount, and the `?error=` effect only matters for a client-side producer that does not exist yet. |
+| 2026-11-28 | `widgets/hotkey-manager/model/use-overlay-hotkey-scope.test.ts` | `.../use-overlay-hotkey-scope.ts` | 22 | 18 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/use-overlay-hotkey-scope-hooks-2026-11-28.html`; 9 cases. 4 timeouts count as detected by Stryker; no survivors. |
 
 ### `context-manager.ts` survivor verdicts (2026-11-24)
 
@@ -545,6 +552,25 @@ no-coverage and 2 runtime errors. The shared half was classified and re-run:
   equal to itself), no-op `subscribe` returning `undefined`, `setResult` key guards making a late
   publish unobservable, `JSON.parse(null) === null`, and the catch-path `clearResetTimer` being
   redundant with the pre-await clear.
+
+### Widget hooks — `hotkey-manager`, `welcome-flow` (2026-11-28)
+
+Second half of the hook sweep, re-run after classification:
+
+- **Killed**: optional `onAction` in both hotkey hooks (production calls them with no argument, so the
+  `.call` mutant was a real crash), the `"Key"` code prefix in navigation (real `KeyboardEvent.code`
+  values such as `Help`/`Undo` have route-letter tails), the repeat guard on `mod+k`, `preventDefault`
+  on the bound chords, `isContentEditable` (jsdom needs `isContentEditable` defined to observe it),
+  initial idle flags in `use-github-install`/`use-github-oauth`/`use-welcome-flow`, the null-URL
+  failure in install, both translation namespaces, and saving during skip.
+- **Equivalents/unreachable**: never-null guards on constant sequences, `join(",")` with one entry,
+  `stopPropagation` with no consumer above `document`, inert `preventDefault` outside forms, dead
+  `owner == null` (`split` never yields null), the StrictMode dedupe ref and `[]` deps (unobservable in
+  one mount), route-table conjuncts that always agree for the current `SHORTCUTS`, and the install
+  `.catch` that TanStack `refetch()` never reaches because it resolves failures into `{ data, error }`.
+- **Observed, not fixed**: the install `.catch` is effectively dead for network failures, and the
+  welcome `?error=` effect reads `error` with `[]` deps — it works only because the error arrives via a
+  full-page server redirect before mount.
 
 ## How to add a row
 
