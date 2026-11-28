@@ -6,9 +6,9 @@ hunted. A test exists only if it can fail for the reason its name states.
 
 ## Where we are (2026-11-28)
 
-- 349 unit files / 3843 tests; 41 integration files / 245 tests.
-- Unit coverage 71.31% lines / 69.50% branches, read as the **union** with integration.
-- Mutation ledger: 58 scoped campaigns; M1 closed, M2 at 24/78 with the stop rule applied to the
+- 347 unit files / 3873 tests; 41 integration files / 245 tests.
+- Unit coverage 71.57% lines / 69.73% branches, read as the **union** with integration.
+- Mutation ledger: 67 scoped campaigns; M1 closed, M2 at 33/78 with the stop rule applied to the
   remaining data/formatting/visual helpers. Every survivor is classified.
 - Persistence debt closed with three real-Postgres tests; U1 RTL/hook depth and P4 motion gates done.
 - E1/V1 specs are written; execution is blocked on Doppler secrets (`GITHUB_APP_PRIVATE_KEY`), with a

@@ -68,6 +68,15 @@ was not in the report — it is never estimated.
 | 2026-11-28 | `shared/lib/comment-to-finding.test.ts` | `shared/lib/comment-to-finding.ts` | 5 | 5 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/comment-to-finding-b17-2026-11-28.html`; 3 cases (already 100%, unchanged). |
 | 2026-11-28 | `shared/lib/metadata.test.ts` | `shared/lib/metadata.ts` | 50 | 50 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/metadata-b17-2026-11-28.html`; 16 cases (12 before). Baseline 56.00% (28 killed / 6 survived / 16 no-cov) → 100%. |
 | 2026-11-28 | `shared/lib/docs-search.test.ts` | `shared/lib/docs-search.ts` | 2 | 2 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/docs-search-b17-2026-11-28.html`; 1 case (file had no test). Baseline 0% → 100%. |
+| 2026-11-28 | `shared/lib/number-utils.test.ts` | `shared/lib/number-utils.ts` | 12 | 9 | 3 | 0 | 75.00% | `apps/web/reports/testing/mutation/number-utils-b18-2026-11-28.html`; 1 case. 3 equivalent dead guards (subsumed by `Number.isInteger`). |
+| 2026-11-28 | `shared/lib/avatar-utils.test.ts` | `shared/lib/avatar-utils.ts` | 47 | 45 | 2 | 0 | 95.74% | `apps/web/reports/testing/mutation/avatar-utils-b18-2026-11-28.html`; 10 cases. 80.85% → 95.74%; 2 equivalent allowlist entries. |
+| 2026-11-28 | `shared/lib/get-initials.test.ts` | `shared/lib/get-initials.ts` | 30 | 27 | 2 | 1 | 90.00% | `apps/web/reports/testing/mutation/get-initials-b18-2026-11-28.html`; 15 cases (12 before). 83.33% → 90%; 2 equivalent + 1 unreachable. |
+| 2026-11-28 | `shared/lib/cn.test.ts` | `shared/lib/cn.ts` | 1 | 1 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/cn-b18-2026-11-28.html`; 1 case. |
+| 2026-11-28 | `shared/lib/github-url.test.ts` | `shared/lib/github-url.ts` | 67 | 58 | 9 | 0 | 86.57% | `apps/web/reports/testing/mutation/github-url-b18-2026-11-28.html`; 5 cases. 76.12% → 86.57%; 9 equivalents — see the UX-only host note below. |
+| 2026-11-28 | `shared/lib/scroll.test.ts` | `shared/lib/scroll.ts` | 68 | 67 | 1 | 0 | 98.53% | `apps/web/reports/testing/mutation/scroll-b18-2026-11-28.html`; 16 cases (6 before). 33.82% → 98.53%; 1 equivalent (`<=` at t=0.5). |
+| 2026-11-28 | `shared/lib/search-params.test.ts` | `shared/lib/search-params.ts` | 2 | 2 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/search-params-b18-2026-11-28.html`; 3 cases (file had no test). |
+| 2026-11-28 | `shared/lib/url-state.test.ts` | `shared/lib/url-state.ts` | 39 | 39 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/url-state-b18-2026-11-28.html`; 16 cases (8 before). 71.79% → 100%. |
+| 2026-11-28 | `shared/lib/workspace-cookie.test.ts` | `shared/lib/workspace-cookie.ts` | 42 | 42 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/workspace-cookie-b18-2026-11-28.html`; 10 cases (file had no test). Source fixed (decode) + empty/malformed cases added. |
 
 ### `context-manager.ts` survivor verdicts (2026-11-24)
 
@@ -452,6 +461,24 @@ pins the source + `{ language: "english" }`. `comment-to-finding` was already 10
 No survivors in any of the three. Red proofs: path branch dropped, `robots` flipped to index/follow,
 `x-default` pointed at the active locale instead of `DEFAULT_LOCALE`, `openGraph.url` emptied, and the
 stemming language changed.
+
+### `shared/lib` presentation and browser helpers (2026-11-28)
+
+M2 batch 8. `scroll`, `url-state`, `workspace-cookie` and `search-params` were the real gaps (33.82%
+and 71.79%, two untested); `github-url` and `avatar-utils` improved on equivalents; `cn` is a
+one-liner. Two product issues were measured:
+
+- **Fixed**: `workspace-cookie` wrote `encodeURIComponent(id)` but read the raw slice, so a non-UUID
+  value round-tripped as `a%20b`. The reader now decodes, treats an empty value as absent, and falls
+  back to the raw value on malformed percent-encoding. 42/42 mutants.
+- **Not changed**: `github-url` accepts `github.com.evil.com` / `github.io` because
+  `host.startsWith("github.")` also carries enterprise hosts (`github.mycorp.com`). It is a
+  UI-only enable-check in `create-repo-dialog`, not an authorization gate, and its test deliberately
+  encodes enterprise support; recorded as a smell rather than patched.
+
+Remaining survivors: `number-utils` dead guards (subsumed by `Number.isInteger`), two redundant
+`vercel-storage` allowlist entries, `get-initials` unreachable guards, nine `github-url` redundant
+guards, and one `scroll` boundary (`<` vs `<=` at exactly 0.5) — all equivalent.
 
 ## How to add a row
 

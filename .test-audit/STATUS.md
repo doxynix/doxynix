@@ -93,12 +93,12 @@ Coverage is a map, not a target. There is no threshold, and none will be added.
 
 | Metric | Value |
 | --- | --- |
-| Unit (`apps/web`) | 349 files / 3843 tests green |
+| Unit (`apps/web`) | 347 files / 3873 tests green |
 | Integration | 41 files / 245 tests green (serial) |
 | `packages/cli` / `packages/shared` | 42 / 289 · 4 / 17 green |
 | Ledger | 80 FIXED · 0 CONFIRMED · 1 UNVERIFIED · 2 REFUTED |
-| Coverage (unit only) | 71.31% lines · 69.50% branches (statements 71.19%, functions 67.57%) |
-| Branch-untouched files (unit only) | 83 (union with integration not recomputed) |
+| Coverage (unit only) | 71.57% lines · 69.73% branches (statements 71.46%, functions 67.81%) |
+| Branch-untouched files (unit only) | 82 (union with integration not recomputed) |
 | Stryker (size-format) | 92.31% MSI (2 equivalent survivors) |
 | Stryker (context-manager) | 96.42% MSI (9 equivalent + 2 unreachable survivors documented) |
 | Stryker (pr-webhook-handler) | 76.85% MSI (20 unasserted diagnostic logs + 5 equivalent/unreachable documented) |
@@ -153,6 +153,15 @@ Coverage is a map, not a target. There is no threshold, and none will be added.
 | Stryker (comment-to-finding) | 100.00% MSI (5 killed / 0 survived / 0 no-cov; already 100) |
 | Stryker (metadata) | 100.00% MSI (50 killed / 0 survived / 0 no-cov; 56.00 → 100) |
 | Stryker (docs-search) | 100.00% MSI (2 killed / 0 survived / 0 no-cov; 0 → 100, file was untested) |
+| Stryker (number-utils) | 75.00% MSI (9 killed / 3 survived; 3 equivalent dead guards) |
+| Stryker (avatar-utils) | 95.74% MSI (45 killed / 2 survived; 2 equivalent allowlist entries; 80.85 → 95.74) |
+| Stryker (get-initials) | 90.00% MSI (27 killed / 2 survived / 1 no-cov; equivalents/unreachable; 83.33 → 90) |
+| Stryker (cn) | 100.00% MSI (1 killed) |
+| Stryker (github-url) | 86.57% MSI (58 killed / 9 survived; equivalents, UX-only validator; 76.12 → 86.57) |
+| Stryker (scroll) | 98.53% MSI (67 killed / 1 survived; boundary equivalent; 33.82 → 98.53) |
+| Stryker (search-params) | 100.00% MSI (2 killed; was untested) |
+| Stryker (url-state) | 100.00% MSI (39 killed; 71.79 → 100) |
+| Stryker (workspace-cookie) | 100.00% MSI (42 killed; decode fix + empty/malformed cases; was untested) |
 | Placement scan | 430 files: 368 OK, 23 source-grep, 20 db-arg, 16 heavy-mock, 1 real-db |
 
 ## Plan
@@ -485,6 +494,16 @@ survived/no-cov, MSI and where the report lives. A row without a saved report is
       `safe-redirect` 96.15 → 100, `comment-to-finding` 100, `metadata` 56 → 100, `docs-search`
       0 → 100. Reports `*-b16`, `*-b17`.
 
+- [x] **M2 batch 8** — shared/lib presentation surface: `scroll` 33.82 → 98.53, `url-state` 71.79 →
+      100, `search-params` 0 → 100, `workspace-cookie` 0 → 100 (and **decode bug fixed**: it wrote
+      `encodeURIComponent` and read the raw slice), `github-url` 76.12 → 86.57, `avatar-utils` 80.85 →
+      95.74, `get-initials` 83.33 → 90, `number-utils` 75 (dead guards), `cn` 100. Reports `*-b18`.
+- [x] **Router test cleanup** — deleted the four duplicated sub-router surface snapshots; rewrote
+      `analysis.router.test.ts` as composition invariants (no procedure lost/shadowed, no nested
+      namespace, flat `appRouter.analysis` mount). Kept `workspace.router.test.ts` (no local upgrade
+      mutation + positive control). `github-url` host confusion kept and documented: it is a UI-only
+      enable-check, and the test deliberately supports enterprise `github.mycorp.com`.
+
 ## In progress
 
 - [ ] **M2 queue (3 files per batch, serial mutation lane)** — 25/25 `.service.ts` done; 10/78
@@ -497,9 +516,12 @@ survived/no-cov, MSI and where the report lives. A row without a saved report is
       6. ~~`shared/lib/proxy-routing`, `public-routes`, `safe-redirect`~~ — done, committed
       7. ~~`shared/lib/comment-to-finding`, `docs-search`, `metadata`~~ — done, committed
       8. ~~hooks via RTL/jsdom~~ — done (6 hooks, 41 cases, 18 red proofs)
-      **Stop rule applied**: the remaining 54 `shared/lib` files are data/formatting/presentational
-      helpers (`cn`, `number-utils`, `avatar-utils`, mermaid/preprocess, marketing visuals, etc.)
-      where mutants are equivalents or the truth is visual (V1/E1). Recorded, not chased.
+      9. ~~remaining `shared/lib` batch (`number-utils`, `avatar-utils`, `get-initials`, `cn`,
+         `github-url`, `scroll`, `search-params`, `url-state`, `workspace-cookie`)~~ — done,
+         committed; `workspace-cookie` decode bug fixed, 42/42
+      **Stop rule applied**: the remaining `shared/lib` files are data/formatting/presentational
+      helpers and marketing visuals where mutants are equivalents or the truth is visual (V1/E1).
+      Recorded, not chased.
       Skip as data/dead: `constants`, `next.types`, `language-metadata`, `theme-transition`,
       `sitemap.utils`.
       **Stop rule**: a batch that yields only equivalents or dead code is recorded and the area is
@@ -517,9 +539,9 @@ survived/no-cov, MSI and where the report lives. A row without a saved report is
 
 ## Release prep (nothing committed)
 
-Gates after the last change: `bun run validate` **7/7 tasks green** (unit 349/3843, type-check 0, lint 0
+Gates after the last change: `bun run validate` **7/7 tasks green** (unit 347/3873, type-check 0, lint 0
 errors, `check:styles` OK, i18n 25 pre-existing warnings, `arch:check` 0 violations / 4 known ignored),
-`format:check` green, coverage 71.31% lines / 69.50% branches, `@ts-nocheck` 0, `.stryker-tmp` absent,
+`format:check` green, coverage 71.57% lines / 69.73% branches, `@ts-nocheck` 0, `.stryker-tmp` absent,
 Playwright artifacts removed. Integration was run after the debt work: **41 files / 245 tests green**.
 
 E2E remains **UNVERIFIED**, now with measured evidence: `playwright.config.ts` allows a 15-minute
