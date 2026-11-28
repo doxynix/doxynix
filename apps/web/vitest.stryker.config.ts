@@ -1,6 +1,6 @@
 import { mergeConfig } from "vitest/config";
 
-import baseConfig from "./vitest.config";
+import baseConfig from "./vitest.config.ts";
 
 const config = mergeConfig(baseConfig, {
   test: {
