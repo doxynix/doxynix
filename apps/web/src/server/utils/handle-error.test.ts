@@ -2,6 +2,7 @@ import { PrismaClientKnownRequestError } from "@prisma/client/runtime/library";
 import { TRPCError } from "@trpc/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { AppError } from "@/server/core/api-error";
 import { handlePrismaError, toOctokitTrpcError } from "@/server/utils/handle-error";
 
 type KnownErrorOptions = {
@@ -242,6 +243,21 @@ describe("handlePrismaError", () => {
       msg: "Unknown Prisma Error:",
     });
   });
+
+  // breaks when: the `kind === "prisma"` guard is dropped and every unexpected AppError is logged
+  it("does not label an unexpected app error as an unhandled Prisma code", () => {
+    const error = new AppError({
+      code: "INTERNAL_SERVER_ERROR",
+      publicMessage: "Mapping failed",
+      unexpected: true,
+    });
+
+    const trpcError = captureTrpcError(() => handlePrismaError(error));
+
+    expect(trpcError.code).toBe("INTERNAL_SERVER_ERROR");
+    expect(trpcError.message).toBe("Mapping failed");
+    expect(loggerState.error).not.toHaveBeenCalled();
+  });
 });
 
 describe("toOctokitTrpcError", () => {
@@ -281,6 +297,15 @@ describe("toOctokitTrpcError", () => {
 
   it("should return undefined for non-octokit errors", () => {
     const trpcError = toOctokitTrpcError(new Error("boom"));
+
+    expect(trpcError).toBeUndefined();
+  });
+
+  // breaks when: the `kind !== "octokit"` guard is dropped, re-wrapping a normalized tRPC failure
+  it("leaves an already-normalized tRPC failure to the caller instead of re-wrapping it", () => {
+    const trpcError = toOctokitTrpcError(
+      new TRPCError({ code: "BAD_REQUEST", message: "Original" }),
+    );
 
     expect(trpcError).toBeUndefined();
   });

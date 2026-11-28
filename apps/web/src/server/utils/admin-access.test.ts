@@ -1,5 +1,5 @@
 import type { TRPCError } from "@trpc/server";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { assertAdminSecondFactor, assertAdminTotpCode, assertNotBanned } from "./admin-access";
 
@@ -48,6 +48,10 @@ describe("assertNotBanned", () => {
   const past = new Date(Date.now() - 60_000);
   const future = new Date(Date.now() + 60_000);
 
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("lets an unbanned caller through", () => {
     expect(() => assertNotBanned({ banned: false })).not.toThrow();
     expect(() => assertNotBanned({ banned: null })).not.toThrow();
@@ -67,6 +71,24 @@ describe("assertNotBanned", () => {
 
   it("lets a caller through once the ban has run out", () => {
     expect(() => assertNotBanned({ banExpires: past, banned: true })).not.toThrow();
+  });
+
+  // breaks when: a null expiry is coerced with `new Date(null)` into 1970 and read as an expired ban
+  it("treats a ban with no expiry as permanent instead of an epoch-expired ban", () => {
+    expect(captureBanError({ banExpires: null, banned: true }).code).toBe("FORBIDDEN");
+  });
+
+  // breaks when: the expiry comparison drops the inclusive `<=` for `<`
+  it("lets a caller through at the exact instant the ban expires", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-03-01T00:00:00.000Z"));
+
+    expect(() =>
+      assertNotBanned({ banExpires: new Date("2026-03-01T00:00:00.000Z"), banned: true }),
+    ).not.toThrow();
+    expect(
+      captureBanError({ banExpires: new Date("2026-03-01T00:00:00.001Z"), banned: true }).code,
+    ).toBe("FORBIDDEN");
   });
 
   it("treats an unparsable expiry as still banned rather than as a free pass", () => {
@@ -108,9 +130,12 @@ describe("assertAdminTotpCode", () => {
     const error = captureTotpError({ code: "   ", twoFactorEnabled: true });
 
     expect(error.code).toBe("BAD_REQUEST");
+    // The prompt says a code is missing, rather than blaming the six-digit format.
+    expect(error.message).toContain("Confirm this action");
   });
 
   it("refuses a code that is not six digits instead of sending it to better-auth", () => {
+    expect(captureTotpError({ code: "12345", twoFactorEnabled: true }).code).toBe("BAD_REQUEST");
     expect(captureTotpError({ code: "12345", twoFactorEnabled: true }).message).toContain(
       "six digits",
     );
