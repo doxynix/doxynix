@@ -10,8 +10,17 @@ export function getWorkspaceCookie(): string | undefined {
 
   const prefix = `${WS_COOKIE}=`;
   const match = document.cookie.split("; ").find((cookie) => cookie.startsWith(prefix));
+  const raw = match?.slice(prefix.length);
 
-  return match?.slice(prefix.length);
+  if (raw == null || raw === "") {
+    return undefined;
+  }
+
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
 }
 
 export function setWorkspaceCookie(workspaceId: string): void {
