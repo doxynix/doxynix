@@ -420,7 +420,7 @@ export const auth = betterAuth({
           const t = await getTranslations({ locale: authLocale, namespace: "Auth" });
           const html = await render(createElement(AuthEmail, { host, t, url }));
 
-          await resend.emails.send({
+          const { error: sendError } = await resend.emails.send({
             from: "Doxynix Auth <auth@doxynix.space>",
             html,
             replyTo: "support@doxynix.space",
@@ -431,6 +431,10 @@ export const auth = betterAuth({
             tags: [{ name: "category", value: "authentication" }],
             to: cleanEmail,
           });
+
+          if (sendError != null) {
+            throw new Error(sendError.message);
+          }
 
           appLogger.info({
             email: maskEmail(cleanEmail),
