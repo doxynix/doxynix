@@ -154,6 +154,9 @@ was not in the report — it is never estimated.
 | 2026-11-30 | `app/api/docs-chat/route.test.ts` | `.../docs-chat/route.ts` | 100 | 83 | 13 | 4 | 83.00% | `apps/web/reports/testing/mutation/docs-chat-route-2026-11-30.html`; 19 cases (was 0%). Schema/limits, per-IP + global limiter, model wiring, SSE frames, stream-error masking. |
 | 2026-11-30 | `app/api/status/route.test.ts` | `.../status/route.ts` | 40 | 38 | 2 | 0 | 95.00% | `apps/web/reports/testing/mutation/status-route-2026-11-30.html`; 10 cases (was 0%). Fix: fetch rejection and non-JSON 200 now answer `200 {"status":"unknown"}` instead of 500. |
 | 2026-11-30 | `app/api/mcp/route.test.ts` | `.../mcp/route.ts` | 48 | 41 | 7 | 0 | 85.42% | `apps/web/reports/testing/mutation/mcp-route-2026-11-30.html`; 18 cases (was 0%). Auth through the real transport, tool registry/dispatch, JSON-RPC errors. Fix: a CLI-only key now gets `403 insufficient_scope` instead of `401 invalid_token`. |
+| 2026-11-30 | `shared/lib/image-compression.test.ts` | `.../image-compression.ts` | 93 | 71 | 7 | 2 | 90.32% | `apps/web/reports/testing/mutation/image-compression-2026-11-30.html`; 21 cases. Fix: the decoded bitmap is released on failure paths too. 13 timeouts count as detected (retry-loop mutants). |
+| 2026-11-30 | `shared/lib/file-saver.test.ts` | `.../file-saver.ts` | 13 | 13 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/file-saver-2026-11-30.html`; 5 cases. Anchor/URL lifecycle and deferred revoke. |
+| 2026-11-30 | `shared/lib/mermaid-render.test.ts` | `.../mermaid-render.ts` | 63 | 58 | 5 | 0 | 92.06% | `apps/web/reports/testing/mutation/mermaid-render-2026-11-30.html`; 16 cases. Fixes: `look: neo` is forwarded; `flowchart.curve` is no longer dropped. Survivors: config default literals. |
 
 ### `context-manager.ts` survivor verdicts (2026-11-24)
 
@@ -773,6 +776,20 @@ one identity test instead of invented behaviour. Fixes:
   corrected in `content/docs/integrations/mcp.mdx`.
 - The `ctxForRequest` URL test hardcoded `/` and failed when `NEXT_PUBLIC_TRPC_PREFIX` was set; it now
   derives the expectation from `TRPC_PREFIX` (verified with and without `/api/trpc`).
+
+### Browser utilities (2026-11-30)
+
+`image-compression` 90.32% (13 retry-loop timeouts count as detected), `file-saver` 100%,
+`mermaid-render` 92.06%; `mermaid-themes` is a data map with no mutants. Fixes:
+
+- `image-compression` leaked the decoded `ImageBitmap` whenever the canvas context was missing or the
+  encoder failed or returned `null`; release now happens in a `finally`.
+- `mermaid-render` silently downgraded `look: "neo"` to `classic`, and dropped `flowchart.curve`
+  entirely. Both are forwarded now.
+
+Recorded: `mermaid-themes` is typed `Record<string, …>`, so a typo in a custom theme resolves to
+`undefined` and renders the bare `base` theme instead of failing; render keys rely on `Date.now()`
+alone, so two renders of the same id in one millisecond collide (low severity).
 
 ## How to add a row
 
