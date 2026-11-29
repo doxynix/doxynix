@@ -59,7 +59,7 @@ Generated 2026-11-29 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/features/repo-map/model/use-parent-groups.test.ts` | `apps/web/src/features/repo-map/model/use-parent-groups.ts` | 10 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/features/repo-map/model/use-repo-map-hotkeys.test.ts` | `apps/web/src/features/repo-map/model/use-repo-map-hotkeys.ts` | 4 | 56.0% | 70.0% | N/A (not run) | N/A
 | `apps/web/src/features/repo-pulls/model/pr-details.test.ts` | `apps/web/src/features/repo-pulls/model/pr-details.ts` | 6 | 100.0% | 100.0% | 38 / 0 / 0 | 38 total
-| `apps/web/src/features/repo-pulls/model/use-pr-details.test.ts` | `apps/web/src/features/repo-pulls/model/use-pr-details.ts` | 17 | 97.3% | 87.5% | 79 / 7 / 1 | 87 total
+| `apps/web/src/features/repo-pulls/model/use-pr-details.test.ts` | `apps/web/src/features/repo-pulls/model/use-pr-details.ts` | 18 | 100.0% | 90.6% | 79 / 7 / 1 | 87 total
 | `apps/web/src/features/repo-setup/model/analysis-display.test.ts` | `apps/web/src/features/repo-setup/model/analysis-display.ts` | 9 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/features/repo-setup/model/analysis-payload.test.ts` | `apps/web/src/features/repo-setup/model/analysis-payload.ts` | 3 | 100.0% | 100.0% | 14 / 0 / 0 | 14 total
 | `apps/web/src/features/repo-setup/model/realtime-parsers.test.ts` | `apps/web/src/features/repo-setup/model/realtime-parsers.ts` | 7 | N/A | N/A | 4 / 0 / 0 | 4 total
@@ -170,18 +170,25 @@ Generated 2026-11-29 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/modules/analysis/engine/core/symbol-index.test.ts` | `apps/web/src/server/modules/analysis/engine/core/symbol-index.ts` | 1 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/engine/extractors/language-signals.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/language-signals.ts` | 4 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/engine/extractors/openapi-inventory.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/openapi-inventory.ts` | 2 | 86.4% | 70.6% | N/A (not run) | N/A
-| `apps/web/src/server/modules/analysis/engine/extractors/queries/c-family.test.ts` | — | 4 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/extractors/queries/bash.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/queries/bash.ts` | 4 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/extractors/queries/c-family.test.ts` | — | 6 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/engine/extractors/queries/captures.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/queries/captures.ts` | 1 | 100.0% | 100.0% | N/A (not run) | N/A
-| `apps/web/src/server/modules/analysis/engine/extractors/queries/csharp.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/queries/csharp.ts` | 3 | 33.3% | 0.0% | N/A (not run) | N/A
-| `apps/web/src/server/modules/analysis/engine/extractors/queries/go.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/queries/go.ts` | 1 | 62.5% | 50.0% | N/A (not run) | N/A
-| `apps/web/src/server/modules/analysis/engine/extractors/queries/java.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/queries/java.ts` | 3 | 33.3% | 0.0% | N/A (not run) | N/A
-| `apps/web/src/server/modules/analysis/engine/extractors/queries/javascript.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/queries/javascript.ts` | 1 | 45.5% | 0.0% | N/A (not run) | N/A
-| `apps/web/src/server/modules/analysis/engine/extractors/queries/php.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/queries/php.ts` | 3 | 66.7% | 0.0% | N/A (not run) | N/A
-| `apps/web/src/server/modules/analysis/engine/extractors/queries/python.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/queries/python.ts` | 1 | 11.1% | 0.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/extractors/queries/csharp.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/queries/csharp.ts` | 6 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/extractors/queries/go.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/queries/go.ts` | 6 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/extractors/queries/index.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/queries/index.ts` | 4 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/extractors/queries/java.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/queries/java.ts` | 6 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/extractors/queries/javascript.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/queries/javascript.ts` | 5 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/extractors/queries/lua.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/queries/lua.ts` | 4 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/extractors/queries/objc.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/queries/objc.ts` | 4 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/extractors/queries/php.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/queries/php.ts` | 10 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/extractors/queries/python.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/queries/python.ts` | 5 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/engine/extractors/queries/remaining.test.ts` | — | 9 | N/A | N/A | N/A (not run) | N/A
-| `apps/web/src/server/modules/analysis/engine/extractors/queries/rust.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/queries/rust.ts` | 3 | 33.3% | 100.0% | N/A (not run) | N/A
-| `apps/web/src/server/modules/analysis/engine/extractors/queries/typescript.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/queries/typescript.ts` | 1 | 100.0% | 100.0% | N/A (not run) | N/A
-| `apps/web/src/server/modules/analysis/engine/extractors/query-signals.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/query-signals.ts` | 13 | 96.2% | 79.4% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/extractors/queries/ruby.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/queries/ruby.ts` | 4 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/extractors/queries/rust.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/queries/rust.ts` | 5 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/extractors/queries/swift.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/queries/swift.ts` | 4 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/extractors/queries/test-utils.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/queries/test-utils.ts` | 2 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/extractors/queries/typescript.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/queries/typescript.ts` | 4 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/extractors/query-signals.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/query-signals.ts` | 13 | 96.2% | 80.4% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/engine/extractors/regex-signal-specs.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/regex-signal-specs.ts` | 33 | 84.6% | 77.8% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/engine/extractors/regex-signals.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/regex-signals.ts` | 26 | 96.5% | 74.3% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/engine/extractors/security-signals.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/security-signals.ts` | 2 | 84.6% | 50.0% | N/A (not run) | N/A
@@ -357,7 +364,7 @@ Generated 2026-11-29 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/shared/lib/docs-integrity.test.ts` | — | 4 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/shared/lib/docs-metadata.test.ts` | `apps/web/src/shared/lib/docs-metadata.ts` | 4 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/shared/lib/docs-search.test.ts` | `apps/web/src/shared/lib/docs-search.ts` | 1 | 100.0% | 100.0% | 2 / 0 / 0 | 2 total
-| `apps/web/src/shared/lib/file-saver.test.ts` | `apps/web/src/shared/lib/file-saver.ts` | 1 | 16.7% | 50.0% | N/A (not run) | N/A
+| `apps/web/src/shared/lib/file-saver.test.ts` | `apps/web/src/shared/lib/file-saver.ts` | 5 | 100.0% | 100.0% | 13 / 0 / 0 | 13 total
 | `apps/web/src/shared/lib/get-initials.test.ts` | `apps/web/src/shared/lib/get-initials.ts` | 15 | 92.8% | 90.9% | 27 / 2 / 1 | 30 total
 | `apps/web/src/shared/lib/github-url.test.ts` | `apps/web/src/shared/lib/github-url.ts` | 5 | 100.0% | 100.0% | 58 / 9 / 0 | 67 total
 | `apps/web/src/shared/lib/hooks/use-appearance-preferences.test.ts` | `apps/web/src/shared/lib/hooks/use-appearance-preferences.ts` | 13 | 100.0% | 100.0% | 47 / 4 / 0 | 51 total
@@ -377,8 +384,10 @@ Generated 2026-11-29 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/shared/lib/hooks/use-single-key-shortcuts.test.ts` | `apps/web/src/shared/lib/hooks/use-single-key-shortcuts.ts` | 3 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/shared/lib/hooks/use-spin-delay.test.ts` | `apps/web/src/shared/lib/hooks/use-spin-delay.ts` | 6 | 95.5% | 92.3% | N/A (not run) | N/A
 | `apps/web/src/shared/lib/hooks/use-typewriter.test.ts` | `apps/web/src/shared/lib/hooks/use-typewriter.ts` | 12 | 100.0% | 100.0% | N/A (not run) | N/A
-| `apps/web/src/shared/lib/image-compression.test.ts` | `apps/web/src/shared/lib/image-compression.ts` | 11 | 19.0% | 13.6% | N/A (not run) | N/A
+| `apps/web/src/shared/lib/image-compression.test.ts` | `apps/web/src/shared/lib/image-compression.ts` | 21 | 98.3% | 95.5% | 71 / 7 / 2 | 93 total
 | `apps/web/src/shared/lib/mermaid-preprocess.test.ts` | `apps/web/src/shared/lib/mermaid-preprocess.ts` | 6 | 88.0% | 81.3% | N/A (not run) | N/A
+| `apps/web/src/shared/lib/mermaid-render.test.ts` | `apps/web/src/shared/lib/mermaid-render.ts` | 16 | 100.0% | 100.0% | 58 / 5 / 0 | 63 total
+| `apps/web/src/shared/lib/mermaid-themes.test.ts` | `apps/web/src/shared/lib/mermaid-themes.ts` | 4 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/shared/lib/metadata.test.ts` | `apps/web/src/shared/lib/metadata.ts` | 11 | 100.0% | 100.0% | 50 / 0 / 0 | 50 total
 | `apps/web/src/shared/lib/navigation-utils.test.ts` | `apps/web/src/shared/lib/navigation-utils.ts` | 13 | 95.5% | 95.0% | N/A (not run) | N/A
 | `apps/web/src/shared/lib/number-utils.test.ts` | `apps/web/src/shared/lib/number-utils.ts` | 1 | 100.0% | 100.0% | 9 / 3 / 0 | 12 total

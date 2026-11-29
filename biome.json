@@ -62,6 +62,7 @@
       "!!**/*.md",
       "!!**/*.mdx",
       "!!**/node_modules",
+      "!!**/stryker-setup-*.js",
       "!!**/.next",
       "!!**/out",
       "!!**/build",
