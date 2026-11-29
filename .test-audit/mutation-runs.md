@@ -157,6 +157,7 @@ was not in the report — it is never estimated.
 | 2026-11-30 | `shared/lib/image-compression.test.ts` | `.../image-compression.ts` | 93 | 71 | 7 | 2 | 90.32% | `apps/web/reports/testing/mutation/image-compression-2026-11-30.html`; 21 cases. Fix: the decoded bitmap is released on failure paths too. 13 timeouts count as detected (retry-loop mutants). |
 | 2026-11-30 | `shared/lib/file-saver.test.ts` | `.../file-saver.ts` | 13 | 13 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/file-saver-2026-11-30.html`; 5 cases. Anchor/URL lifecycle and deferred revoke. |
 | 2026-11-30 | `shared/lib/mermaid-render.test.ts` | `.../mermaid-render.ts` | 63 | 58 | 5 | 0 | 92.06% | `apps/web/reports/testing/mutation/mermaid-render-2026-11-30.html`; 16 cases. Fixes: `look: neo` is forwarded; `flowchart.curve` is no longer dropped. Survivors: config default literals. |
+| 2026-11-30 | `queries/php.test.ts` | `.../queries/php.ts` | 58 | 57 | 1 | 0 | 98.28% | `apps/web/reports/testing/mutation/php-queries-h2-2026-11-30.html`; 10 cases. Fixes: class/interface/trait exports and `new Foo()` constructor call sites. Survivor: the redundant `public` visibility fallback behind the declaration arms. |
 
 ### `context-manager.ts` survivor verdicts (2026-11-24)
 
@@ -790,6 +791,23 @@ one identity test instead of invented behaviour. Fixes:
 Recorded: `mermaid-themes` is typed `Record<string, …>`, so a typo in a custom theme resolves to
 `undefined` and renders the bare `base` theme instead of failing; render keys rely on `Date.now()`
 alone, so two renders of the same id in one millisecond collide (low severity).
+
+### Language queries and browser utilities (2026-11-30)
+
+- Every tree-sitter query spec now has a fixture test: 18 files / 117 cases, **100% statements,
+  branches, functions and lines** for `extractors/queries`. The `index` test pins spec↔extension
+  parity and compiles every symbols query; the `test-utils` test pins the parse-size guard.
+- PHP defects fixed red-first: class/interface/trait declarations are reported exported, and
+  `new Foo()` / `new \Foo\Bar()` now produce constructor call sites. Campaign 98.28% (one survivor:
+  the `public` visibility fallback is unreachable after the declaration arms).
+- Browser utilities: `image-compression` 90.32% (13 retry-loop timeouts count as detected),
+  `file-saver` 100%, `mermaid-render` 92.06%; `mermaid-themes` is a data map with no mutants.
+  Fixed: the decoded `ImageBitmap` is released on every failure path; `look: "neo"` is forwarded;
+  `flowchart.curve` is no longer dropped.
+
+Recorded: `mermaid-themes` is typed as `Record<string, …>`, so a typo in a custom theme renders the
+bare `base` theme instead of failing; render keys rely on `Date.now()` and can collide within a
+millisecond.
 
 ## How to add a row
 

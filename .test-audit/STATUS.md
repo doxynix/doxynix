@@ -716,7 +716,8 @@ Progress 2026-11-30: step 1 done (`call.ts` 84.04% MSI, four stages 50–86%, wr
 tRPC core done (`context` 91.23, `server` 88.89, `init` 77.17). Upload/setup routes covered; sentinel
 now fails closed; client hooks with logic covered (`use-notification-actions` 86.36, `use-pr-details`
 90.80, `use-profile-actions` 82.05, `use-repo-analysis-launch` 94.59); API routes `docs-chat` (83.00),
-`mcp` (85.42) and `status` (95.00) covered. Remaining: query fixtures, e2e.
+`mcp` (85.42) and `status` (95.00) covered; every language query spec has a fixture (queries dir 100%
+coverage) and browser utilities are covered. Remaining: e2e/visual, blocked on Doppler.
 
 New findings (not fixed):
 - `call.ts` — no `abortSignal`; 401/abort/schema errors are retried across every model; only the last
