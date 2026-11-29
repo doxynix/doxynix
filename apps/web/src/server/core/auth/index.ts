@@ -343,6 +343,10 @@ export const auth = betterAuth({
             userId: String(user.id),
           });
         },
+        before: async (user) =>
+          typeof user.email === "string"
+            ? { data: { ...user, email: normalizeEmail(user.email) } }
+            : undefined,
       },
     },
   },

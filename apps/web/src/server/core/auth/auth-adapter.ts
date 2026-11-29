@@ -216,15 +216,19 @@ export function createAdapterInstance(client: DbClient): DBAdapter {
 
       const prismaSet = set ? transformPayloadData(set) : {};
 
-      const updated = await delegate.update({
+      const updated = await delegate.updateMany({
         data: {
           ...prismaIncrement,
           ...prismaSet,
         },
-        where: { id: record.id },
+        where: { AND: [{ id: record.id }, prismaWhere] },
       });
 
-      return updated as T;
+      if (updated.count === 0) {
+        return null;
+      }
+
+      return (await delegate.findFirst({ where: { id: record.id } })) as T | null;
     },
 
     transaction: async (callback) => {

@@ -116,6 +116,16 @@ if (magicLinkPlugin == null) {
 
 const sendMagicLink = magicLinkPlugin.sendMagicLink;
 
+type UpdateBeforeHook = (
+  user: Record<string, unknown>,
+) => Promise<{ data: Record<string, unknown> } | void>;
+
+const updateBefore = (
+  auth as unknown as {
+    databaseHooks: { user: { update: { before: UpdateBeforeHook } } };
+  }
+).databaseHooks.user.update.before;
+
 const EMAIL_INPUT = "  Karen+news@GoogleMail.com  ";
 const NORMALIZED_EMAIL = "karen@gmail.com";
 const MASKED_EMAIL = /^k\.\.\.[\da-f]{10}@gmail\.com$/;
@@ -240,5 +250,17 @@ describe("sendMagicLink", () => {
       type: "auth.email_sent",
     });
     expect(JSON.stringify(mocks.info.mock.calls)).not.toContain(NORMALIZED_EMAIL);
+  });
+});
+
+describe("databaseHooks.user.update.before", () => {
+  it("normalizes an email update so the recomputed hash matches lookups", async () => {
+    await expect(updateBefore({ email: EMAIL_INPUT, name: "Ada" })).resolves.toEqual({
+      data: { email: NORMALIZED_EMAIL, name: "Ada" },
+    });
+  });
+
+  it("leaves a profile-only update untouched", async () => {
+    await expect(updateBefore({ name: "Ada" })).resolves.toBeUndefined();
   });
 });

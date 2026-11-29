@@ -641,13 +641,13 @@ describe("adapter incrementOne", () => {
       }),
     ).resolves.toBeNull();
 
-    expect(client.twoFactor.update).not.toHaveBeenCalled();
+    expect(client.twoFactor.updateMany).not.toHaveBeenCalled();
   });
 
   it("applies the increments and the hashed set in one update by id", async () => {
     const client = buildClient();
     client.twoFactor.findFirst.mockResolvedValue({ id: "two-factor-1" });
-    client.twoFactor.update.mockResolvedValue({ id: "two-factor-1" });
+    client.twoFactor.updateMany.mockResolvedValue({ count: 1 });
 
     await buildAdapter(client).incrementOne({
       increment: { attempts: 1 },
@@ -656,20 +656,20 @@ describe("adapter incrementOne", () => {
       where: [{ field: "userId", value: "user-1" }],
     });
 
-    expect(client.twoFactor.update).toHaveBeenCalledWith({
+    expect(client.twoFactor.updateMany).toHaveBeenCalledWith({
       data: {
         attempts: { increment: 1 },
         token: "next-token",
         tokenHash: expect.stringMatching(SHA256_HEX),
       },
-      where: { id: "two-factor-1" },
+      where: { AND: [{ id: "two-factor-1" }, { userId: "user-1" }] },
     });
   });
 
   it("sends only the increments when no set is given", async () => {
     const client = buildClient();
     client.twoFactor.findFirst.mockResolvedValue({ id: "two-factor-1" });
-    client.twoFactor.update.mockResolvedValue({ id: "two-factor-1" });
+    client.twoFactor.updateMany.mockResolvedValue({ count: 1 });
 
     await buildAdapter(client).incrementOne({
       increment: { attempts: 2 },
@@ -677,7 +677,21 @@ describe("adapter incrementOne", () => {
       where: [{ field: "id", value: "two-factor-1" }],
     });
 
-    expect(dataArg(client.twoFactor.update)).toStrictEqual({ attempts: { increment: 2 } });
+    expect(dataArg(client.twoFactor.updateMany)).toStrictEqual({ attempts: { increment: 2 } });
+  });
+
+  it("returns null when the guard no longer matches at update time", async () => {
+    const client = buildClient();
+    client.twoFactor.findFirst.mockResolvedValue({ id: "two-factor-1" });
+    client.twoFactor.updateMany.mockResolvedValue({ count: 0 });
+
+    await expect(
+      buildAdapter(client).incrementOne({
+        increment: { attempts: 1 },
+        model: "twoFactor",
+        where: [{ field: "attempts", operator: "lt", value: 5 }],
+      }),
+    ).resolves.toBeNull();
   });
 });
 
