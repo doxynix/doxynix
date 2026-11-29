@@ -138,7 +138,13 @@ was not in the report — it is never estimated.
 | 2026-11-30 | `analysis/ai/ai-pipeline.test.ts` | `.../ai-pipeline.ts` | 30 | 15 | 14 | 1 | 50.00% | `apps/web/reports/testing/mutation/ai-pipeline-h2-2026-11-30.html`; 12 cases + ordering test. Fix: documentation input is built before the mapper. Survivors: `taskLogger` strings and an empty-calls fixture. |
 | 2026-11-30 | `analysis/ai/writer-tasks.test.ts` | `.../writer-tasks.ts` | 191 | 158 | 27 | 6 | 82.72% | `apps/web/reports/testing/mutation/writer-tasks-h2-2026-11-30.html`; 24 cases. Fixes: `promptChars` counts every embedded section; dead duplicate `providerOptions` removed. Survivors: prompt literals/caps/log text. |
 | 2026-11-30 | `shared/lib/hooks/use-shiki-highlight.test.ts` | `.../use-shiki-highlight.ts` | 70 | 67 | 3 | 0 | 95.71% | `apps/web/reports/testing/mutation/use-shiki-highlight-h3-2026-11-30.html`; 19 cases. Fix: a rejecting loader settles to `html: null` instead of staying pending. |
-| 2026-11-30 | `widgets/welcome-flow/model/use-github-install.test.ts` | `.../use-github-install.ts` | 31 | 25 | 3 | 3 | 80.65% | `apps/web/reports/testing/mutation/use-github-install-h3-2026-11-30.html`; 9 cases. Fix: a blank install URL is a failure, not a navigation. |
+| 2026-11-30 | `widgets/welcome-flow/model/use-github-install.test.ts` | `.../use-github-install.ts` | 31 | 25 | 3 | 3 | 80.65% | `apps/web/reports/testing/mutation/use-github-install-h3-2026-11-30.html`; 9 cases. Fix: a blank URL is a failure, not a navigation. |
+| 2026-11-30 | `server/core/trpc/context.test.ts` | `.../trpc/context.ts` | 57 | 52 | 5 | 0 | 91.23% | `apps/web/reports/testing/mutation/trpc-context-2026-11-30.html`; 11 cases (was 0%). API-key vs cookie session, request store, scopes. Survivors: fallback string/date literals. |
+| 2026-11-30 | `server/core/trpc/server.test.ts` | `.../trpc/server.ts` | 90 | 80 | 8 | 2 | 88.89% | `apps/web/reports/testing/mutation/trpc-server-2026-11-30.html`; 18 cases (was 10.5%). Task/RSC callers, workspace precedence. Fix: `image` null now falls back to `""`. |
+| 2026-11-30 | `server/core/trpc/init.test.ts` | `.../trpc/init.ts` | 184 | 142 | 38 | 4 | 77.17% | `apps/web/reports/testing/mutation/trpc-init-2026-11-30.html`; 43 cases (was 20). Entitlement/owner/admin/2FA tiers and logger channels. Survivors: error-shape literals and unreachable guards. |
+| 2026-11-30 | `analysis/ai/sentinel-stage.test.ts` | `.../sentinel-stage.ts` | 27 | 22 | 5 | 0 | 81.48% | `apps/web/reports/testing/mutation/sentinel-stage-h2-2026-11-30.html`; 9 cases. Fix: sanitizer rejection now returns UNSAFE (fail closed); a model outage still degrades to SAFE. Survivors: log strings/default literals. |
+| 2026-11-30 | `app/api/blob/upload/route.test.ts` | `.../blob/upload/route.ts` | 100 | 77 | 23 | 0 | 77.00% | `apps/web/reports/testing/mutation/blob-upload-route-2026-11-30.html`; 13 cases (was 0%). Defect fixed: upstream error text is no longer returned to the client. |
+| 2026-11-30 | `app/api/github/setup/route.test.ts` | `.../github/setup/route.ts` | 38 | 29 | 9 | 0 | 76.32% | `apps/web/reports/testing/mutation/github-setup-route-2026-11-30.html`; 9 cases (was 0%). Install linking, idempotent repeat, state failures. |
 
 ### `context-manager.ts` survivor verdicts (2026-11-24)
 
@@ -714,6 +720,18 @@ Still open by design/next step: `incrementOne` remains find-then-update; the sen
 sanitizer rejection; a degraded mapper is stamped `success`; `user.email_hash` has two writers; the
 adapter ignores `select`/`join`; `createEvidenceBlock` deliberately keeps invalid paths in the XML and
 reports them; access-token cleanup runs outside the row lock.
+
+### tRPC core, upload/setup routes and the sentinel (2026-11-30)
+
+- `trpc/context` and `trpc/server` went from 0 / 10.5% to 100% lines; `trpc/init` to 98.8%. Surviving
+  mutants are error-shape literals and the two unreachable guards (`token != null` after `split`,
+  `session == null` inside `isWorkspaceMember`).
+- `blob/upload` and `github/setup` got route tests. The upload route was echoing any upstream error
+  message to the browser (an `ECONNREFUSED host:port` leak); it now returns a fixed public message and
+  keeps the upstream text on `cause`.
+- The sentinel **fails closed** when its sanitizer rejects the instructions: those are exactly the
+  prompt-injection inputs the phase exists to catch. A model outage still degrades to `SAFE`.
+- A task caller with a null avatar now gets `image: ""`, matching the cookie context.
 
 ## How to add a row
 
