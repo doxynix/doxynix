@@ -287,8 +287,9 @@ export async function getRepoTree(
       },
     );
   } catch (error) {
-    if (isOctokitError(error)) {
-      appLogger.info({ msg: "Repo empty or not found", status: error.status });
+    if (isOctokitError(error) && error.status === 409) {
+      appLogger.info({ msg: "Repository is empty", status: error.status });
+
       return [];
     }
     appLogger.error({ error, msg: "Error fetching repo tree" });
