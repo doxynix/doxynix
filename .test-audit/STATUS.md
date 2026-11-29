@@ -20,7 +20,7 @@ and survivor verdicts).
   `workspace-search` 93.14%, `pr-comments` 100%. Before that: batch 8 — `docs` 100%,
   `doc-sync` 100%, `fixes` 99.30%; batch 7 — `analysis-lifecycle` 100%, `pr-impact` 97.89%,
   `agent` 100%; batches 1–6 at 93–100%.
-- **Numbers**: unit 390/4596, integration 41/245, coverage 82.38% lines / 79.16% branches, gates green.
+- **Numbers**: unit 398/4738, integration 41/245, coverage 84.70% lines / 80.80% branches, gates green.
 - **Where to look**: this file (status), `ROADMAP.md` (plan), `mutation-runs.md` (results),
   `placement.md` (level decisions), `docs/testing/TEST-MATRIX.md` (generated per-test matrix).
 - **Nothing is committed**; the tree is the state.
@@ -93,11 +93,11 @@ Coverage is a map, not a target. There is no threshold, and none will be added.
 
 | Metric | Value |
 | --- | --- |
-| Unit (`apps/web`) | 390 files / 4596 tests green |
+| Unit (`apps/web`) | 398 files / 4738 tests green |
 | Integration | 41 files / 245 tests green (serial) |
 | `packages/cli` / `packages/shared` | 42 / 289 · 4 / 17 green |
 | Ledger | 80 FIXED · 0 CONFIRMED · 1 UNVERIFIED · 2 REFUTED |
-| Coverage (unit only) | 82.38% lines · 79.16% branches (statements 82.31%) |
+| Coverage (unit only) | 84.70% lines · 80.80% branches (statements 84.64%) |
 | Branch-untouched files (unit only) | not recomputed after the hook/logic batches |
 | Stryker (size-format) | 92.31% MSI (2 equivalent survivors) |
 | Stryker (context-manager) | 96.42% MSI (9 equivalent + 2 unreachable survivors documented) |
