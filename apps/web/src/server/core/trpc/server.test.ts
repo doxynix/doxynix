@@ -16,6 +16,7 @@ vi.mock("../db", () => ({ prisma: { user: { findUnique: mocks.findUnique } } }))
 vi.mock("../redis", () => ({ redisClient: mocks.redis }));
 vi.mock("./context", () => ({ createContext: mocks.createContext }));
 
+import { TRPC_PREFIX } from "@/shared/config/env.client";
 import { WS_COOKIE, WS_HEADER } from "@/shared/lib/workspace-cookie";
 
 import { buildRequestStore, requestContext } from "@/server/utils/request-context";
@@ -246,9 +247,13 @@ describe("ctxForRequest without a request store", () => {
     await ctxForRequest();
 
     const req = consultedContext();
+    const url = new URL(req.url);
+
     expect(req.headers.get("x-custom")).toBe("kept");
     expect(req.headers.get("cookie")).toBe("session=abc");
-    expect(req.url).toBe("https://app.doxynix.test/");
+    expect(url.host).toBe("app.doxynix.test");
+    expect(url.protocol).toBe("https:");
+    expect(url.pathname).toBe(TRPC_PREFIX);
   });
 
   it("falls back to an rsc marker and the default host when Next headers are unavailable", async () => {
