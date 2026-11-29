@@ -158,6 +158,11 @@ was not in the report — it is never estimated.
 | 2026-11-30 | `shared/lib/file-saver.test.ts` | `.../file-saver.ts` | 13 | 13 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/file-saver-2026-11-30.html`; 5 cases. Anchor/URL lifecycle and deferred revoke. |
 | 2026-11-30 | `shared/lib/mermaid-render.test.ts` | `.../mermaid-render.ts` | 63 | 58 | 5 | 0 | 92.06% | `apps/web/reports/testing/mutation/mermaid-render-2026-11-30.html`; 16 cases. Fixes: `look: neo` is forwarded; `flowchart.curve` is no longer dropped. Survivors: config default literals. |
 | 2026-11-30 | `queries/php.test.ts` | `.../queries/php.ts` | 58 | 57 | 1 | 0 | 98.28% | `apps/web/reports/testing/mutation/php-queries-h2-2026-11-30.html`; 10 cases. Fixes: class/interface/trait exports and `new Foo()` constructor call sites. Survivor: the redundant `public` visibility fallback behind the declaration arms. |
+| 2026-11-30 | `features/auth/model/use-sign-in-submission.test.ts` | `.../use-sign-in-submission.ts` | 85 | 70 | 14 | 0 | 82.35% | `apps/web/reports/testing/mutation/use-sign-in-submission-2026-11-30.html`; 18 cases. Fix: a resolved `{error}` from Better Auth is no longer treated as a sent email / successful social sign-in. Survivors: toast key/string fallbacks. |
+| 2026-11-30 | `features/auth/model/use-two-factor-verification.test.ts` | `.../use-two-factor-verification.ts` | 46 | 44 | 2 | 0 | 95.65% | `apps/web/reports/testing/mutation/use-two-factor-verification-2026-11-30.html`; 13 cases. TOTP/backup length, payloads, error mapping. |
+| 2026-11-30 | `features/auth/model/passkey.test.ts` | `.../passkey.ts` | 28 | 25 | 3 | 0 | 89.29% | `apps/web/reports/testing/mutation/passkey-2026-11-30.html`; 9 cases. Autofill arming, success/error/cancel, pending guard. |
+| 2026-11-30 | `server/modules/agent/agent.tools.test.ts` | `.../agent.tools.ts` | 416 | 275 | 141 | 0 | 66.11% | `apps/web/reports/testing/mutation/agent-tools-2026-11-30.html`; 76 cases, 100% line/branch coverage. Survivors: 113 LLM tool descriptions plus per-tool schema object literals not individually invalid-tested; no logic survivors. |
+| 2026-11-30 | `agent/tasks/agent-github-reply.task.test.ts` | `.../agent-github-reply.task.ts` | 161 | 142 | 19 | 0 | 88.20% | `apps/web/reports/testing/mutation/agent-github-reply-task-2026-11-30.html`; 20 cases. Entitlement/quota skips, issue vs review paths, reactions. Survivors: log/message strings. |
 
 ### `context-manager.ts` survivor verdicts (2026-11-24)
 
@@ -808,6 +813,25 @@ alone, so two renders of the same id in one millisecond collide (low severity).
 Recorded: `mermaid-themes` is typed as `Record<string, …>`, so a typo in a custom theme renders the
 bare `base` theme instead of failing; render keys rely on `Date.now()` and can collide within a
 millisecond.
+
+### Auth flows and the agent surface (2026-11-30)
+
+- Auth client flows: sign-in 82.35% MSI, 2FA 95.65%, passkey 89.29%. The real defect was a **false
+  success**: Better Auth *resolves* `{ data, error }`, but the hook only had `.catch`, so a rejected
+  magic link or social sign-in still showed "check your email"/cleared loading. Both resolved-error
+  paths now toast and stay retryable.
+- Agent: `agent.tools` reaches 100% line/branch coverage, but MSI is 66.11% because 113 survivors are
+  the LLM-facing tool descriptions and per-tool schema objects that no test invalidates individually —
+  metadata, not logic. `agent-github-reply.task` is 88.20% (survivors are log strings); the mention
+  producers and the task are covered end-to-end.
+- Mention defects fixed: both webhook handlers and the task's prompt strip were **case-sensitive**, so
+  `@Doxynix` — the casing the bot itself writes — never triggered a reply; matching and stripping are
+  now case-insensitive. The issue producer also resolved the mention repo inside a `Promise.all` race;
+  it now picks from the stable mirror order before publishing.
+
+Recorded, not changed: `MUTATION_TOOLS` lists 6 names while 13 other MCP-exposed tools also mutate state;
+`listNotifications` has an unbounded `limit`; the reply task uses `task()` rather than `schemaTask()` and
+has no idempotency key beyond `maxAttempts: 1`.
 
 ## How to add a row
 

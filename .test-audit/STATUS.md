@@ -717,7 +717,9 @@ tRPC core done (`context` 91.23, `server` 88.89, `init` 77.17). Upload/setup rou
 now fails closed; client hooks with logic covered (`use-notification-actions` 86.36, `use-pr-details`
 90.80, `use-profile-actions` 82.05, `use-repo-analysis-launch` 94.59); API routes `docs-chat` (83.00),
 `mcp` (85.42) and `status` (95.00) covered; every language query spec has a fixture (queries dir 100%
-coverage) and browser utilities are covered. Remaining: e2e/visual, blocked on Doppler.
+coverage) and browser utilities are covered; auth flows (sign-in 82.35, 2FA 95.65, passkey 89.29)
+and the agent surface (tools 66.11 with 100% coverage, reply task 88.20) are covered. Remaining:
+realtime client handlers, deeper analysis-engine branches, e2e/visual (Doppler).
 
 New findings (not fixed):
 - `call.ts` — no `abortSignal`; 401/abort/schema errors are retried across every model; only the last
