@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { DocType } from "@doxynix/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocale } from "next-intl";
@@ -35,6 +35,7 @@ export function useRepoAnalysisLaunch({
   const [analysisLocale, setAnalysisLocale] = useState(locale);
   const [instructions, setInstructions] = useState("");
   const [selectedDocs, setSelectedDocs] = useState<DocType[]>(initialDocTypes ?? [DocType.README]);
+  const inFlight = useRef(false);
 
   const mutation = useMutation(
     trpc.analysis.analyze.mutationOptions({
@@ -49,20 +50,28 @@ export function useRepoAnalysisLaunch({
   );
 
   const start = () => {
-    if (files == null) {
+    if (files == null || inFlight.current) {
       return;
     }
 
+    inFlight.current = true;
     const selectedFiles = resolveSelectedFiles(files, selectedIds);
 
-    mutation.mutate({
-      branch,
-      docTypes: selectedDocs,
-      files: selectedFiles,
-      instructions,
-      language: analysisLocale,
-      repoId: repo.id,
-    });
+    mutation.mutate(
+      {
+        branch,
+        docTypes: selectedDocs,
+        files: selectedFiles,
+        instructions,
+        language: analysisLocale,
+        repoId: repo.id,
+      },
+      {
+        onSettled: () => {
+          inFlight.current = false;
+        },
+      },
+    );
 
     trackClientEvent("repo_analysis_started", {
       branch,

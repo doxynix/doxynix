@@ -7,6 +7,7 @@ import type {
   FeedData,
   NotificationGetAll,
   Stats,
+  UiNotification,
 } from "@/entities/notification/model/notifications.types";
 import type { NotificationsParsersState } from "@/entities/notification/model/notifications-parsers";
 
@@ -65,6 +66,24 @@ export function useNotificationActions() {
     queryClient.setQueryData(statsKey, snapshot.stats);
   };
 
+  const findCachedNotification = (
+    snapshot: NotificationCacheSnapshot,
+    id: string,
+  ): UiNotification | undefined => {
+    const fromList = snapshot.list
+      .map(([, page]) => page?.items.find((entry) => entry.id === id))
+      .find((found) => found != null);
+
+    if (fromList != null) {
+      return fromList;
+    }
+
+    return snapshot.feed
+      .flatMap(([, data]) => data?.pages ?? [])
+      .flatMap((page) => page.items)
+      .find((entry) => entry.id === id);
+  };
+
   const deleteOne = useMutation(
     trpc.notification.deleteOne.mutationOptions<NotificationCacheSnapshot>({
       onError: (_error, _variables, snapshot) => {
@@ -75,9 +94,7 @@ export function useNotificationActions() {
       onMutate: async (variables) => {
         const snapshot = await takeSnapshot();
 
-        const item = snapshot.list
-          .map(([, page]) => page?.items.find((entry) => entry.id === variables.id))
-          .find((found) => found != null);
+        const item = findCachedNotification(snapshot, variables.id);
 
         queryClient.setQueriesData<NotificationGetAll>({ queryKey: listKey }, (page) =>
           patchDeleteList(page, variables.id),
@@ -108,9 +125,7 @@ export function useNotificationActions() {
       },
       onMutate: async (variables) => {
         const snapshot = await takeSnapshot();
-        const item = snapshot.list
-          .map(([, page]) => page?.items.find((entry) => entry.id === variables.id))
-          .find((found) => found != null);
+        const item = findCachedNotification(snapshot, variables.id);
 
         queryClient.setQueriesData<NotificationGetAll>({ queryKey: listKey }, (page) =>
           patchMarkAsList(page, variables.id, variables.isRead),
@@ -119,7 +134,7 @@ export function useNotificationActions() {
           patchMarkAsFeed(data, variables.id, variables.isRead),
         );
         queryClient.setQueryData<Stats>(statsKey, (stats) =>
-          patchMarkAsStats(stats, item?.isRead ?? true, variables.isRead),
+          patchMarkAsStats(stats, item?.isRead, variables.isRead),
         );
 
         return snapshot;
