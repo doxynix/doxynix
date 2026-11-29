@@ -145,6 +145,10 @@ was not in the report — it is never estimated.
 | 2026-11-30 | `analysis/ai/sentinel-stage.test.ts` | `.../sentinel-stage.ts` | 27 | 22 | 5 | 0 | 81.48% | `apps/web/reports/testing/mutation/sentinel-stage-h2-2026-11-30.html`; 9 cases. Fix: sanitizer rejection now returns UNSAFE (fail closed); a model outage still degrades to SAFE. Survivors: log strings/default literals. |
 | 2026-11-30 | `app/api/blob/upload/route.test.ts` | `.../blob/upload/route.ts` | 100 | 77 | 23 | 0 | 77.00% | `apps/web/reports/testing/mutation/blob-upload-route-2026-11-30.html`; 13 cases (was 0%). Defect fixed: upstream error text is no longer returned to the client. |
 | 2026-11-30 | `app/api/github/setup/route.test.ts` | `.../github/setup/route.ts` | 38 | 29 | 9 | 0 | 76.32% | `apps/web/reports/testing/mutation/github-setup-route-2026-11-30.html`; 9 cases (was 0%). Install linking, idempotent repeat, state failures. |
+| 2026-11-30 | `features/notifications/model/use-notification-actions.test.ts` | `.../use-notification-actions.ts` | 110 | 95 | 14 | 1 | 86.36% | `apps/web/reports/testing/mutation/use-notification-actions-2026-11-30.html`; 19 cases (was 0%). Optimistic patches, rollback, pending ids. Fixes: stats no longer assume “read” for an item outside the snapshot; delete stats derive from list or feed. |
+| 2026-11-30 | `features/repo-pulls/model/use-pr-details.test.ts` | `.../use-pr-details.ts` | 87 | 79 | 7 | 1 | 90.80% | `apps/web/reports/testing/mutation/use-pr-details-2026-11-30.html`; 17 cases (was 0%). Cursors, analytics, fix/stage. Fix: queued fixes invalidate `listFixes`. |
+| 2026-11-30 | `features/settings/model/profile/use-profile-actions.test.ts` | `.../use-profile-actions.ts` | 117 | 94 | 16 | 5 | 82.05% | `apps/web/reports/testing/mutation/use-profile-actions-2026-11-30.html`; 15 cases (was 0%). Avatar compression/upload, profile/email, delete. |
+| 2026-11-30 | `features/repo-setup/model/use-repo-analysis-launch.test.ts` | `.../use-repo-analysis-launch.ts` | 37 | 35 | 2 | 0 | 94.59% | `apps/web/reports/testing/mutation/use-repo-analysis-launch-2026-11-30.html`; 12 cases (was 0%). Payload, analytics, refresh. Fix: an in-flight launch cannot start a second analysis. |
 
 ### `context-manager.ts` survivor verdicts (2026-11-24)
 
@@ -732,6 +736,24 @@ reports them; access-token cleanup runs outside the row lock.
 - The sentinel **fails closed** when its sanitizer rejects the instructions: those are exactly the
   prompt-injection inputs the phase exists to catch. A model outage still degrades to `SAFE`.
 - A task caller with a null avatar now gets `image: ""`, matching the cookie context.
+
+### Client hooks with real logic (2026-11-30)
+
+63 jsdom cases across four hooks. Defects fixed red-first:
+
+- `use-notification-actions` assumed a notification was read when it was missing from the loaded list
+  snapshot, so marking it read left `unread` over-counted and marking it unread incremented it.
+  Missing items now leave the stats untouched until invalidation.
+- `deleteOne` derived its stats delta only from the list snapshot; a notification that existed only in
+  the feed therefore never decremented `total`/`unread`. The lookup now covers list and feed.
+- A queued PR fix (single or bulk) never invalidated `listFixes`, so the linked-fixes panel stayed stale
+  until navigation; it now invalidates the infinite query.
+- `fixOne` lacked the `prAnalysisId` guard that `fixAll` has.
+- `use-repo-analysis-launch.start()` had no in-flight guard: a double activation launched two analyses.
+  A ref-based guard now makes the second call a no-op (the UI `disabled` state is only committed later).
+
+Recorded: notification mutation failures still roll back silently (no toast/error field), and a profile
+save still calls `authClient.updateUser({ name })` even when the name did not change.
 
 ## How to add a row
 

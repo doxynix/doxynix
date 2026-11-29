@@ -714,7 +714,9 @@ Progress 2026-11-30: step 1 done (`call.ts` 84.04% MSI, four stages 50–86%, wr
 97.44), step 3 adapter done (`auth-adapter` 85.53 after the race fix), step 4 GitHub core done
 (`github-api` 78.79, `github-content` 83.50, `github-access-token` 76.64, `github-client` 70.43) and
 tRPC core done (`context` 91.23, `server` 88.89, `init` 77.17). Upload/setup routes covered; sentinel
-now fails closed. Remaining: hooks with logic, `docs-chat`/`mcp`/`status`, query fixtures, e2e.
+now fails closed; client hooks with logic covered (`use-notification-actions` 86.36, `use-pr-details`
+90.80, `use-profile-actions` 82.05, `use-repo-analysis-launch` 94.59). Remaining: `docs-chat`/`mcp`/
+`status`, query fixtures, e2e.
 
 New findings (not fixed):
 - `call.ts` — no `abortSignal`; 401/abort/schema errors are retried across every model; only the last
