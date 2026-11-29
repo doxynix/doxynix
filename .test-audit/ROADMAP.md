@@ -6,10 +6,10 @@ hunted. A test exists only if it can fail for the reason its name states.
 
 ## Where we are (2026-11-28)
 
-- 387 unit files / 4481 tests; 41 integration files / 245 tests.
-- Unit coverage 81.03% lines / 77.79% branches (was 71.57 / 69.73 at the start of the hook/logic
+- 390 unit files / 4596 tests; 41 integration files / 245 tests.
+- Unit coverage 82.38% lines / 79.16% branches (was 71.57 / 69.73 at the start of the hook/logic
   batches); integration raises the union further.
-- Mutation ledger: 120 rows. Hooks, analysis tasks/logic, AI stages and writers, webhook routes,
+- Mutation ledger: 130 rows. Hooks, analysis tasks/logic, AI stages and writers, webhook routes,
   billing tasks, auth adapter, workspace resolution and the notification cache are campaign-covered.
 - Persistence debt closed with three real-Postgres tests; U1 RTL/hook depth and P4 motion gates done.
 - E1/V1 specs are written; execution is blocked on Doppler secrets (`GITHUB_APP_PRIVATE_KEY`), with a

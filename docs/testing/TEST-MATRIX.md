@@ -68,9 +68,10 @@ Generated 2026-11-29 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/core/audit-filters.test.ts` | `apps/web/src/server/core/audit-filters.ts` | 8 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/core/audit-operations.test.ts` | `apps/web/src/server/core/audit-operations.ts` | 5 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/core/auth/api-key-scopes.test.ts` | `apps/web/src/server/core/auth/api-key-scopes.ts` | 6 | 100.0% | 100.0% | N/A (not run) | N/A
-| `apps/web/src/server/core/auth/auth-adapter.test.ts` | `apps/web/src/server/core/auth/auth-adapter.ts` | 40 | 100.0% | 100.0% | 118 / 12 / 0 | 130 total
+| `apps/web/src/server/core/auth/auth-adapter.test.ts` | `apps/web/src/server/core/auth/auth-adapter.ts` | 41 | 98.9% | 97.8% | 118 / 12 / 0 | 130 total
 | `apps/web/src/server/core/auth/email.test.ts` | — | 4 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/server/core/auth/hooks.test.ts` | — | 8 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/server/core/auth/magic-link-send.test.ts` | — | 7 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/server/core/auth/resolve-session.test.ts` | `apps/web/src/server/core/auth/resolve-session.ts` | 7 | 100.0% | 91.7% | N/A (not run) | N/A
 | `apps/web/src/server/core/auth/verify-api-key.test.ts` | `apps/web/src/server/core/auth/verify-api-key.ts` | 17 | 96.5% | 90.9% | 79 / 3 / 1 | 83 total
 | `apps/web/src/server/core/billing/seat-preview.test.ts` | `apps/web/src/server/core/billing/seat-preview.ts` | 5 | 100.0% | 83.3% | N/A (not run) | N/A
@@ -88,10 +89,11 @@ Generated 2026-11-29 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/core/field-encryption/rewrite.test.ts` | `apps/web/src/server/core/field-encryption/rewrite.ts` | 31 | 83.7% | 75.1% | N/A (not run) | N/A
 | `apps/web/src/server/core/field-encryption/traverse.test.ts` | `apps/web/src/server/core/field-encryption/traverse.ts` | 4 | 96.5% | 95.0% | N/A (not run) | N/A
 | `apps/web/src/server/core/git/clone.test.ts` | `apps/web/src/server/core/git/clone.ts` | 5 | 100.0% | 70.0% | N/A (not run) | N/A
-| `apps/web/src/server/core/git/parse-url.test.ts` | `apps/web/src/server/core/git/parse-url.ts` | 9 | 88.9% | 85.3% | N/A (not run) | N/A
-| `apps/web/src/server/core/github/github-access-token.test.ts` | `apps/web/src/server/core/github/github-access-token.ts` | 3 | 26.5% | 25.0% | N/A (not run) | N/A
-| `apps/web/src/server/core/github/github-api.test.ts` | `apps/web/src/server/core/github/github-api.ts` | 8 | 42.6% | 38.0% | N/A (not run) | N/A
-| `apps/web/src/server/core/github/github-content.test.ts` | `apps/web/src/server/core/github/github-content.ts` | 3 | 19.4% | 13.3% | N/A (not run) | N/A
+| `apps/web/src/server/core/git/parse-url.test.ts` | `apps/web/src/server/core/git/parse-url.ts` | 9 | 91.1% | 88.2% | N/A (not run) | N/A
+| `apps/web/src/server/core/github/github-access-token.test.ts` | `apps/web/src/server/core/github/github-access-token.ts` | 18 | 100.0% | 100.0% | 82 / 25 / 0 | 107 total
+| `apps/web/src/server/core/github/github-api.test.ts` | `apps/web/src/server/core/github/github-api.ts` | 51 | 100.0% | 99.0% | 286 / 76 / 1 | 363 total
+| `apps/web/src/server/core/github/github-client.test.ts` | `apps/web/src/server/core/github/github-client.ts` | 19 | 76.1% | 100.0% | 81 / 16 / 18 | 115 total
+| `apps/web/src/server/core/github/github-content.test.ts` | `apps/web/src/server/core/github/github-content.ts` | 21 | 100.0% | 100.0% | 86 / 17 / 0 | 103 total
 | `apps/web/src/server/core/history/retention.test.ts` | `apps/web/src/server/core/history/retention.ts` | 10 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/core/path-classify/score.test.ts` | `apps/web/src/server/core/path-classify/score.ts` | 13 | 64.5% | 67.8% | N/A (not run) | N/A
 | `apps/web/src/server/core/posthog-events.test.ts` | `apps/web/src/server/core/posthog-events.ts` | 6 | 100.0% | 100.0% | N/A (not run) | N/A
@@ -115,17 +117,18 @@ Generated 2026-11-29 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/modules/agent/agent.tools.test.ts` | `apps/web/src/server/modules/agent/agent.tools.ts` | 4 | 13.0% | 3.8% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/admin-review.schemas.test.ts` | `apps/web/src/server/modules/analysis/admin-review.schemas.ts` | 5 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/admin-review.service.test.ts` | `apps/web/src/server/modules/analysis/admin-review.service.ts` | 16 | 100.0% | 100.0% | 82 / 0 / 0 | 82 total
-| `apps/web/src/server/modules/analysis/ai/ai-pipeline.test.ts` | `apps/web/src/server/modules/analysis/ai/ai-pipeline.ts` | 12 | 100.0% | 75.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/ai/ai-pipeline.order.test.ts` | — | 2 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/ai/ai-pipeline.test.ts` | `apps/web/src/server/modules/analysis/ai/ai-pipeline.ts` | 12 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/ai/architect-stage.test.ts` | `apps/web/src/server/modules/analysis/ai/architect-stage.ts` | 9 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/ai/llm-limiter.test.ts` | `apps/web/src/server/modules/analysis/ai/llm-limiter.ts` | 13 | 94.9% | 86.7% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/ai/mapper-stage.test.ts` | `apps/web/src/server/modules/analysis/ai/mapper-stage.ts` | 8 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/ai/prompts-refactored.test.ts` | `apps/web/src/server/modules/analysis/ai/prompts-refactored.ts` | 28 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/ai/safety-context.test.ts` | `apps/web/src/server/modules/analysis/ai/safety-context.ts` | 26 | 98.6% | 97.8% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/ai/sentinel-stage.test.ts` | `apps/web/src/server/modules/analysis/ai/sentinel-stage.ts` | 9 | 100.0% | 100.0% | N/A (not run) | N/A
-| `apps/web/src/server/modules/analysis/ai/tokenizer.test.ts` | `apps/web/src/server/modules/analysis/ai/tokenizer.ts` | 7 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/ai/tokenizer.test.ts` | `apps/web/src/server/modules/analysis/ai/tokenizer.ts` | 8 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/ai/writer-orchestrator.test.ts` | `apps/web/src/server/modules/analysis/ai/writer-orchestrator.ts` | 13 | 90.8% | 74.2% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/ai/writer-runner.test.ts` | `apps/web/src/server/modules/analysis/ai/writer-runner.ts` | 10 | 100.0% | 75.0% | N/A (not run) | N/A
-| `apps/web/src/server/modules/analysis/ai/writer-tasks.test.ts` | `apps/web/src/server/modules/analysis/ai/writer-tasks.ts` | 18 | 100.0% | 79.5% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/ai/writer-tasks.test.ts` | `apps/web/src/server/modules/analysis/ai/writer-tasks.ts` | 18 | 100.0% | 81.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/analysis-latest.schemas.test.ts` | `apps/web/src/server/modules/analysis/analysis-latest.schemas.ts` | 11 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/analysis.context.test.ts` | `apps/web/src/server/modules/analysis/analysis.context.ts` | 10 | 100.0% | 87.5% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/analysis.mapper.node-context.test.ts` | — | 5 | N/A | N/A | N/A (not run) | N/A
@@ -358,7 +361,7 @@ Generated 2026-11-29 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/shared/lib/hooks/use-panel-layout.test.ts` | `apps/web/src/shared/lib/hooks/use-panel-layout.ts` | 10 | 100.0% | 100.0% | 25 / 2 / 0 | 27 total
 | `apps/web/src/shared/lib/hooks/use-resizable.test.ts` | `apps/web/src/shared/lib/hooks/use-resizable.ts` | 39 | 97.6% | 91.1% | N/A (not run) | N/A
 | `apps/web/src/shared/lib/hooks/use-resize-observer.test.ts` | `apps/web/src/shared/lib/hooks/use-resize-observer.ts` | 7 | 94.7% | 87.5% | N/A (not run) | N/A
-| `apps/web/src/shared/lib/hooks/use-shiki-highlight.test.ts` | `apps/web/src/shared/lib/hooks/use-shiki-highlight.ts` | 18 | 100.0% | 100.0% | 62 / 2 / 0 | 64 total
+| `apps/web/src/shared/lib/hooks/use-shiki-highlight.test.ts` | `apps/web/src/shared/lib/hooks/use-shiki-highlight.ts` | 19 | 100.0% | 96.0% | 67 / 3 / 0 | 70 total
 | `apps/web/src/shared/lib/hooks/use-single-key-shortcuts.test.ts` | `apps/web/src/shared/lib/hooks/use-single-key-shortcuts.ts` | 3 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/shared/lib/hooks/use-spin-delay.test.ts` | `apps/web/src/shared/lib/hooks/use-spin-delay.ts` | 6 | 95.5% | 92.3% | N/A (not run) | N/A
 | `apps/web/src/shared/lib/hooks/use-typewriter.test.ts` | `apps/web/src/shared/lib/hooks/use-typewriter.ts` | 12 | 100.0% | 100.0% | N/A (not run) | N/A
@@ -392,7 +395,7 @@ Generated 2026-11-29 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/widgets/hotkey-manager/model/use-navigation-hotkeys.test.ts` | `apps/web/src/widgets/hotkey-manager/model/use-navigation-hotkeys.ts` | 18 | 93.3% | 88.9% | 46 / 8 / 2 | 57 total
 | `apps/web/src/widgets/hotkey-manager/model/use-overlay-hotkey-scope.test.ts` | `apps/web/src/widgets/hotkey-manager/model/use-overlay-hotkey-scope.ts` | 6 | 100.0% | 100.0% | 18 / 0 / 0 | 22 total
 | `apps/web/src/widgets/public-header/ui/public-header-wrapper.motion.test.ts` | — | 2 | N/A | N/A | N/A (not run) | N/A
-| `apps/web/src/widgets/welcome-flow/model/use-github-install.test.ts` | `apps/web/src/widgets/welcome-flow/model/use-github-install.ts` | 8 | 88.2% | 100.0% | 21 / 1 / 3 | 25 total
+| `apps/web/src/widgets/welcome-flow/model/use-github-install.test.ts` | `apps/web/src/widgets/welcome-flow/model/use-github-install.ts` | 9 | 88.2% | 100.0% | 25 / 3 / 3 | 31 total
 | `apps/web/src/widgets/welcome-flow/model/use-github-oauth.test.ts` | `apps/web/src/widgets/welcome-flow/model/use-github-oauth.ts` | 5 | 100.0% | 100.0% | 23 / 0 / 0 | 23 total
 | `apps/web/src/widgets/welcome-flow/model/use-welcome-flow.test.ts` | `apps/web/src/widgets/welcome-flow/model/use-welcome-flow.ts` | 27 | 98.6% | 96.2% | 114 / 5 / 1 | 120 total
 

@@ -130,6 +130,15 @@ was not in the report — it is never estimated.
 | 2026-11-30 | `billing/tasks/sweep-stripe-events.task.test.ts` | `.../sweep-stripe-events.task.ts` | 6 | 6 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/sweep-stripe-events-task-2026-11-30.html`; 4 cases (was 50%). Window/retry and failure propagation. |
 | 2026-11-30 | `billing/billing.view.test.ts` | `.../billing.view.ts` | 39 | 38 | 1 | 0 | 97.44% | `apps/web/reports/testing/mutation/billing-view-2026-11-30.html`; 15 cases (was 0%). Projection, period boundaries, plan fail-closed, numeric defaults. |
 | 2026-11-30 | `server/core/auth/auth-adapter.test.ts` | `.../auth-adapter.ts` | 130 | 118 | 12 | 0 | 90.77% | `apps/web/reports/testing/mutation/auth-adapter-2026-11-30.html`; 40 cases (was 4%). Defect fixed: `sortBy` now maps to Prisma `orderBy` (latest verification token, sorted admin list). Survivors: transform defaults and the deliberately ignored `select`/`join`. |
+| 2026-11-30 | `server/core/github/github-client.test.ts` | `.../github-client.ts` | 115 | 81 | 16 | 18 | 70.43% | `apps/web/reports/testing/mutation/github-client-2026-11-30.html`; 20 cases (was 8.5%, no test). No-coverage is the throttling/log adapter and `getInstallationInfo`. |
+| 2026-11-30 | `server/core/github/github-access-token.test.ts` | `.../github-access-token.ts` | 107 | 82 | 25 | 0 | 76.64% | `apps/web/reports/testing/mutation/github-access-token-2026-11-30.html`; 21 cases (was 26.5%). Refresh, row lock, boundary, fatal cleanup. Survivors: token-string/date fallbacks. |
+| 2026-11-30 | `server/core/github/github-content.test.ts` | `.../github-content.ts` | 103 | 86 | 17 | 0 | 83.50% | `apps/web/reports/testing/mutation/github-content-2026-11-30.html`; 21 cases (was 18.9%). Branch/file mapping and error mapping. |
+| 2026-11-30 | `server/core/github/github-api.test.ts` | `.../github-api.ts` | 363 | 286 | 76 | 1 | 78.79% | `apps/web/reports/testing/mutation/github-api-2026-11-30.html`; 54 cases (was 43.1%). Defect fixed: `getRepoTree` only returns `[]` for GitHub's empty-repo 409; 404/403/429 now surface. Survivors: repo mapping defaults and log fields. |
+| 2026-11-30 | `analysis/ai/tokenizer.test.ts` | `.../tokenizer.ts` | 41 | 32 | 9 | 0 | 78.05% | `apps/web/reports/testing/mutation/tokenizer-h2-2026-11-30.html`; 10 cases. Fix: Devanagari/Thai are priced as complex scripts (property escapes). Survivors: heuristic divisor constants. |
+| 2026-11-30 | `analysis/ai/ai-pipeline.test.ts` | `.../ai-pipeline.ts` | 30 | 15 | 14 | 1 | 50.00% | `apps/web/reports/testing/mutation/ai-pipeline-h2-2026-11-30.html`; 12 cases + ordering test. Fix: documentation input is built before the mapper. Survivors: `taskLogger` strings and an empty-calls fixture. |
+| 2026-11-30 | `analysis/ai/writer-tasks.test.ts` | `.../writer-tasks.ts` | 191 | 158 | 27 | 6 | 82.72% | `apps/web/reports/testing/mutation/writer-tasks-h2-2026-11-30.html`; 24 cases. Fixes: `promptChars` counts every embedded section; dead duplicate `providerOptions` removed. Survivors: prompt literals/caps/log text. |
+| 2026-11-30 | `shared/lib/hooks/use-shiki-highlight.test.ts` | `.../use-shiki-highlight.ts` | 70 | 67 | 3 | 0 | 95.71% | `apps/web/reports/testing/mutation/use-shiki-highlight-h3-2026-11-30.html`; 19 cases. Fix: a rejecting loader settles to `html: null` instead of staying pending. |
+| 2026-11-30 | `widgets/welcome-flow/model/use-github-install.test.ts` | `.../use-github-install.ts` | 31 | 25 | 3 | 3 | 80.65% | `apps/web/reports/testing/mutation/use-github-install-h3-2026-11-30.html`; 9 cases. Fix: a blank install URL is a failure, not a navigation. |
 
 ### `context-manager.ts` survivor verdicts (2026-11-24)
 
@@ -676,6 +685,35 @@ consumes can both return the row); `user.email_hash` has two writers (the adapte
 subaddresses, the field-encryption extension only lowercases), so an admin email update can store a
 hash no lookup reproduces; `select`/`join` are ignored (over-fetching encrypted columns); operator
 passthrough only supports the subset Better Auth emits today.
+
+### GitHub layer and follow-up defect fixes (2026-11-30)
+
+The four GitHub core modules are now campaign-covered: `github-api` 78.79% (363 mutants), `github-content`
+83.50%, `github-access-token` 76.64%, `github-client` 70.43% (the no-coverage is the throttling/log
+adapter and `getInstallationInfo`). `github-content` and `github-access-token` reach 100% line coverage.
+
+Bug fixed: `getRepoTree` treated **every** Octokit error as an empty repository, so 404 (missing repo or
+branch), 403 and 429 all became `[]` and the content layer could never surface them. It now returns `[]`
+only for GitHub's empty-repo 409 and rethrows the rest.
+
+Same-day follow-up fixes (each red-proven):
+
+- `ai-pipeline` builds `documentationInput` **before** the mapper, so the mapper's schema-mismatch
+  fallback actually has architecture modules (new `ai-pipeline.order.test.ts`).
+- `writer-tasks` counts the risks/onboarding sections in `promptChars` and drops the dead duplicate
+  `providerOptions` key.
+- `tokenizer` prices Devanagari/Thai as complex scripts (Unicode property escapes).
+- `use-shiki-highlight` settles to `html: null` when the loader rejects instead of staying pending.
+- `use-github-install` treats a blank URL as a failure rather than calling `location.assign("")`.
+- `auth/index` magic-link send now throws when Resend resolves `{ error }` (the invite fix's twin),
+  covered by a captured-config test.
+- `auth-adapter.consumeOne` maps Prisma `P2025` to `null`, so two concurrent consumers cannot both
+  return the same token.
+
+Still open by design/next step: `incrementOne` remains find-then-update; the sentinel fails open on
+sanitizer rejection; a degraded mapper is stamped `success`; `user.email_hash` has two writers; the
+adapter ignores `select`/`join`; `createEvidenceBlock` deliberately keeps invalid paths in the XML and
+reports them; access-token cleanup runs outside the row lock.
 
 ## How to add a row
 

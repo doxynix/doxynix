@@ -20,7 +20,7 @@ and survivor verdicts).
   `workspace-search` 93.14%, `pr-comments` 100%. Before that: batch 8 — `docs` 100%,
   `doc-sync` 100%, `fixes` 99.30%; batch 7 — `analysis-lifecycle` 100%, `pr-impact` 97.89%,
   `agent` 100%; batches 1–6 at 93–100%.
-- **Numbers**: unit 387/4481, integration 41/245, coverage 81.03% lines / 77.79% branches, gates green.
+- **Numbers**: unit 390/4596, integration 41/245, coverage 82.38% lines / 79.16% branches, gates green.
 - **Where to look**: this file (status), `ROADMAP.md` (plan), `mutation-runs.md` (results),
   `placement.md` (level decisions), `docs/testing/TEST-MATRIX.md` (generated per-test matrix).
 - **Nothing is committed**; the tree is the state.
@@ -93,11 +93,11 @@ Coverage is a map, not a target. There is no threshold, and none will be added.
 
 | Metric | Value |
 | --- | --- |
-| Unit (`apps/web`) | 387 files / 4481 tests green |
+| Unit (`apps/web`) | 390 files / 4596 tests green |
 | Integration | 41 files / 245 tests green (serial) |
 | `packages/cli` / `packages/shared` | 42 / 289 · 4 / 17 green |
 | Ledger | 80 FIXED · 0 CONFIRMED · 1 UNVERIFIED · 2 REFUTED |
-| Coverage (unit only) | 81.03% lines · 77.79% branches (statements 77.34%) |
+| Coverage (unit only) | 82.38% lines · 79.16% branches (statements 82.31%) |
 | Branch-untouched files (unit only) | not recomputed after the hook/logic batches |
 | Stryker (size-format) | 92.31% MSI (2 equivalent survivors) |
 | Stryker (context-manager) | 96.42% MSI (9 equivalent + 2 unreachable survivors documented) |
@@ -711,8 +711,9 @@ Planned order (risk-first, each block = tests + red proof + scoped campaign):
 
 Progress 2026-11-30: step 1 done (`call.ts` 84.04% MSI, four stages 50–86%, writers/token/safety
 74–85%), step 2 done (Resend 86.96, GitHub action 94.87; billing tasks 100/100/100, `billing.view`
-97.44), step 3 adapter done (`auth-adapter` 90.77, `sortBy → orderBy` fixed). Auth findings below are
-open; remaining plan is `auth/index` integration, `core/github`/`trpc`, hooks, query fixtures, e2e.
+97.44), step 3 adapter done (`auth-adapter` 85.53 after the race fix), step 4 GitHub core done
+(`github-api` 78.79, `github-content` 83.50, `github-access-token` 76.64, `github-client` 70.43).
+Remaining: `core/trpc`, `app/api` routes, hooks with logic, query fixtures, e2e.
 
 New findings (not fixed):
 - `call.ts` — no `abortSignal`; 401/abort/schema errors are retried across every model; only the last
@@ -728,10 +729,13 @@ New findings (not fixed):
 - `safety-context` — `invalidPaths` are reported but still embedded in the XML; JSON truncation can cut
   a string literal; `tokenizer` under-counts Devanagari/Thai.
 - Resend route — the “requestId is the svix-id” comment is wrong (the envelope uses the outer store).
-- `auth-adapter` — `consumeOne`/`incrementOne` are read-then-write (two concurrent consumes can return
-  the same row); `user.email_hash` has two writers with different normalization, so an admin email
-  update can store a hash no lookup reproduces; `select`/`join` are ignored (over-fetches encrypted
-  columns); operator mapping only covers the subset Better Auth emits today.
+- `auth-adapter` — `incrementOne` is still find-then-update (a guarded counter can pass a stale
+  guard); `consumeOne` is now race-safe via `P2025 → null`. `user.email_hash` has two writers with
+  different normalization, so an admin email update can store a hash no lookup reproduces;
+  `select`/`join` are ignored (over-fetches encrypted columns); operator mapping only covers the
+  subset Better Auth emits today.
+- `core/github` — `getRepoTree` now only swallows 409; access-token cleanup still runs outside the row
+  lock (a late 401 cleanup could wipe a peer rotation).
 
 Level rubric: pure logic → unit; hooks/timers/DOM → jsdom; shared primitives only → RTL; DB/tenancy →
 integration; signatures/auth/streaming → route-level or e2e; real CSS/layout/download → e2e.
@@ -761,6 +765,10 @@ Commands: coverage + matrix:
 One item per change, red→green proof, no mass rewrites. Every **new or strengthened test file** also gets
 a scoped mutation run (`STRYKER_TEST_FILE=<test> --mutate <source>`); survivors are classified as a weak
 assertion (fix it) or an equivalent mutant (document it). A test that kills no mutant is decoration.
+
+**Defects are fixed on the spot, not just recorded.** If a test exposes a real bug or a meaningful
+deficiency, the same session fixes it with a red proof. Only deliberate design decisions or fixes that
+need a separate contract change are recorded here with the reason.
 
 Never run two test suites at once on this machine
 (shared `dxnx_web_test` reset + in-memory Redis on 18777). Integration runs use the isolated database
