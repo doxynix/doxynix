@@ -114,6 +114,17 @@ was not in the report — it is never estimated.
 | 2026-11-29 | `server/core/workspaces/resolve-workspace.test.ts` | `.../resolve-workspace.ts` | 63 | 57 | 6 | 0 | 90.48% | `apps/web/reports/testing/mutation/resolve-workspace-h2-2026-11-29.html`; 17 cases (was 0%, no test). Survivors: memo-key canonicalisation (`strict`, slot name) and null checks subsumed by `z.uuid().safeParse`. |
 | 2026-11-29 | `server/core/workspaces/personal-workspace.test.ts` | `.../personal-workspace.ts` | 32 | 32 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/personal-workspace-2026-11-29.html`; 10 cases (was 11%). |
 | 2026-11-29 | `server/core/workspaces/send-workspace-invite.test.ts` | `.../send-workspace-invite.ts` | 38 | 38 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/send-workspace-invite-2026-11-29.html`; 6 cases (was 9%). Defect fixed: Resend resolves `{ error }` instead of throwing; the invite no longer reports success for a rejected email. |
+| 2026-11-30 | `server/utils/call.test.ts` | `server/utils/call.ts` | 282 | 237 | 40 | 5 | 84.04% | `apps/web/reports/testing/mutation/call-ai-fallback-2026-11-30.html`; 38 cases (36 new). Fallback order, retry/abort, structured/stream contracts, metering lifecycle. Survivors: log strings, dead meter guards, and usage-key fields (`phase`/`taskType`) not asserted — flagged in STATUS. |
+| 2026-11-30 | `analysis/ai/ai-pipeline.test.ts` | `.../ai-pipeline.ts` | 30 | 15 | 14 | 1 | 50.00% | `apps/web/reports/testing/mutation/ai-pipeline-2026-11-30.html`; 12 cases. 14 survivors are `taskLogger` message strings plus `evidence.calls ?? []` on an empty-calls fixture; orchestration/order/budget are pinned. |
+| 2026-11-30 | `analysis/ai/sentinel-stage.test.ts` | `.../sentinel-stage.ts` | 22 | 19 | 3 | 0 | 86.36% | `apps/web/reports/testing/mutation/sentinel-stage-2026-11-30.html`; 9 cases. Survivors: diagnostic strings. Fail-open on sanitizer rejection is recorded in STATUS. |
+| 2026-11-30 | `analysis/ai/mapper-stage.test.ts` | `.../mapper-stage.ts` | 32 | 26 | 6 | 0 | 81.25% | `apps/web/reports/testing/mutation/mapper-stage-2026-11-30.html`; 8 cases. Survivors: fallback default strings and log payloads. |
+| 2026-11-30 | `analysis/ai/architect-stage.test.ts` | `.../architect-stage.ts` | 65 | 52 | 13 | 0 | 80.00% | `apps/web/reports/testing/mutation/architect-stage-2026-11-30.html`; 9 cases. Survivors: log strings and default/empty object values. |
+| 2026-11-30 | `analysis/ai/writer-runner.test.ts` | `.../writer-runner.ts` | 29 | 15 | 7 | 0 | 75.86% | `apps/web/reports/testing/mutation/writer-runner-2026-11-30.html`; 10 cases. 7 timeouts count as detected; survivors are log/default objects. |
+| 2026-11-30 | `analysis/ai/writer-tasks.test.ts` | `.../writer-tasks.ts` | 193 | 156 | 30 | 7 | 80.83% | `apps/web/reports/testing/mutation/writer-tasks-2026-11-30.html`; 24 cases. Defect fixed: changelog now keeps the newest 20 commits. Survivors: prompt section literals, caps and log text. |
+| 2026-11-30 | `analysis/ai/tokenizer.test.ts` | `.../tokenizer.ts` | 35 | 26 | 9 | 0 | 74.29% | `apps/web/reports/testing/mutation/tokenizer-2026-11-30.html`; 9 cases. Survivors: degraded-heuristic divisors/character classes for scripts not in the fixtures. |
+| 2026-11-30 | `analysis/ai/safety-context.test.ts` | `.../safety-context.ts` | 158 | 134 | 20 | 4 | 84.81% | `apps/web/reports/testing/mutation/safety-context-2026-11-30.html`; 30 cases. Survivors: escape/label string variants and truncation-branch shapes. |
+| 2026-11-30 | `app/api/webhooks/resend/route.test.ts` | `.../webhooks/resend/route.ts` | 161 | 140 | 18 | 3 | 86.96% | `apps/web/reports/testing/mutation/resend-webhook-route-2026-11-30.html`; 26 cases. Defect fixed: svix 2.x verifies but returns `undefined`, so the route parses the signed raw body itself. Survivors: delivery-status/log string literals. |
+| 2026-11-30 | `app/api/webhooks/github/action/route.test.ts` | `.../github/action/route.ts` | 78 | 74 | 3 | 1 | 94.87% | `apps/web/reports/testing/mutation/github-action-route-2026-11-30.html`; 23 cases. Defect fixed: empty `owner`/`name` halves are rejected. Survivors: message constants. |
 
 ### `context-manager.ts` survivor verdicts (2026-11-24)
 
@@ -624,6 +635,25 @@ today; `pinAuditToDocs` reads only the audit cache), and `writer.tasks.ts` hardc
 - **Equivalents**: `taskLogger` message strings (8 in `analysis-context`), recommendation
   `description` (nothing consumes the field), array/string defaults for buckets absent from the
   fixtures, and memo-key canonicalisation in `resolve-workspace`.
+
+### AI pipeline and untrusted webhooks (2026-11-30)
+
+Eleven campaigns covering the AI fallback layer, the four analysis stages, the writer/token/safety
+cluster and two webhook routes. Three defects fixed red-first:
+
+- Resend webhooks were **all rejected**: `svix@2.10` verifies the signature but returns `undefined`,
+  so `safeParse` always failed with 400 and bounce/suppression never revoked anything. The route now
+  verifies and parses the signed raw body itself.
+- The changelog writer kept the **oldest** 20 commits (`compareCommits` is oldest→newest), dropping
+  the newest ones; it now keeps the newest 20.
+- `webhooks/github/action` accepted `ivan/` and `/repo` because the refinement only counted slashes;
+  both halves must now be non-empty.
+
+Recorded, not fixed (see STATUS findings): `call.ts` has no abort handling and no transient/terminal
+classification (401/abort are retried across every model), keeps only the last error, under-counts
+usage when a stream ends without `finish`, and still generates after a failed quota reservation. The
+sentinel **fails open** when its sanitizer rejects prompt-injection patterns. The mapper fallback is
+starved of `documentationInput` (built after the mapper) and a degraded mapper is stamped `success`.
 
 ## How to add a row
 

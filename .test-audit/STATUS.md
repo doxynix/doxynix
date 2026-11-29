@@ -709,6 +709,26 @@ Planned order (risk-first, each block = tests + red proof + scoped campaign):
 7. e2e/visual block (`proxy.ts`, realtime delivery, blob upload, motion) — needs Doppler
    (`GITHUB_APP_PRIVATE_KEY`); `proxy.ts` is e2e-level, not unit.
 
+Progress 2026-11-30: step 1 done (`call.ts` 84.04% MSI, four stages 50–86%, writers/token/safety
+74–85%), step 2 routes done (Resend 86.96, GitHub action 94.87); billing tasks and `auth-adapter`
+in flight. New defects fixed: Resend webhooks were all 400 (svix verify returns `undefined`),
+changelog kept the oldest commits, empty `owner`/`name` accepted.
+
+New findings (not fixed):
+- `call.ts` — no `abortSignal`; 401/abort/schema errors are retried across every model; only the last
+  error survives (no cause/aggregate); a stream without `finish` settles zero usage; generation still
+  runs after a failed quota reservation; duplicate model lists make “fallback” the same model.
+- `sentinel-stage` — **fails open**: the safety sanitizer throws on `/ignore.*instructions/` etc., and
+  the catch returns `SAFE`, so the exact inputs the sentinel exists to catch are never classified.
+- `mapper-stage` — the static-analysis fallback runs before `documentationInput` is built (modules
+  always empty); a degraded mapper is stamped `success`.
+- `writer-tasks` — architecture `promptChars` omits the risks/onboarding payloads; duplicate
+  `providerOptions` key; `writer-orchestrator` builds and discards `writerErrors`; the 12-minute timer
+  includes queue wait and does not cancel the admitted task.
+- `safety-context` — `invalidPaths` are reported but still embedded in the XML; JSON truncation can cut
+  a string literal; `tokenizer` under-counts Devanagari/Thai.
+- Resend route — the “requestId is the svix-id” comment is wrong (the envelope uses the outer store).
+
 Level rubric: pure logic → unit; hooks/timers/DOM → jsdom; shared primitives only → RTL; DB/tenancy →
 integration; signatures/auth/streaming → route-level or e2e; real CSS/layout/download → e2e.
 
