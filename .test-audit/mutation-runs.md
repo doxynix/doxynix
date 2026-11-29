@@ -125,6 +125,11 @@ was not in the report — it is never estimated.
 | 2026-11-30 | `analysis/ai/safety-context.test.ts` | `.../safety-context.ts` | 158 | 134 | 20 | 4 | 84.81% | `apps/web/reports/testing/mutation/safety-context-2026-11-30.html`; 30 cases. Survivors: escape/label string variants and truncation-branch shapes. |
 | 2026-11-30 | `app/api/webhooks/resend/route.test.ts` | `.../webhooks/resend/route.ts` | 161 | 140 | 18 | 3 | 86.96% | `apps/web/reports/testing/mutation/resend-webhook-route-2026-11-30.html`; 26 cases. Defect fixed: svix 2.x verifies but returns `undefined`, so the route parses the signed raw body itself. Survivors: delivery-status/log string literals. |
 | 2026-11-30 | `app/api/webhooks/github/action/route.test.ts` | `.../github/action/route.ts` | 78 | 74 | 3 | 1 | 94.87% | `apps/web/reports/testing/mutation/github-action-route-2026-11-30.html`; 23 cases. Defect fixed: empty `owner`/`name` halves are rejected. Survivors: message constants. |
+| 2026-11-30 | `billing/tasks/process-stripe-event.task.test.ts` | `.../process-stripe-event.task.ts` | 9 | 9 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/process-stripe-event-task-2026-11-30.html`; 9 cases (was 0%). Registration, abort-vs-retry, dead-letter. |
+| 2026-11-30 | `billing/tasks/reconcile-stripe.task.test.ts` | `.../reconcile-stripe.task.ts` | 4 | 4 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/reconcile-stripe-task-2026-11-30.html`; 5 cases (was 0%). Cron/retry/machine and delegation. |
+| 2026-11-30 | `billing/tasks/sweep-stripe-events.task.test.ts` | `.../sweep-stripe-events.task.ts` | 6 | 6 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/sweep-stripe-events-task-2026-11-30.html`; 4 cases (was 50%). Window/retry and failure propagation. |
+| 2026-11-30 | `billing/billing.view.test.ts` | `.../billing.view.ts` | 39 | 38 | 1 | 0 | 97.44% | `apps/web/reports/testing/mutation/billing-view-2026-11-30.html`; 15 cases (was 0%). Projection, period boundaries, plan fail-closed, numeric defaults. |
+| 2026-11-30 | `server/core/auth/auth-adapter.test.ts` | `.../auth-adapter.ts` | 130 | 118 | 12 | 0 | 90.77% | `apps/web/reports/testing/mutation/auth-adapter-2026-11-30.html`; 40 cases (was 4%). Defect fixed: `sortBy` now maps to Prisma `orderBy` (latest verification token, sorted admin list). Survivors: transform defaults and the deliberately ignored `select`/`join`. |
 
 ### `context-manager.ts` survivor verdicts (2026-11-24)
 
@@ -654,6 +659,23 @@ classification (401/abort are retried across every model), keeps only the last e
 usage when a stream ends without `finish`, and still generates after a failed quota reservation. The
 sentinel **fails open** when its sanitizer rejects prompt-injection patterns. The mapper fallback is
 starved of `documentationInput` (built after the mapper) and a degraded mapper is stamped `success`.
+
+### Billing tasks and the auth adapter (2026-11-30)
+
+`process-stripe-event`, `reconcile-stripe` and `sweep-stripe-events` had no tests; all three are now
+at 100% with registration/abort/dead-letter/cron pinned. `billing.view` is at 97.44% with the UTC month
+boundaries, fail-closed plan mapping and numeric defaults pinned.
+
+The auth adapter went from 4% to 90.77% and exposed a HIGH defect, fixed red-first: **`sortBy` was
+dropped**, so `findMany({ sortBy: createdAt desc, limit: 1 })` returned an arbitrary row. Better Auth
+uses exactly that for verification-token lookup and for sorted `listUsers`; the adapter now maps
+`sortBy` to Prisma `orderBy`.
+
+Recorded, not fixed: `consumeOne`/`incrementOne` are read-then-write (not atomic, so concurrent
+consumes can both return the row); `user.email_hash` has two writers (the adapter normalizes
+subaddresses, the field-encryption extension only lowercases), so an admin email update can store a
+hash no lookup reproduces; `select`/`join` are ignored (over-fetching encrypted columns); operator
+passthrough only supports the subset Better Auth emits today.
 
 ## How to add a row
 

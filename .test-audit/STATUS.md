@@ -710,9 +710,9 @@ Planned order (risk-first, each block = tests + red proof + scoped campaign):
    (`GITHUB_APP_PRIVATE_KEY`); `proxy.ts` is e2e-level, not unit.
 
 Progress 2026-11-30: step 1 done (`call.ts` 84.04% MSI, four stages 50–86%, writers/token/safety
-74–85%), step 2 routes done (Resend 86.96, GitHub action 94.87); billing tasks and `auth-adapter`
-in flight. New defects fixed: Resend webhooks were all 400 (svix verify returns `undefined`),
-changelog kept the oldest commits, empty `owner`/`name` accepted.
+74–85%), step 2 done (Resend 86.96, GitHub action 94.87; billing tasks 100/100/100, `billing.view`
+97.44), step 3 adapter done (`auth-adapter` 90.77, `sortBy → orderBy` fixed). Auth findings below are
+open; remaining plan is `auth/index` integration, `core/github`/`trpc`, hooks, query fixtures, e2e.
 
 New findings (not fixed):
 - `call.ts` — no `abortSignal`; 401/abort/schema errors are retried across every model; only the last
@@ -728,6 +728,10 @@ New findings (not fixed):
 - `safety-context` — `invalidPaths` are reported but still embedded in the XML; JSON truncation can cut
   a string literal; `tokenizer` under-counts Devanagari/Thai.
 - Resend route — the “requestId is the svix-id” comment is wrong (the envelope uses the outer store).
+- `auth-adapter` — `consumeOne`/`incrementOne` are read-then-write (two concurrent consumes can return
+  the same row); `user.email_hash` has two writers with different normalization, so an admin email
+  update can store a hash no lookup reproduces; `select`/`join` are ignored (over-fetches encrypted
+  columns); operator mapping only covers the subset Better Auth emits today.
 
 Level rubric: pure logic → unit; hooks/timers/DOM → jsdom; shared primitives only → RTL; DB/tenancy →
 integration; signatures/auth/streaming → route-level or e2e; real CSS/layout/download → e2e.
