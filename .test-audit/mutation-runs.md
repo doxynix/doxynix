@@ -149,6 +149,8 @@ was not in the report — it is never estimated.
 | 2026-11-30 | `features/repo-pulls/model/use-pr-details.test.ts` | `.../use-pr-details.ts` | 87 | 79 | 7 | 1 | 90.80% | `apps/web/reports/testing/mutation/use-pr-details-2026-11-30.html`; 17 cases (was 0%). Cursors, analytics, fix/stage. Fix: queued fixes invalidate `listFixes`. |
 | 2026-11-30 | `features/settings/model/profile/use-profile-actions.test.ts` | `.../use-profile-actions.ts` | 117 | 94 | 16 | 5 | 82.05% | `apps/web/reports/testing/mutation/use-profile-actions-2026-11-30.html`; 15 cases (was 0%). Avatar compression/upload, profile/email, delete. |
 | 2026-11-30 | `features/repo-setup/model/use-repo-analysis-launch.test.ts` | `.../use-repo-analysis-launch.ts` | 37 | 35 | 2 | 0 | 94.59% | `apps/web/reports/testing/mutation/use-repo-analysis-launch-2026-11-30.html`; 12 cases (was 0%). Payload, analytics, refresh. Fix: an in-flight launch cannot start a second analysis. |
+| 2026-11-30 | `server/core/auth/auth-adapter.test.ts` | `.../auth-adapter.ts` | 158 | 135 | 23 | 0 | 85.44% | `apps/web/reports/testing/mutation/auth-adapter-h3-2026-11-30.html`; 42 cases. `consumeOne` is P2025-safe and `incrementOne` is a guarded `updateMany`; survivors are transform defaults and ignored `select`/`join`. |
+| 2026-11-30 | `features/notifications/model/notification-cache.test.ts` | `.../notification-cache.ts` | 98 | 97 | 1 | 0 | 98.98% | `apps/web/reports/testing/mutation/notification-cache-h2-2026-11-30.html`; 25 cases. New branch: unknown read-state leaves the stats untouched. Survivor: the redundant `wasRead === isRead` early return.
 
 ### `context-manager.ts` survivor verdicts (2026-11-24)
 
