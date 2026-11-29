@@ -174,6 +174,19 @@ describe("useGithubInstall", () => {
     expect(mocks.track).toHaveBeenCalledWith("github_app_install_failed");
   });
 
+  it("treats a blank URL as a failure instead of navigating", async () => {
+    mocks.getInstallUrl.mockResolvedValue("   ");
+    const { result } = renderInstall();
+
+    await act(async () => {
+      result.current.install();
+    });
+
+    expect(mocks.assign).not.toHaveBeenCalled();
+    expect(mocks.toast.error).toHaveBeenCalledTimes(1);
+    expect(mocks.track).toHaveBeenCalledWith("github_app_install_failed");
+  });
+
   it("clears the loading flag after a failure", async () => {
     mocks.getInstallUrl.mockRejectedValue(new Error("boom"));
     const { result } = renderInstall();

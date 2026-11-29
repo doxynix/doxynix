@@ -17,7 +17,9 @@ function calculateHeuristicTokens(text: string): number {
   const cjkMatch = text.match(/[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]/g);
   const cjkCount = cjkMatch != null ? cjkMatch.length : 0;
 
-  const complexAlphaMatch = text.match(/[\u0370-\u04FF\u0590-\u06FF]/g);
+  const complexAlphaMatch = text.match(
+    /[\p{Script=Arabic}\p{Script=Cyrillic}\p{Script=Devanagari}\p{Script=Greek}\p{Script=Hebrew}\p{Script=Thai}]/gu,
+  );
   const complexAlphaCount = complexAlphaMatch != null ? complexAlphaMatch.length : 0;
 
   const standardAsciiCount = totalChars - cjkCount - complexAlphaCount;

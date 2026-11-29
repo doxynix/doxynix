@@ -254,7 +254,7 @@ describe("executeArchitectureWriter", () => {
     expect(section(prompt, "allowed_repository_paths")).toBe(ALLOWED_PATHS);
   });
 
-  it("reports the dossier, module context, base payload and context in promptChars", async () => {
+  it("reports every embedded section in promptChars", async () => {
     await executeArchitectureWriter(
       "analysis-1",
       PAYLOAD,
@@ -275,7 +275,12 @@ describe("executeArchitectureWriter", () => {
       analysisId: "analysis-1",
       phase: "writer_architecture",
       promptChars:
-        PAYLOAD.length + MODULE_CONTEXT.length + ENGINEERING_DOSSIER.length + CONTEXT.length,
+        PAYLOAD.length +
+        RISKS_PAYLOAD.length +
+        ONBOARDING_PAYLOAD.length +
+        MODULE_CONTEXT.length +
+        ENGINEERING_DOSSIER.length +
+        CONTEXT.length,
     });
     expect(buildRepositoryToolProfile).toHaveBeenCalledWith(
       "writer_architecture",

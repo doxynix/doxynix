@@ -93,10 +93,9 @@ async function runWriterPrompt(params: RunWriterPromptParams) {
       models: activeModels.WRITER,
       outputSchema: null,
       prompt: params.prompt,
+      providerOptions: params.providerOptions ?? defaultProviderOptions,
       stream: false,
       system: params.system,
-      ...(params.providerOptions != null ? { providerOptions: params.providerOptions } : {}),
-      providerOptions: params.providerOptions ?? defaultProviderOptions,
       taskType: "creative",
       temperature: params.temperature,
       tools: params.tools,
@@ -201,6 +200,8 @@ export async function executeArchitectureWriter(
     ),
     promptChars:
       payload.length +
+      risksPayload.length +
+      onboardingPayload.length +
       moduleDependencyContextPayload.length +
       engineeringDossierPayload.length +
       context.length,

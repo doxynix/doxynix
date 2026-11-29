@@ -84,6 +84,13 @@ describe("countTokens", () => {
       await expect(countTokens("abc中")).resolves.toBe(2);
     });
 
+    it("prices Devanagari and Thai as complex scripts, not ASCII", async () => {
+      const { countTokens } = await loadTokenizer({ failToInitialise: true });
+
+      await expect(countTokens("नमस्ते")).resolves.toBe(3);
+      await expect(countTokens("\u0E2A\u0E27\u0E31\u0E2A\u0E14\u0E35")).resolves.toBe(3);
+    });
+
     it("falls back to the heuristic when the native encoder throws, and stays usable", async () => {
       let calls = 0;
       const { countTokens } = await loadTokenizer({

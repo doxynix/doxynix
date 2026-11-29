@@ -154,6 +154,19 @@ describe("useShikiHighlight", () => {
     expect(result.current.pending).toBe(false);
   });
 
+  it("settles to no markup when the highlighter rejects", async () => {
+    highlight.mockRejectedValue(new Error("highlighter crashed"));
+
+    const { result } = renderHook(() => useShikiHighlight("code()", "ts", "dark"));
+
+    await act(async () => {
+      vi.advanceTimersByTime(120);
+    });
+
+    expect(result.current.html).toBeNull();
+    expect(result.current.pending).toBe(false);
+  });
+
   it("does not highlight while disabled, then catches up when enabled", async () => {
     const { result, rerender } = renderHook(
       ({ enabled }) => useShikiHighlight("code()", "ts", "dark", { enabled }),
