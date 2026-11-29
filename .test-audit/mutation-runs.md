@@ -151,6 +151,9 @@ was not in the report — it is never estimated.
 | 2026-11-30 | `features/repo-setup/model/use-repo-analysis-launch.test.ts` | `.../use-repo-analysis-launch.ts` | 37 | 35 | 2 | 0 | 94.59% | `apps/web/reports/testing/mutation/use-repo-analysis-launch-2026-11-30.html`; 12 cases (was 0%). Payload, analytics, refresh. Fix: an in-flight launch cannot start a second analysis. |
 | 2026-11-30 | `server/core/auth/auth-adapter.test.ts` | `.../auth-adapter.ts` | 158 | 135 | 23 | 0 | 85.44% | `apps/web/reports/testing/mutation/auth-adapter-h3-2026-11-30.html`; 42 cases. `consumeOne` is P2025-safe and `incrementOne` is a guarded `updateMany`; survivors are transform defaults and ignored `select`/`join`. |
 | 2026-11-30 | `features/notifications/model/notification-cache.test.ts` | `.../notification-cache.ts` | 98 | 97 | 1 | 0 | 98.98% | `apps/web/reports/testing/mutation/notification-cache-h2-2026-11-30.html`; 25 cases. New branch: unknown read-state leaves the stats untouched. Survivor: the redundant `wasRead === isRead` early return.
+| 2026-11-30 | `app/api/docs-chat/route.test.ts` | `.../docs-chat/route.ts` | 100 | 83 | 13 | 4 | 83.00% | `apps/web/reports/testing/mutation/docs-chat-route-2026-11-30.html`; 19 cases (was 0%). Schema/limits, per-IP + global limiter, model wiring, SSE frames, stream-error masking. |
+| 2026-11-30 | `app/api/status/route.test.ts` | `.../status/route.ts` | 40 | 38 | 2 | 0 | 95.00% | `apps/web/reports/testing/mutation/status-route-2026-11-30.html`; 10 cases (was 0%). Fix: fetch rejection and non-JSON 200 now answer `200 {"status":"unknown"}` instead of 500. |
+| 2026-11-30 | `app/api/mcp/route.test.ts` | `.../mcp/route.ts` | 48 | 41 | 7 | 0 | 85.42% | `apps/web/reports/testing/mutation/mcp-route-2026-11-30.html`; 18 cases (was 0%). Auth through the real transport, tool registry/dispatch, JSON-RPC errors. Fix: a CLI-only key now gets `403 insufficient_scope` instead of `401 invalid_token`. |
 
 ### `context-manager.ts` survivor verdicts (2026-11-24)
 
@@ -756,6 +759,20 @@ reports them; access-token cleanup runs outside the row lock.
 
 Recorded: notification mutation failures still roll back silently (no toast/error field), and a profile
 save still calls `authClient.updateUser({ name })` even when the name did not change.
+
+### Remaining API routes (2026-11-30)
+
+`docs-chat`, `mcp` and `status` are now route-covered; `search` is a three-line wiring re-export and got
+one identity test instead of invented behaviour. Fixes:
+
+- `status` broke its own documented contract: a `fetch` rejection or a non-JSON 200 escaped
+  `withApiHandler` as a 500. Both now answer `200 {"status":"unknown"}`, as the public widget expects.
+- `mcp` mapped a missing scope to `401 invalid_token`, indistinguishable from a revoked key. The route
+  now lets `withMcpAuth` enforce `requiredScopes`, so a CLI-only key gets `403 insufficient_scope`;
+  `FULL`/legacy keys keep working. The docs claimed `GET` was accepted, but the transport answers 405 —
+  corrected in `content/docs/integrations/mcp.mdx`.
+- The `ctxForRequest` URL test hardcoded `/` and failed when `NEXT_PUBLIC_TRPC_PREFIX` was set; it now
+  derives the expectation from `TRPC_PREFIX` (verified with and without `/api/trpc`).
 
 ## How to add a row
 

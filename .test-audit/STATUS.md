@@ -20,7 +20,7 @@ and survivor verdicts).
   `workspace-search` 93.14%, `pr-comments` 100%. Before that: batch 8 — `docs` 100%,
   `doc-sync` 100%, `fixes` 99.30%; batch 7 — `analysis-lifecycle` 100%, `pr-impact` 97.89%,
   `agent` 100%; batches 1–6 at 93–100%.
-- **Numbers**: unit 398/4738, integration 41/245, coverage 84.70% lines / 80.80% branches, gates green.
+- **Numbers**: unit 402/4786, integration 41/245, coverage 85.21% lines / 81.21% branches, gates green.
 - **Where to look**: this file (status), `ROADMAP.md` (plan), `mutation-runs.md` (results),
   `placement.md` (level decisions), `docs/testing/TEST-MATRIX.md` (generated per-test matrix).
 - **Nothing is committed**; the tree is the state.
@@ -93,11 +93,11 @@ Coverage is a map, not a target. There is no threshold, and none will be added.
 
 | Metric | Value |
 | --- | --- |
-| Unit (`apps/web`) | 398 files / 4738 tests green |
+| Unit (`apps/web`) | 402 files / 4786 tests green |
 | Integration | 41 files / 245 tests green (serial) |
 | `packages/cli` / `packages/shared` | 42 / 289 · 4 / 17 green |
 | Ledger | 80 FIXED · 0 CONFIRMED · 1 UNVERIFIED · 2 REFUTED |
-| Coverage (unit only) | 84.70% lines · 80.80% branches (statements 84.64%) |
+| Coverage (unit only) | 85.21% lines · 81.21% branches (statements 85.16%) |
 | Branch-untouched files (unit only) | not recomputed after the hook/logic batches |
 | Stryker (size-format) | 92.31% MSI (2 equivalent survivors) |
 | Stryker (context-manager) | 96.42% MSI (9 equivalent + 2 unreachable survivors documented) |
@@ -715,8 +715,8 @@ Progress 2026-11-30: step 1 done (`call.ts` 84.04% MSI, four stages 50–86%, wr
 (`github-api` 78.79, `github-content` 83.50, `github-access-token` 76.64, `github-client` 70.43) and
 tRPC core done (`context` 91.23, `server` 88.89, `init` 77.17). Upload/setup routes covered; sentinel
 now fails closed; client hooks with logic covered (`use-notification-actions` 86.36, `use-pr-details`
-90.80, `use-profile-actions` 82.05, `use-repo-analysis-launch` 94.59). Remaining: `docs-chat`/`mcp`/
-`status`, query fixtures, e2e.
+90.80, `use-profile-actions` 82.05, `use-repo-analysis-launch` 94.59); API routes `docs-chat` (83.00),
+`mcp` (85.42) and `status` (95.00) covered. Remaining: query fixtures, e2e.
 
 New findings (not fixed):
 - `call.ts` — no `abortSignal`; 401/abort/schema errors are retried across every model; only the last

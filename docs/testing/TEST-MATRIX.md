@@ -19,11 +19,15 @@ Generated 2026-11-29 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/app/_components/realtime/handlers/analysis.test.ts` | — | 5 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/app/api/agent/chat/route.test.ts` | `apps/web/src/app/api/agent/chat/route.ts` | 5 | 70.6% | 55.5% | N/A (not run) | N/A
 | `apps/web/src/app/api/blob/upload/route.test.ts` | `apps/web/src/app/api/blob/upload/route.ts` | 13 | 100.0% | 91.7% | 77 / 23 / 0 | 100 total
+| `apps/web/src/app/api/docs-chat/route.test.ts` | `apps/web/src/app/api/docs-chat/route.ts` | 15 | 97.3% | 95.2% | 83 / 13 / 4 | 100 total
 | `apps/web/src/app/api/github/setup/route.test.ts` | `apps/web/src/app/api/github/setup/route.ts` | 9 | 100.0% | 87.5% | 29 / 9 / 0 | 38 total
-| `apps/web/src/app/api/mcp/mcp-utils.test.ts` | `apps/web/src/app/api/mcp/mcp-utils.ts` | 4 | 93.3% | 75.0% | N/A (not run) | N/A
+| `apps/web/src/app/api/mcp/mcp-utils.test.ts` | `apps/web/src/app/api/mcp/mcp-utils.ts` | 4 | 93.3% | 87.5% | N/A (not run) | N/A
+| `apps/web/src/app/api/mcp/route.test.ts` | `apps/web/src/app/api/mcp/route.ts` | 17 | 100.0% | 100.0% | 41 / 7 / 0 | 48 total
 | `apps/web/src/app/api/proxy/proxy-request.schema.test.ts` | `apps/web/src/app/api/proxy/proxy-request.schema.ts` | 8 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/app/api/proxy/route.test.ts` | `apps/web/src/app/api/proxy/route.ts` | 10 | 86.8% | 69.2% | N/A (not run) | N/A
 | `apps/web/src/app/api/realtime/auth/route.test.ts` | `apps/web/src/app/api/realtime/auth/route.ts` | 4 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/app/api/search/route.test.ts` | `apps/web/src/app/api/search/route.ts` | 1 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/app/api/status/route.test.ts` | `apps/web/src/app/api/status/route.ts` | 4 | 100.0% | 100.0% | 38 / 2 / 0 | 40 total
 | `apps/web/src/app/api/webhooks/github/action/route.test.ts` | `apps/web/src/app/api/webhooks/github/action/route.ts` | 16 | 100.0% | 93.8% | 74 / 3 / 1 | 78 total
 | `apps/web/src/app/api/webhooks/github/route.test.ts` | `apps/web/src/app/api/webhooks/github/route.ts` | 19 | 100.0% | 100.0% | 124 / 2 / 0 | 126 total
 | `apps/web/src/app/api/webhooks/resend/route.test.ts` | `apps/web/src/app/api/webhooks/resend/route.ts` | 21 | 98.3% | 96.0% | 140 / 18 / 3 | 161 total
@@ -43,7 +47,7 @@ Generated 2026-11-29 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/features/auth/model/two-factor-code.test.ts` | `apps/web/src/features/auth/model/two-factor-code.ts` | 3 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/features/high-five/model/high-five-filters.test.ts` | `apps/web/src/features/high-five/model/high-five-filters.ts` | 6 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/features/manage-subscription/model/usage-forecast.test.ts` | `apps/web/src/features/manage-subscription/model/usage-forecast.ts` | 12 | 98.3% | 100.0% | N/A (not run) | N/A
-| `apps/web/src/features/notifications/model/notification-cache.test.ts` | `apps/web/src/features/notifications/model/notification-cache.ts` | 25 | 100.0% | 100.0% | 94 / 0 / 0 | 94 total
+| `apps/web/src/features/notifications/model/notification-cache.test.ts` | `apps/web/src/features/notifications/model/notification-cache.ts` | 25 | 100.0% | 100.0% | 97 / 1 / 0 | 98 total
 | `apps/web/src/features/notifications/model/use-notification-actions.test.ts` | `apps/web/src/features/notifications/model/use-notification-actions.ts` | 21 | 100.0% | 60.0% | 95 / 14 / 1 | 110 total
 | `apps/web/src/features/repo-analytics/model/dashboard-parsers.test.ts` | `apps/web/src/features/repo-analytics/model/dashboard-parsers.ts` | 4 | N/A | N/A | 7 / 0 / 0 | 7 total
 | `apps/web/src/features/repo-code-viewer/model/repo-code-view.test.ts` | `apps/web/src/features/repo-code-viewer/model/repo-code-view.ts` | 5 | 100.0% | 100.0% | N/A (not run) | N/A
@@ -74,7 +78,7 @@ Generated 2026-11-29 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/core/audit-filters.test.ts` | `apps/web/src/server/core/audit-filters.ts` | 8 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/core/audit-operations.test.ts` | `apps/web/src/server/core/audit-operations.ts` | 5 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/core/auth/api-key-scopes.test.ts` | `apps/web/src/server/core/auth/api-key-scopes.ts` | 6 | 100.0% | 100.0% | N/A (not run) | N/A
-| `apps/web/src/server/core/auth/auth-adapter.test.ts` | `apps/web/src/server/core/auth/auth-adapter.ts` | 42 | 99.0% | 97.9% | 118 / 12 / 0 | 130 total
+| `apps/web/src/server/core/auth/auth-adapter.test.ts` | `apps/web/src/server/core/auth/auth-adapter.ts` | 42 | 99.0% | 97.9% | 135 / 23 / 0 | 158 total
 | `apps/web/src/server/core/auth/email.test.ts` | — | 4 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/server/core/auth/hooks.test.ts` | — | 8 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/server/core/auth/magic-link-send.test.ts` | — | 9 | N/A | N/A | N/A (not run) | N/A
