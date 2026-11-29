@@ -445,6 +445,16 @@ describe("usePrDetails", () => {
     expect(mocks.fixAllComments).not.toHaveBeenCalled();
   });
 
+  it("does not request a single fix without an analysis id", async () => {
+    const { result } = renderDetails({ analysis: noAnalysis, impact: noAnalysis });
+
+    await act(async () => {
+      result.current.fixOne(comment("comment-one"));
+    });
+
+    expect(mocks.createFix).not.toHaveBeenCalled();
+  });
+
   it("queues a bulk fix for the analysis and announces the queued fix", async () => {
     mocks.fixAllComments.mockResolvedValue({ fixId: "fix-five", success: true });
     const { result } = renderDetails();
