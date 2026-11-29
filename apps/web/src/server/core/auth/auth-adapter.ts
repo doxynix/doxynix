@@ -137,11 +137,13 @@ export function createAdapterInstance(client: DbClient): DBAdapter {
       limit,
       model,
       offset,
+      sortBy,
       where,
     }: {
       limit?: number;
       model: string;
       offset?: number;
+      sortBy?: { direction: "asc" | "desc"; field: string };
       where?: Where[];
     }): Promise<T[]> => {
       const delegate = delegateFor(client, model);
@@ -151,6 +153,7 @@ export function createAdapterInstance(client: DbClient): DBAdapter {
         where: prismaWhere,
         ...(limit !== undefined && { take: limit }),
         ...(offset !== undefined && { skip: offset }),
+        ...(sortBy != null && { orderBy: { [sortBy.field]: sortBy.direction } }),
       });
 
       return records as T[];
