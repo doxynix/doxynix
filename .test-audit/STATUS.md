@@ -779,3 +779,27 @@ need a separate contract change are recorded here with the reason.
 Never run two test suites at once on this machine
 (shared `dxnx_web_test` reset + in-memory Redis on 18777). Integration runs use the isolated database
 `dxnx_web_isolated_test` when another run may be active.
+
+## Next session — 2026-12-01
+
+State at pause: head `74519f78`, PR #2447 open; unit **420 / 5063**, coverage **88.18 / 83.70**,
+integration **41 / 245**, `validate` **7/7**, ledger **154 rows**. Tree clean apart from the protected
+`.agents/` and `docs/superpowers/` paths.
+
+Planned order:
+
+1. **Realtime client handlers** — `app/_components/realtime/{deps,realtime-handlers,handlers/*}`
+   (0%): unit with mocked queryClient/trpc (invalidation payloads, toasts, routing); e2e delivery later.
+2. **Analysis engine branches** — `pipeline/artifacts` (70/44), `documentation-input-sections` (67/54),
+   `fact-collector` (82/70), `project-policy` (84/79), `structure` (85/58), `entrypoints` (65/50),
+   `node-explainer` (67), `mapper-skeleton` (79/65), `repo-file-scanner` (73/63),
+   `project-result-overview` (77), `semantics` (86/82) — unit, then scoped campaigns.
+3. **Money branches** — `usage/usage.ts` (89/62), `billing.resolver` (69/68), `billing.risk` (85/72),
+   `billing.reconciliation` (82/71), `checkout`/`invoices`/`plan-changes` — unit + campaigns.
+4. **Crypto branches** — `field-encryption/{cipher,rewrite,extension}` — unit + integration.
+5. **e2e/visual (V1/E1)** — proxy, realtime, upload, motion; needs the Doppler build
+   (`GITHUB_APP_PRIVATE_KEY`).
+
+Decision recorded: stay on **jsdom**. A happy-dom migration was evaluated and rejected (low runtime
+savings, high churn in the hand-stubbed observers/media/canvas/location behaviour); browser truth stays
+with Playwright, not a different unit environment.

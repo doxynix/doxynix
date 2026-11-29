@@ -26,6 +26,8 @@ hunted. A test exists only if it can fail for the reason its name states.
 4. Do not move a test to integration just because it has mocks; the DB must be the judge.
 5. UI: jsdom for behaviour (props/state → markup), Playwright for what jsdom cannot see (real CSS,
    layout, colour, animation).
+6. Unit DOM environment stays **jsdom**; happy-dom was evaluated and rejected (low savings, high
+   behaviour churn). Browser truth is Playwright, not another jsdom-alike.
 
 ## Phases
 
