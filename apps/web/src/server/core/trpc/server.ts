@@ -83,7 +83,7 @@ export const ctxForUser = cache(
                 email: user.email ?? "",
                 emailVerified: user.emailVerified,
                 id: userId,
-                image: user.image,
+                image: user.image ?? "",
                 name: user.name ?? "User",
                 role: user.role,
                 twoFactorEnabled: user.twoFactorEnabled,
