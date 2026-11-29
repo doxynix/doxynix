@@ -611,6 +611,21 @@ describe("adapter consumeOne", () => {
 
     expect(client.verification.delete).not.toHaveBeenCalled();
   });
+
+  it("returns null when a concurrent consumer deleted the row first", async () => {
+    const client = buildClient();
+    client.verification.findFirst.mockResolvedValue({ id: "verification-1" });
+    client.verification.delete.mockRejectedValue(
+      Object.assign(new Error("record not found"), { code: "P2025" }),
+    );
+
+    await expect(
+      buildAdapter(client).consumeOne({
+        model: "verification",
+        where: [{ field: "value", value: "code-1" }],
+      }),
+    ).resolves.toBeNull();
+  });
 });
 
 describe("adapter incrementOne", () => {

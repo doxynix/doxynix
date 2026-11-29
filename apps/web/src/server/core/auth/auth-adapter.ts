@@ -61,6 +61,15 @@ const delegateFor = (client: DbClient, model: string): ModelDelegate =>
     model === "verification_tokens" ? "verification" : model
   ] as ModelDelegate;
 
+function isRecordNotFound(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error != null &&
+    "code" in error &&
+    (error as { code?: unknown }).code === "P2025"
+  );
+}
+
 export function createAdapterInstance(client: DbClient): DBAdapter {
   return {
     consumeOne: async <T>({
@@ -78,9 +87,16 @@ export function createAdapterInstance(client: DbClient): DBAdapter {
         return null;
       }
 
-      await delegate.delete({
-        where: { id: record.id },
-      });
+      try {
+        await delegate.delete({
+          where: { id: record.id },
+        });
+      } catch (error) {
+        if (isRecordNotFound(error)) {
+          return null;
+        }
+        throw error;
+      }
 
       return record as T;
     },
