@@ -34,19 +34,26 @@ Generated 2026-11-29 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/entities/api-key/model/api-keys.utils.test.ts` | `apps/web/src/entities/api-key/model/api-keys.utils.ts` | 3 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/entities/notification/model/notification-filters.utils.test.ts` | `apps/web/src/entities/notification/model/notification-filters.utils.ts` | 5 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/entities/repo/model/editor-extensions.test.ts` | `apps/web/src/entities/repo/model/editor-extensions.ts` | 2 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/entities/repo/model/editor-language-loader.test.ts` | `apps/web/src/entities/repo/model/editor-language-loader.ts` | 3 | 100.0% | 83.3% | N/A (not run) | N/A
+| `apps/web/src/entities/repo/model/editor-mode.test.ts` | `apps/web/src/entities/repo/model/editor-mode.ts` | 1 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/entities/repo/model/get-health-color.test.ts` | `apps/web/src/entities/repo/model/get-health-color.ts` | 6 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/entities/repo/model/git-metrics.test.ts` | `apps/web/src/entities/repo/model/git-metrics.ts` | 6 | 100.0% | 100.0% | 45 / 0 / 0 | 45 total
 | `apps/web/src/entities/repo/model/repo-setup-utils.test.ts` | `apps/web/src/entities/repo/model/repo-setup-utils.ts` | 26 | 97.5% | 94.7% | N/A (not run) | N/A
 | `apps/web/src/entities/repo/model/repo-workspace-navigation.test.ts` | `apps/web/src/entities/repo/model/repo-workspace-navigation.ts` | 10 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/entities/repo/model/stat-delta.test.ts` | `apps/web/src/entities/repo/model/stat-delta.ts` | 4 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/entities/repo/model/todo-markers.test.ts` | `apps/web/src/entities/repo/model/todo-markers.ts` | 12 | 100.0% | 88.9% | N/A (not run) | N/A
+| `apps/web/src/features/admin/model/next-role.test.ts` | `apps/web/src/features/admin/model/next-role.ts` | 1 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/features/agent/model/history-window.test.ts` | `apps/web/src/features/agent/model/history-window.ts` | 15 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/features/agent/model/tool-context.test.ts` | `apps/web/src/features/agent/model/tool-context.ts` | 11 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/features/agent/ui/agent-stack-trace.test.ts` | — | 2 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/features/auth/model/magic-link.test.ts` | `apps/web/src/features/auth/model/magic-link.ts` | 3 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/features/auth/model/passkey.test.ts` | `apps/web/src/features/auth/model/passkey.ts` | 9 | 100.0% | 100.0% | 25 / 3 / 0 | 28 total
 | `apps/web/src/features/auth/model/two-factor-code.test.ts` | `apps/web/src/features/auth/model/two-factor-code.ts` | 3 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/features/auth/model/use-sign-in-submission.test.ts` | `apps/web/src/features/auth/model/use-sign-in-submission.ts` | 18 | 100.0% | 100.0% | 70 / 14 / 0 | 85 total
+| `apps/web/src/features/auth/model/use-two-factor-verification.test.ts` | `apps/web/src/features/auth/model/use-two-factor-verification.ts` | 13 | 100.0% | 100.0% | 44 / 2 / 0 | 46 total
 | `apps/web/src/features/high-five/model/high-five-filters.test.ts` | `apps/web/src/features/high-five/model/high-five-filters.ts` | 6 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/features/manage-subscription/model/usage-forecast.test.ts` | `apps/web/src/features/manage-subscription/model/usage-forecast.ts` | 12 | 98.3% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/features/manage-subscription/model/usage-format.test.ts` | `apps/web/src/features/manage-subscription/model/usage-format.ts` | 6 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/features/notifications/model/notification-cache.test.ts` | `apps/web/src/features/notifications/model/notification-cache.ts` | 25 | 100.0% | 100.0% | 97 / 1 / 0 | 98 total
 | `apps/web/src/features/notifications/model/use-notification-actions.test.ts` | `apps/web/src/features/notifications/model/use-notification-actions.ts` | 21 | 100.0% | 60.0% | 95 / 14 / 1 | 110 total
 | `apps/web/src/features/repo-analytics/model/dashboard-parsers.test.ts` | `apps/web/src/features/repo-analytics/model/dashboard-parsers.ts` | 4 | N/A | N/A | 7 / 0 / 0 | 7 total
@@ -123,10 +130,12 @@ Generated 2026-11-29 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/core/workspaces/resolve-workspace.test.ts` | `apps/web/src/server/core/workspaces/resolve-workspace.ts` | 17 | 100.0% | 100.0% | 57 / 6 / 0 | 63 total
 | `apps/web/src/server/core/workspaces/send-workspace-invite.test.ts` | `apps/web/src/server/core/workspaces/send-workspace-invite.ts` | 6 | 100.0% | 75.0% | 38 / 0 / 0 | 38 total
 | `apps/web/src/server/domain/ai/ai-tools.test.ts` | `apps/web/src/server/domain/ai/ai-tools.ts` | 12 | 68.8% | 66.7% | N/A (not run) | N/A
+| `apps/web/src/server/domain/github-mention-reply.test.ts` | `apps/web/src/server/domain/github-mention-reply.ts` | 15 | 0.0% | 0.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/agent/agent-storage.test.ts` | `apps/web/src/server/modules/agent/agent-storage.ts` | 7 | 87.9% | 76.2% | N/A (not run) | N/A
 | `apps/web/src/server/modules/agent/agent.mapper.test.ts` | `apps/web/src/server/modules/agent/agent.mapper.ts` | 3 | 100.0% | 50.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/agent/agent.service.test.ts` | `apps/web/src/server/modules/agent/agent.service.ts` | 17 | 100.0% | 100.0% | 69 / 0 / 0 | 69 total
-| `apps/web/src/server/modules/agent/agent.tools.test.ts` | `apps/web/src/server/modules/agent/agent.tools.ts` | 4 | 13.0% | 3.8% | N/A (not run) | N/A
+| `apps/web/src/server/modules/agent/agent.tools.test.ts` | `apps/web/src/server/modules/agent/agent.tools.ts` | 28 | 100.0% | 100.0% | 275 / 141 / 0 | 416 total
+| `apps/web/src/server/modules/agent/tasks/agent-github-reply.task.test.ts` | `apps/web/src/server/modules/agent/tasks/agent-github-reply.task.ts` | 20 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/admin-review.schemas.test.ts` | `apps/web/src/server/modules/analysis/admin-review.schemas.ts` | 5 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/admin-review.service.test.ts` | `apps/web/src/server/modules/analysis/admin-review.service.ts` | 16 | 100.0% | 100.0% | 82 / 0 / 0 | 82 total
 | `apps/web/src/server/modules/analysis/ai/ai-pipeline.order.test.ts` | — | 2 | N/A | N/A | N/A (not run) | N/A
@@ -320,8 +329,8 @@ Generated 2026-11-29 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/modules/users/user.mapper.test.ts` | `apps/web/src/server/modules/users/user.mapper.ts` | 10 | 100.0% | 80.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/users/user.schemas.test.ts` | `apps/web/src/server/modules/users/user.schemas.ts` | 2 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/users/user.service.test.ts` | `apps/web/src/server/modules/users/user.service.ts` | 41 | 100.0% | 96.9% | 222 / 5 / 0 | 227 total
-| `apps/web/src/server/modules/webhooks/issue-comment-webhook-handler.test.ts` | `apps/web/src/server/modules/webhooks/issue-comment-webhook-handler.ts` | 6 | 79.4% | 65.0% | N/A (not run) | N/A
-| `apps/web/src/server/modules/webhooks/review-comment-webhook-handler.test.ts` | `apps/web/src/server/modules/webhooks/review-comment-webhook-handler.ts` | 2 | 85.7% | 71.4% | N/A (not run) | N/A
+| `apps/web/src/server/modules/webhooks/issue-comment-webhook-handler.test.ts` | `apps/web/src/server/modules/webhooks/issue-comment-webhook-handler.ts` | 7 | 97.1% | 86.4% | N/A (not run) | N/A
+| `apps/web/src/server/modules/webhooks/review-comment-webhook-handler.test.ts` | `apps/web/src/server/modules/webhooks/review-comment-webhook-handler.ts` | 3 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/webhooks/sync-repo-metadata.test.ts` | `apps/web/src/server/modules/webhooks/sync-repo-metadata.ts` | 16 | 100.0% | 100.0% | 41 / 5 / 0 | 46 total
 | `apps/web/src/server/modules/workspaces/workspace.router.test.ts` | `apps/web/src/server/modules/workspaces/workspace.router.ts` | 1 | 5.9% | 0.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/workspaces/workspace.schemas.test.ts` | `apps/web/src/server/modules/workspaces/workspace.schemas.ts` | 3 | 100.0% | 100.0% | N/A (not run) | N/A
