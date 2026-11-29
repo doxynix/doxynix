@@ -155,6 +155,47 @@ describe("phpQuerySpec", () => {
     expect(result?.exports).toBe(1);
   });
 
+  it("reports interface and trait declarations as exported", async () => {
+    const iface = await collectQuerySignals(
+      { content: "<?php\ninterface Repo {}\n", path: "src/Repo.php" },
+      ".php",
+      phpQuerySpec,
+    );
+    const trait = await collectQuerySignals(
+      { content: "<?php\ntrait Countable {}\n", path: "src/Countable.php" },
+      ".php",
+      phpQuerySpec,
+    );
+
+    expect(iface?.exports).toBe(1);
+    expect(trait?.exports).toBe(1);
+  });
+
+  it("declares every complexity and nesting construct it counts", () => {
+    expect(phpQuerySpec.complexityNodeTypes).toEqual([
+      "if_statement",
+      "for_statement",
+      "foreach_statement",
+      "while_statement",
+      "do_statement",
+      "switch_statement",
+      "catch_clause",
+      "conditional_expression",
+    ]);
+    expect(phpQuerySpec.nestingNodeTypes).toEqual([
+      "method_declaration",
+      "function_definition",
+      "class_declaration",
+      "if_statement",
+      "for_statement",
+      "foreach_statement",
+      "while_statement",
+      "do_statement",
+      "switch_statement",
+      "catch_clause",
+    ]);
+  });
+
   it("records the class name for an object-creation call site", async () => {
     const result = await collectQuerySignals(
       { content: "<?php\nfunction make() { return new User(); }\n", path: "src/make.php" },
