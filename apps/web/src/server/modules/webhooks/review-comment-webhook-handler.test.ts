@@ -50,6 +50,13 @@ describe("handleReviewCommentEvent", () => {
     ]);
   });
 
+  it("matches the mention case-insensitively", async () => {
+    const replies = await handleReviewCommentEvent(makePayload("@Doxynix why is this big?"));
+
+    expect(replies).toHaveLength(1);
+    expect(replies[0]?.commentBody).toBe("@Doxynix why is this big?");
+  });
+
   it("ignores a comment without a mention", async () => {
     await expect(handleReviewCommentEvent(makePayload("nice"))).resolves.toStrictEqual([]);
     expect(mocks.findManyRepos).not.toHaveBeenCalled();

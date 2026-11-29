@@ -146,6 +146,18 @@ describe("handleIssueCommentEvent", () => {
     });
   });
 
+  it("matches the mention case-insensitively", async () => {
+    stubDb([{ id: ANALYSIS_ID, repoId: REPO_ID }], [{ analysisId: ANALYSIS_ID, id: "c1" }]);
+
+    const mention = await handleIssueCommentEvent(makePayload("@Doxynix why is this big?"));
+
+    expect(mention).toMatchObject({
+      commentType: "issue",
+      prNumber: 7,
+      repoId: REPO_ID,
+    });
+  });
+
   it("does not touch caches when there is no analysis row to mirror into", async () => {
     stubDb([], []);
 
