@@ -182,7 +182,7 @@ describe("POST /api/webhooks/resend — svix signature gate", () => {
     { header: "svix-timestamp", options: { headers: { "svix-timestamp": null } } },
     { header: "svix-signature", options: { headers: { "svix-signature": null } } },
   ])("rejects a request missing $header before verifying", async ({ options }) => {
-    const response = await POST(webhookRequest(options));
+    const response = await POST(webhookRequest(options as unknown as RequestOptions));
 
     expect(response.status).toBe(400);
     const body = await readErrorBody(response);

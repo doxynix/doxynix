@@ -239,12 +239,18 @@ async function runFor(docs: DocType[], runs: unknown[] = []) {
 }
 
 function stageContext() {
-  buildStageContextPack.mockImplementation(async ({ stage }: { stage: string }) => ({
+  vi.mocked(buildStageContextPack).mockImplementation(async ({ stage }) => ({
     context: `ctx:${stage}`,
     debug: {
+      budgetChars: undefined,
+      budgetTokens: 10_000,
       dropped: [],
+      overflowPrevented: false,
+      selected: [],
+      selectedChars: undefined,
       selectedEvidencePaths: [`evidence/${stage}.ts`],
-      selectedTokens: STAGE_TOKENS[stage],
+      selectedTokens: STAGE_TOKENS[stage] ?? 0,
+      stage,
     },
   }));
 }
