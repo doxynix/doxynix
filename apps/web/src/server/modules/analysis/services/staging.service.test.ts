@@ -196,6 +196,7 @@ describe("stagingService.stageGeneratedFix", () => {
     ).rejects.toMatchObject({
       code: "FORBIDDEN",
       messageCode: MessageCode.FIX_REPO_MISMATCH,
+      publicMessage: "Generated fix does not belong to the specified repository",
     });
 
     expect(mocks.get).not.toHaveBeenCalled();

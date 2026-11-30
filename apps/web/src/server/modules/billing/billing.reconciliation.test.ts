@@ -135,6 +135,93 @@ const DRIFT_CASES: Array<[field: string, local: Record<string, unknown>]> = [
   ["cancel at period end", { cancelAtPeriodEnd: true }],
 ];
 
+// Plan limits come from the billing policy, not from the catalog helper: a test that recomputed
+// them would agree with a wrong catalog.
+const PRO_LIMITS = {
+  aiTokensPerMonth: 20_000_000,
+  analysesPerMonth: 500,
+  autoResync: true,
+  historyDays: 90,
+  privateReposAllowed: true,
+  prReviews: true,
+  reposLimit: null,
+};
+
+const HOBBY_LIMITS = {
+  aiTokensPerMonth: 1_000_000,
+  analysesPerMonth: 20,
+  autoResync: false,
+  historyDays: 7,
+  privateReposAllowed: false,
+  prReviews: false,
+  reposLimit: null,
+};
+
+const TEAM_LIMITS = {
+  aiTokensPerMonth: null,
+  analysesPerMonth: null,
+  autoResync: true,
+  historyDays: null,
+  privateReposAllowed: true,
+  prReviews: true,
+  reposLimit: null,
+};
+
+type LimitCase = {
+  expected: number;
+  label: string;
+  limits: null | Record<string, unknown>;
+  planCode: string;
+};
+
+const LIMIT_CASES: LimitCase[] = [
+  {
+    expected: 1,
+    label: "aiTokensPerMonth",
+    limits: { ...PRO_LIMITS, aiTokensPerMonth: 1 },
+    planCode: "PRO",
+  },
+  {
+    expected: 1,
+    label: "analysesPerMonth",
+    limits: { ...PRO_LIMITS, analysesPerMonth: 1 },
+    planCode: "PRO",
+  },
+  {
+    expected: 1,
+    label: "autoResync",
+    limits: { ...PRO_LIMITS, autoResync: false },
+    planCode: "PRO",
+  },
+  {
+    expected: 1,
+    label: "historyDays",
+    limits: { ...PRO_LIMITS, historyDays: 30 },
+    planCode: "PRO",
+  },
+  {
+    expected: 1,
+    label: "privateReposAllowed",
+    limits: { ...PRO_LIMITS, privateReposAllowed: false },
+    planCode: "PRO",
+  },
+  { expected: 1, label: "prReviews", limits: { ...PRO_LIMITS, prReviews: false }, planCode: "PRO" },
+  { expected: 1, label: "reposLimit", limits: { ...PRO_LIMITS, reposLimit: 3 }, planCode: "PRO" },
+  { expected: 0, label: "PRO at the PRO limits", limits: PRO_LIMITS, planCode: "PRO" },
+  { expected: 1, label: "PRO at the HOBBY limits", limits: HOBBY_LIMITS, planCode: "PRO" },
+  { expected: 1, label: "PRO at the TEAM limits", limits: TEAM_LIMITS, planCode: "PRO" },
+  {
+    expected: 0,
+    label: "HOBBY at the HOBBY limits",
+    limits: HOBBY_LIMITS,
+    planCode: "HOBBY",
+  },
+  { expected: 1, label: "HOBBY at the PRO limits", limits: PRO_LIMITS, planCode: "HOBBY" },
+  { expected: 0, label: "TEAM at the TEAM limits", limits: TEAM_LIMITS, planCode: "TEAM" },
+  { expected: 1, label: "TEAM at the PRO limits", limits: PRO_LIMITS, planCode: "TEAM" },
+  { expected: 1, label: "a missing entitlement row", limits: null, planCode: "PRO" },
+];
+
 describe("runStripeReconciliation", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -1312,6 +1399,466 @@ describe("runStripeReconciliation", () => {
         status: "FAILED",
       },
       where: { id: "run_1" },
+    });
+  });
+
+  it("rethrows a Prisma error whose code is not a unique violation", async () => {
+    dbMock.billingReconciliationRun.create.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError("Foreign key constraint failed", {
+        clientVersion: Prisma.prismaVersion.client,
+        code: "P2003",
+      }),
+    );
+
+    await expect(runStripeReconciliation(NOW)).rejects.toThrow("Foreign key constraint failed");
+    expect(dbMock.billingReconciliationRun.update).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, unknown]>([
+    ["a string", "not-an-error"],
+    ["null", null],
+  ])("rethrows %s instead of treating it as a missing resource", async (_label, thrown) => {
+    dbMock.billingLedgerEntry.findMany.mockResolvedValue([
+      {
+        amount: BigInt(1000),
+        currency: "usd",
+        externalObjectId: "in_1",
+        id: "le_1",
+        workspaceId: WORKSPACE_ID,
+      },
+    ]);
+    stripeMock.invoices.retrieve.mockRejectedValue(thrown);
+
+    await expect(runStripeReconciliation(NOW)).rejects.toBe(thrown);
+    expect(dbMock.billingReconciliationRun.update).toHaveBeenCalledWith({
+      data: {
+        error: "UNKNOWN_ERROR",
+        finishedAt: expect.any(Date),
+        status: "FAILED",
+      },
+      where: { id: "run_1" },
+    });
+  });
+
+  it("rethrows an object whose code is not resource_missing", async () => {
+    dbMock.billingLedgerEntry.findMany.mockResolvedValue([
+      {
+        amount: BigInt(1000),
+        currency: "usd",
+        externalObjectId: "in_1",
+        id: "le_1",
+        workspaceId: WORKSPACE_ID,
+      },
+    ]);
+    stripeMock.invoices.retrieve.mockRejectedValue(
+      Object.assign(new Error("rate limited"), { code: "rate_limited" }),
+    );
+
+    await expect(runStripeReconciliation(NOW)).rejects.toThrow("rate limited");
+    expect(dbMock.billingReconciliationRun.update).toHaveBeenCalledWith({
+      data: {
+        error: "rate limited",
+        finishedAt: expect.any(Date),
+        status: "FAILED",
+      },
+      where: { id: "run_1" },
+    });
+  });
+
+  it.each(LIMIT_CASES)(
+    "repairs plan limits differing at $label",
+    async ({ expected, limits, planCode }) => {
+      dbMock.billingSubscription.findMany.mockResolvedValue([localSubscription()]);
+      dbMock.workspaceEntitlement.findMany.mockResolvedValue(
+        limits == null ? [] : [entitlement({ ...limits, planCode })],
+      );
+      dbMock.workspaceEntitlement.findUnique.mockResolvedValue(
+        limits == null ? null : entitlement({ ...limits, planCode }),
+      );
+      stripeMock.subscriptions.list.mockResolvedValue({
+        data: [subscription()],
+        has_more: false,
+      });
+
+      const summary = await runStripeReconciliation(NOW);
+
+      expect(summary.mismatchCount).toBe(expected);
+      expect(projectMock).toHaveBeenCalledTimes(expected);
+      expect(seatSyncMock).not.toHaveBeenCalled();
+    },
+  );
+
+  it("does not sync seats for a subscription that does not own access", async () => {
+    dbMock.billingSubscription.findMany.mockResolvedValue([localSubscription({ isCurrent: null })]);
+    dbMock.workspaceEntitlement.findMany.mockResolvedValue([
+      entitlement({ sourceSubscriptionId: "bs_other" }),
+    ]);
+    dbMock.workspaceMember.groupBy.mockResolvedValue([
+      { _count: { _all: 3 }, workspaceId: WORKSPACE_ID },
+    ]);
+    projectMock.mockResolvedValue({
+      accessState: "ACTIVE",
+      mirrorId: "bs_1",
+      ownsAccess: false,
+      reviewReason: null,
+    });
+    stripeMock.subscriptions.list.mockResolvedValue({
+      data: [subscription()],
+      has_more: false,
+    });
+
+    const summary = await runStripeReconciliation(NOW);
+
+    expect(summary.mismatchCount).toBe(1);
+    expect(projectMock).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        allowCurrentTakeover: false,
+        ownership: { billingCustomerId: "bc_1", customerId: "cus_1", workspaceId: WORKSPACE_ID },
+      }),
+    );
+    expect(dbMock.billingSubscription.findFirst).toHaveBeenCalledWith({
+      select: { externalStatus: true, externalSubscriptionId: true },
+      where: {
+        externalSubscriptionId: { not: "sub_1" },
+        isCurrent: true,
+        workspaceId: WORKSPACE_ID,
+      },
+    });
+    expect(seatSyncMock).not.toHaveBeenCalled();
+  });
+
+  it("does not sync seats while Stripe still reports the subscription inactive", async () => {
+    dbMock.billingSubscription.findMany.mockResolvedValue([
+      localSubscription({ externalStatus: "past_due" }),
+    ]);
+    dbMock.workspaceMember.groupBy.mockResolvedValue([
+      { _count: { _all: 3 }, workspaceId: WORKSPACE_ID },
+    ]);
+    stripeMock.subscriptions.list.mockResolvedValue({
+      data: [subscription({ status: "past_due" })],
+      has_more: false,
+    });
+
+    const summary = await runStripeReconciliation(NOW);
+
+    expect(summary.mismatchCount).toBe(0);
+    expect(projectMock).not.toHaveBeenCalled();
+    expect(seatSyncMock).not.toHaveBeenCalled();
+  });
+
+  it("takes over the slot for a missing mirror once Stripe confirms the holder is terminal", async () => {
+    dbMock.billingSubscription.findMany.mockResolvedValue([]);
+    dbMock.billingSubscription.findFirst.mockResolvedValue({
+      externalStatus: "canceled",
+      externalSubscriptionId: "sub_prev",
+    });
+    stripeMock.subscriptions.retrieve.mockResolvedValue({ status: "canceled" });
+    stripeMock.subscriptions.list.mockResolvedValue({
+      data: [subscription({ status: "active" })],
+      has_more: false,
+    });
+
+    const summary = await runStripeReconciliation(NOW);
+
+    expect(summary.mismatchCount).toBe(1);
+    expect(projectMock).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ allowCurrentTakeover: true }),
+    );
+  });
+
+  it("does not let a terminal subscription take over an occupied slot", async () => {
+    dbMock.billingSubscription.findMany.mockResolvedValue([
+      localSubscription({ externalStatus: "canceled", isCurrent: null }),
+    ]);
+    dbMock.workspaceEntitlement.findMany.mockResolvedValue([
+      entitlement({ sourceSubscriptionId: "bs_other" }),
+    ]);
+    dbMock.billingSubscription.findFirst.mockResolvedValue({
+      externalStatus: "canceled",
+      externalSubscriptionId: "sub_prev",
+    });
+    dbMock.workspaceMember.groupBy.mockResolvedValue([
+      { _count: { _all: 3 }, workspaceId: WORKSPACE_ID },
+    ]);
+    stripeMock.subscriptions.retrieve.mockResolvedValue({ status: "canceled" });
+    stripeMock.subscriptions.list.mockResolvedValue({
+      data: [subscription({ status: "canceled" })],
+      has_more: false,
+    });
+
+    const summary = await runStripeReconciliation(NOW);
+
+    expect(summary.mismatchCount).toBe(0);
+    expect(projectMock).not.toHaveBeenCalled();
+    expect(seatSyncMock).not.toHaveBeenCalled();
+  });
+
+  it("heals limits for an entitlement owned through its source subscription", async () => {
+    dbMock.billingSubscription.findMany.mockResolvedValue([localSubscription({ isCurrent: null })]);
+    dbMock.workspaceEntitlement.findMany.mockResolvedValue([
+      entitlement({ aiTokensPerMonth: 999, sourceSubscriptionId: "bs_1" }),
+    ]);
+    dbMock.billingSubscription.findFirst.mockResolvedValue({
+      externalStatus: "active",
+      externalSubscriptionId: "sub_other",
+    });
+    stripeMock.subscriptions.list.mockResolvedValue({
+      data: [subscription()],
+      has_more: false,
+    });
+
+    const summary = await runStripeReconciliation(NOW);
+
+    expect(summary.mismatchCount).toBe(1);
+    expect(projectMock).toHaveBeenCalledTimes(1);
+    expect(seatSyncMock).not.toHaveBeenCalled();
+  });
+
+  it("does not throw when an unowned subscription has no entitlement row", async () => {
+    dbMock.billingSubscription.findMany.mockResolvedValue([localSubscription({ isCurrent: null })]);
+    dbMock.workspaceEntitlement.findMany.mockResolvedValue([]);
+    dbMock.workspaceEntitlement.findUnique.mockResolvedValue(null);
+    stripeMock.subscriptions.list.mockResolvedValue({
+      data: [subscription()],
+      has_more: false,
+    });
+
+    const summary = await runStripeReconciliation(NOW);
+
+    expect(summary.mismatchCount).toBe(1);
+    expect(projectMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("re-reads a workspace after repairing a subscription that was missing locally", async () => {
+    const historical = localSubscription({ externalSubscriptionId: "sub_2", id: "bs_2" });
+
+    dbMock.billingSubscription.findMany.mockResolvedValue([historical]);
+    dbMock.billingSubscription.findUnique.mockImplementation(
+      async ({ where }: { where: { externalSubscriptionId: string } }) =>
+        where.externalSubscriptionId === "sub_2" ? historical : null,
+    );
+    stripeMock.subscriptions.list.mockResolvedValue({
+      data: [subscription({ id: "sub_1" }), subscription({ id: "sub_2" })],
+      has_more: false,
+    });
+
+    await runStripeReconciliation(NOW);
+
+    expect(dbMock.billingSubscription.findUnique).toHaveBeenCalledWith({
+      where: { externalSubscriptionId: "sub_2" },
+    });
+    expect(dbMock.workspaceEntitlement.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { workspaceId: WORKSPACE_ID } }),
+    );
+  });
+
+  it("re-reads a workspace after a seat sync", async () => {
+    dbMock.billingSubscription.findMany.mockResolvedValue([
+      localSubscription(),
+      localSubscription({ externalSubscriptionId: "sub_2", id: "bs_2" }),
+    ]);
+    dbMock.billingSubscription.findUnique.mockResolvedValue(
+      localSubscription({ externalSubscriptionId: "sub_2", id: "bs_2" }),
+    );
+    dbMock.workspaceMember.groupBy.mockResolvedValue([
+      { _count: { _all: 3 }, workspaceId: WORKSPACE_ID },
+    ]);
+    stripeMock.subscriptions.list.mockResolvedValue({
+      data: [subscription({ id: "sub_1" }), subscription({ id: "sub_2" })],
+      has_more: false,
+    });
+
+    await runStripeReconciliation(NOW);
+
+    expect(dbMock.billingSubscription.findUnique).toHaveBeenCalledWith({
+      where: { externalSubscriptionId: "sub_2" },
+    });
+    expect(seatSyncMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("records a subscription that is current locally and gone from Stripe", async () => {
+    dbMock.billingSubscription.findMany.mockResolvedValue([
+      { externalSubscriptionId: "sub_gone", workspaceId: WORKSPACE_ID },
+    ]);
+    stripeMock.subscriptions.retrieve.mockRejectedValue(missingResource());
+
+    const summary = await runStripeReconciliation(NOW);
+
+    expect(dbMock.billingSubscription.findMany).toHaveBeenCalledWith({
+      select: { externalSubscriptionId: true, workspaceId: true },
+      where: { isCurrent: true },
+    });
+    expect(issueRows()).toContainEqual(
+      expect.objectContaining({
+        dedupeKey: "missing_in_stripe:sub_gone",
+        details: {},
+        externalObjectId: "sub_gone",
+        kind: "MISSING_IN_STRIPE",
+        severity: "CRITICAL",
+        source: "reconciliation",
+        workspaceId: WORKSPACE_ID,
+      }),
+    );
+    expect(dbMock.billingCustomer.findMany).not.toHaveBeenCalled();
+    expect(summary.mismatchCount).toBe(1);
+  });
+
+  it("resolves the customer for a reappeared subscription in one query", async () => {
+    dbMock.billingSubscription.findMany.mockResolvedValue([
+      { externalSubscriptionId: "sub_gone", workspaceId: WORKSPACE_ID },
+    ]);
+    dbMock.billingCustomer.findMany.mockResolvedValue([
+      { externalCustomerId: "cus_1", id: "bc_1" },
+    ]);
+    stripeMock.subscriptions.retrieve.mockResolvedValue(subscription({ id: "sub_gone" }));
+
+    const summary = await runStripeReconciliation(NOW);
+
+    expect(dbMock.billingCustomer.findMany).toHaveBeenCalledWith({
+      select: { externalCustomerId: true, id: true },
+      where: { externalCustomerId: { in: ["cus_1"] }, provider: "stripe" },
+    });
+    expect(projectMock).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        ownership: { billingCustomerId: "bc_1", customerId: "cus_1", workspaceId: WORKSPACE_ID },
+      }),
+    );
+    expect(summary.mismatchCount).toBe(1);
+  });
+
+  it("reads only paid invoices from the last 90 days", async () => {
+    await runStripeReconciliation(NOW);
+
+    expect(dbMock.billingLedgerEntry.findMany).toHaveBeenCalledWith({
+      select: { amount: true, currency: true, externalObjectId: true, id: true, workspaceId: true },
+      where: {
+        kind: "INVOICE_PAID",
+        occurredAt: { gte: new Date("2026-08-01T04:17:00.000Z") },
+      },
+    });
+  });
+
+  it("appends a correction when only the paid currency differs", async () => {
+    dbMock.billingLedgerEntry.findMany.mockResolvedValue([
+      {
+        amount: BigInt(1200),
+        currency: "eur",
+        externalObjectId: "in_1",
+        id: "le_1",
+        workspaceId: WORKSPACE_ID,
+      },
+    ]);
+    stripeMock.invoices.retrieve.mockResolvedValue({
+      amount_paid: 1200,
+      currency: "usd",
+      id: "in_1",
+    });
+
+    const summary = await runStripeReconciliation(NOW);
+
+    expect(summary.mismatchCount).toBe(1);
+    expect(dbMock.billingLedgerEntry.createMany).toHaveBeenCalledWith({
+      data: [
+        {
+          amount: BigInt(0),
+          billingEventId: null,
+          correctsEntryId: "le_1",
+          currency: "usd",
+          details: { source: "reconciliation" },
+          entryKey: "INVOICE_PAID_CORRECTION:in_1:correction:0",
+          externalObjectId: "in_1",
+          kind: "INVOICE_PAID_CORRECTION",
+          occurredAt: NOW,
+          relatedInvoiceId: "in_1",
+          relatedSubscriptionId: null,
+          workspaceId: WORKSPACE_ID,
+        },
+      ],
+      skipDuplicates: true,
+    });
+  });
+
+  it("flags a stale previous success with the query and issue the admin queue reads", async () => {
+    const finishedAt = new Date(NOW.getTime() - 30 * 60 * 60 * 1000);
+    dbMock.billingReconciliationRun.findFirst.mockResolvedValue({ finishedAt });
+
+    await runStripeReconciliation(NOW);
+
+    expect(dbMock.billingReconciliationRun.findFirst).toHaveBeenCalledWith({
+      orderBy: { finishedAt: "desc" },
+      select: { finishedAt: true },
+      where: { status: "SUCCESS" },
+    });
+    expect(issueRows()).toContainEqual(
+      expect.objectContaining({
+        dedupeKey: `reconciliation_stale:${finishedAt.toISOString()}`,
+        details: { lastSuccess: finishedAt.toISOString() },
+        externalObjectId: null,
+        kind: "RECONCILIATION_STALE",
+        severity: "CRITICAL",
+        source: "reconciliation",
+        workspaceId: null,
+      }),
+    );
+  });
+
+  it("records an unowned Stripe object with the fields the admin queue reads", async () => {
+    dbMock.billingCustomer.findMany.mockResolvedValue([]);
+    dbMock.billingCustomer.findFirst.mockResolvedValue(null);
+    stripeMock.subscriptions.list.mockResolvedValue({
+      data: [subscription()],
+      has_more: false,
+    });
+
+    await runStripeReconciliation(NOW);
+
+    expect(issueRows()).toContainEqual(
+      expect.objectContaining({
+        dedupeKey: "unowned:sub_1",
+        details: { source: "reconciliation" },
+        externalObjectId: "sub_1",
+        kind: "UNOWNED_STRIPE_OBJECT",
+        severity: "CRITICAL",
+        source: "reconciliation",
+        workspaceId: null,
+      }),
+    );
+  });
+
+  it("prefetches the page context with only the columns it reads", async () => {
+    stripeMock.subscriptions.list.mockResolvedValue({
+      data: [subscription()],
+      has_more: false,
+    });
+
+    await runStripeReconciliation(NOW);
+
+    expect(dbMock.billingCustomer.findMany).toHaveBeenCalledWith({
+      select: { externalCustomerId: true, id: true, workspaceId: true },
+      where: { externalCustomerId: { in: ["cus_1"] }, provider: "stripe" },
+    });
+    expect(dbMock.workspaceEntitlement.findMany).toHaveBeenCalledWith({
+      select: {
+        aiTokensPerMonth: true,
+        analysesPerMonth: true,
+        autoResync: true,
+        historyDays: true,
+        planCode: true,
+        privateReposAllowed: true,
+        prReviews: true,
+        reposLimit: true,
+        sourceSubscriptionId: true,
+        workspaceId: true,
+      },
+      where: { workspaceId: { in: [WORKSPACE_ID] } },
+    });
+    expect(dbMock.workspaceMember.groupBy).toHaveBeenCalledWith({
+      _count: { _all: true },
+      by: ["workspaceId"],
+      where: { workspaceId: { in: [WORKSPACE_ID] } },
     });
   });
 });
