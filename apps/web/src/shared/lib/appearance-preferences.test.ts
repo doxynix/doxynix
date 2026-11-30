@@ -20,19 +20,24 @@ import {
   writeAppearancePreferences,
 } from "./appearance-preferences";
 
-type ViewTransitionDocument = Document & {
+type TransitionHost = {
+  animate?: (keyframes: unknown, options: unknown) => unknown;
   startViewTransition?: (callback: () => void) => unknown;
 };
 
 const THEME_TRANSITION_MS = 320;
 
+function transitionHost(): TransitionHost {
+  return document;
+}
+
 function stubViewTransition(implementation: (callback: () => void) => unknown): void {
-  (document as ViewTransitionDocument).startViewTransition = implementation;
+  transitionHost().startViewTransition = implementation;
 }
 
 function resetThemeTransition(): void {
-  delete (document as ViewTransitionDocument).startViewTransition;
-  delete (document.documentElement as HTMLElement & { animate?: unknown }).animate;
+  delete transitionHost().startViewTransition;
+  delete (document.documentElement as unknown as TransitionHost).animate;
   document.documentElement.removeAttribute("data-appearance-transition");
 }
 
