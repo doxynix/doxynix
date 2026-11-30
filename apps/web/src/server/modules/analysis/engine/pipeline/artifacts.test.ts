@@ -159,7 +159,7 @@ describe("buildRepositoryArtifacts", () => {
         graphReliability: EMPTY_GRAPH,
         hotspotSignals: [makeHotspot("src/app.ts", 60)],
         mostComplexFiles: ["src/app.ts"],
-        openapiInventory: null,
+        openapiInventory: undefined,
       }),
       teamRoles: [{ login: "alice", role: "owner", share: 70 }],
     });

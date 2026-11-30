@@ -151,8 +151,7 @@ describe("structure.ts", () => {
         orphanModules: [],
       });
 
-      expect(score).toBeGreaterThan(90);
-      expect(score).toBeLessThanOrEqual(100);
+      expect(score).toBe(96);
     });
 
     it("penalizes cycles, orphans, and heavy hotspot concentration", () => {
@@ -168,8 +167,17 @@ describe("structure.ts", () => {
         orphanModules: ["src/legacy/unused.ts", "src/old/unused.ts"],
       });
 
-      expect(score).toBeLessThan(80);
-      expect(score).toBeGreaterThanOrEqual(0);
+      expect(score).toBe(43);
+    });
+
+    it("clamps every penalty at its maximum", () => {
+      const score = scoreStructuralModularity({
+        dependencyCycles: Array.from({ length: 10 }, (_, index) => [`a${index}`, "b", `a${index}`]),
+        dependencyHotspots: [{ exports: 1, inbound: 100, outbound: 1, path: "hot.ts" }],
+        orphanModules: Array.from({ length: 20 }, (_, index) => `src/orphan-${index}.ts`),
+      });
+
+      expect(score).toBe(15);
     });
 
     it("treats an empty hotspot list as zero average inbound", () => {

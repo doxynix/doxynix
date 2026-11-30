@@ -10,7 +10,7 @@ vi.mock("@/shared/lib/docs-search", () => ({
 
 import { docsChatTools } from "./docs-chat.tool";
 
-const options = { messages: [], toolCallId: "call-1" };
+const options = { context: {}, messages: [], toolCallId: "call-1" };
 
 type SearchResult = {
   breadcrumbs?: string[];
@@ -22,8 +22,10 @@ function result(url: string, content = "snippet", breadcrumbs?: string[]): Searc
   return { breadcrumbs, content, url };
 }
 
-async function run(query = "billing plans") {
-  return docsChatTools.search.execute({ query }, options);
+type DocResult = { doc: { title: string; url: string }; snippet: string };
+
+async function run(query = "billing plans"): Promise<DocResult[]> {
+  return (await docsChatTools.search.execute({ query }, options)) as DocResult[];
 }
 
 describe("docsChatTools.search", () => {
@@ -71,7 +73,9 @@ describe("docsChatTools.search", () => {
   });
 
   it("trims the query and rejects short or oversized input", () => {
-    const schema = docsChatTools.search.inputSchema;
+    const schema = docsChatTools.search.inputSchema as unknown as {
+      parse: (value: unknown) => unknown;
+    };
 
     expect(schema.parse({ query: "  billing  " })).toEqual({ query: "billing" });
     expect(() => schema.parse({ query: "a" })).toThrow(/2 characters/);

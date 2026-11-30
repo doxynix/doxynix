@@ -31,7 +31,10 @@ import { realtimeService } from "./realtime";
 
 const events = [
   { data: {}, name: "user-updated" },
-  { data: { id: "notification-1", title: "Analysis ready" }, name: "notification" },
+  {
+    data: { body: "Health Score: 91/100", id: "notification-1", title: "Analysis ready" },
+    name: "notification",
+  },
   { data: {}, name: "analysis-updated" },
 ] as const;
 
