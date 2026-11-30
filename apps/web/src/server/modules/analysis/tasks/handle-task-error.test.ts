@@ -22,6 +22,8 @@ vi.mock("@/server/core/realtime", () => ({
 
 vi.mock("../logic/repo-file-scanner", () => ({ cleanup: mocks.cleanup }));
 
+import { RealtimeUserPayloads } from "@/app/_components/realtime-payloads";
+
 import { handleError } from "./handle-task-error";
 
 const ANALYSIS_ID = "0195a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b";
@@ -55,8 +57,12 @@ describe("handleError", () => {
     expect(mocks.publish).toHaveBeenCalledWith("analysis-progress", {
       analysisId: ANALYSIS_ID,
       message: "clone failed",
+      progress: 100,
       status: "FAILED",
     });
+    expect(
+      RealtimeUserPayloads["analysis-progress"].safeParse(mocks.publish.mock.calls[0]?.[1]).success,
+    ).toBe(true);
     expect(mocks.logError).toHaveBeenCalledWith(
       expect.objectContaining({
         analysisId: ANALYSIS_ID,
@@ -105,8 +111,12 @@ describe("handleError", () => {
     expect(mocks.publish).toHaveBeenCalledWith("analysis-progress", {
       analysisId: ANALYSIS_ID,
       message: "clone failed",
+      progress: 100,
       status: "FAILED",
     });
+    expect(
+      RealtimeUserPayloads["analysis-progress"].safeParse(mocks.publish.mock.calls[0]?.[1]).success,
+    ).toBe(true);
     expect(mocks.logError).toHaveBeenCalledWith(
       expect.objectContaining({
         analysisId: ANALYSIS_ID,

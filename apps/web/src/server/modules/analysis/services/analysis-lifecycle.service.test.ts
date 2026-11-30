@@ -636,7 +636,11 @@ describe("analysisLifecycleService.saveResults", () => {
     prismaMock.analysis.update.mockResolvedValue({ id: "a1" });
     prismaMock.user.updateMany.mockResolvedValue({ count: 1 });
     prismaMock.document.upsert.mockResolvedValue({});
-    prismaMock.notification.create.mockResolvedValue({ id: "n1", title: "ready" });
+    prismaMock.notification.create.mockResolvedValue({
+      body: "Health Score: 91/100",
+      id: "n1",
+      title: "ready",
+    });
   });
 
   it("refuses a repo from another workspace before touching the database", async () => {
@@ -775,7 +779,7 @@ describe("analysisLifecycleService.saveResults", () => {
     expect(events[0]?.name).toBe("user-updated");
     expect(userBatchMock).toHaveBeenCalledWith("user-1", [
       { data: {}, name: "user-updated" },
-      { data: { id: "n1", title: "ready" }, name: "notification" },
+      { data: { body: "Health Score: 91/100", id: "n1", title: "ready" }, name: "notification" },
       { data: {}, name: "analysis-updated" },
     ]);
   });
@@ -789,7 +793,7 @@ describe("analysisLifecycleService.saveResults", () => {
     const events = userBatchMock.mock.calls[0]?.[1] as Array<{ name: string }>;
     expect(events).toHaveLength(2);
     expect(userBatchMock).toHaveBeenCalledWith("user-1", [
-      { data: { id: "n1", title: "ready" }, name: "notification" },
+      { data: { body: "Health Score: 91/100", id: "n1", title: "ready" }, name: "notification" },
       { data: {}, name: "analysis-updated" },
     ]);
   });

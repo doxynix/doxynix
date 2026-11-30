@@ -46,6 +46,7 @@ export async function handleError(
   await realtimeService.channel(channelName).publish(REALTIME_CONFIG.events.user.analysisProgress, {
     analysisId,
     message,
+    progress: 100,
     status: Status.FAILED,
   });
 }
