@@ -78,3 +78,28 @@ describe("FileClassifier", () => {
     });
   });
 });
+
+describe("getFileScore category precedence", () => {
+  it.each([
+    [".env", 0],
+    ["pnpm-lock.yaml", 15],
+    ["dist/app.js", 5],
+    ["src/logo.svg", 5],
+    ["README.md", 10],
+    ["bench/parse.ts", 15],
+    ["Dockerfile", 30],
+    ["scripts/build.ts", 40],
+  ])("scores %s as %i", (path, expected) => {
+    expect(getFileScore(path)).toBe(expected);
+  });
+
+  it("adds the depth bonus only above three segments", () => {
+    expect(getFileScore("misc/data.abc")).toBe(60);
+    expect(getFileScore("deep/misc/data.abc")).toBe(50);
+  });
+
+  it("matches case-insensitively", () => {
+    expect(getFileScore("README.MD")).toBe(10);
+    expect(getFileScore(".ENV")).toBe(0);
+  });
+});
