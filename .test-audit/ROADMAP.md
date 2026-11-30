@@ -6,17 +6,17 @@ hunted. A test exists only if it can fail for the reason its name states.
 
 ## Where we are (2026-11-28)
 
-- 420 unit files / 5063 tests; 41 integration files / 245 tests.
-- Unit coverage 88.18% lines / 83.70% branches (was 71.57 / 69.73 at the start of the hook/logic
+- 429 unit files / 5145 tests; 41 integration files / 245 tests.
+- Unit coverage 89.16% lines / 85.67% branches (was 71.57 / 69.73 at the start of the hook/logic
   batches); integration raises the union further.
-- Mutation ledger: 154 rows. Hooks, analysis tasks/logic, AI stages and writers, webhook routes,
+- Mutation ledger: 167 rows. Hooks, analysis tasks/logic, AI stages and writers, webhook routes,
   billing tasks, auth adapter, workspace resolution and the notification cache are campaign-covered.
 - Persistence debt closed with three real-Postgres tests; U1 RTL/hook depth and P4 motion gates done.
 - E1/V1 specs are written; execution is blocked on Doppler secrets (`GITHUB_APP_PRIVATE_KEY`), with a
   15-minute Playwright build window.
 - UI: 5 jsdom/RTL files; 1 e2e spec; no visual regression coverage — colours/layout can regress silently.
-- Remaining gaps: per-language query fixtures, browser utilities, `src/proxy.ts` (e2e-level), thin
-  TRPC wrappers (intentionally untested).
+- Remaining gaps: money/crypto branch depth, `src/proxy.ts` (e2e-level), thin TRPC wrappers
+  (intentionally untested).
 
 ## Principles
 
