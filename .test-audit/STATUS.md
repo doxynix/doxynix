@@ -20,7 +20,7 @@ and survivor verdicts).
   `workspace-search` 93.14%, `pr-comments` 100%. Before that: batch 8 — `docs` 100%,
   `doc-sync` 100%, `fixes` 99.30%; batch 7 — `analysis-lifecycle` 100%, `pr-impact` 97.89%,
   `agent` 100%; batches 1–6 at 93–100%.
-- **Numbers**: unit 429/5145, integration 41/245, coverage 89.16% lines / 85.67% branches, gates green.
+- **Numbers**: unit 436/5314, integration 41/245, coverage 90.17% lines / 86.60% branches, gates green.
 - **Where to look**: this file (status), `ROADMAP.md` (plan), `mutation-runs.md` (results),
   `placement.md` (level decisions), `docs/testing/TEST-MATRIX.md` (generated per-test matrix).
 - **Nothing is committed**; the tree is the state.
@@ -93,11 +93,11 @@ Coverage is a map, not a target. There is no threshold, and none will be added.
 
 | Metric | Value |
 | --- | --- |
-| Unit (`apps/web`) | 429 files / 5145 tests green |
+| Unit (`apps/web`) | 436 files / 5314 tests green |
 | Integration | 41 files / 245 tests green (serial) |
 | `packages/cli` / `packages/shared` | 42 / 289 · 4 / 17 green |
 | Ledger | 80 FIXED · 0 CONFIRMED · 1 UNVERIFIED · 2 REFUTED |
-| Coverage (unit only) | 89.16% lines · 85.67% branches (statements 89.12%) |
+| Coverage (unit only) | 90.17% lines · 86.60% branches (statements 90.10%) |
 | Branch-untouched files (unit only) | not recomputed after the hook/logic batches |
 | Stryker (size-format) | 92.31% MSI (2 equivalent survivors) |
 | Stryker (context-manager) | 96.42% MSI (9 equivalent + 2 unreachable survivors documented) |
@@ -782,28 +782,32 @@ Never run two test suites at once on this machine
 
 ## Next session — 2026-12-01
 
-State at pause: head `74519f78`, PR #2447 open; unit **420 / 5063**, coverage **88.18 / 83.70**,
-integration **41 / 245**, `validate` **7/7**, ledger **154 rows**. Tree clean apart from the protected
-`.agents/` and `docs/superpowers/` paths.
+State at pause: unit **436 / 5314**, coverage **90.17 / 86.60**, integration **41 / 245**,
+`validate` **7/7**, ledger **178 rows**. Tree clean apart from the protected `.agents/`,
+`docs/superpowers/`, `docs/assets/` and `README.md` paths.
 
-Progress 2026-11-30: realtime client handlers covered (6 at 100% MSI, notifications 78.26) and three
-runtime payload contracts fixed; engine branches covered (artifacts 69.76, doc-sections 73.25,
-fact-collector 75.79, entrypoints 82.05, structure 78.87; all ~100% line/branch). Remaining: money and
-crypto branches, then e2e/visual (Doppler).
+Progress 2026-11-30 (later waves): realtime client handlers 6 at 100% MSI and three runtime payload
+contracts fixed; engine branches at ~100% line/branch (artifacts 69.76, doc-sections 73.25,
+fact-collector 75.79, entrypoints 82.05, structure 78.87); staging 100%, webhook push/repository/
+delivery 100%, installation 93.85%, cleanup/history tasks 100%, billing.resolver 96.73%,
+billing.reconciliation 94.53%.
 
 Planned order:
 
-1. **Realtime client handlers** — `app/_components/realtime/{deps,realtime-handlers,handlers/*}`
-   (0%): unit with mocked queryClient/trpc (invalidation payloads, toasts, routing); e2e delivery later.
-2. **Analysis engine branches** — `pipeline/artifacts` (70/44), `documentation-input-sections` (67/54),
-   `fact-collector` (82/70), `project-policy` (84/79), `structure` (85/58), `entrypoints` (65/50),
-   `node-explainer` (67), `mapper-skeleton` (79/65), `repo-file-scanner` (73/63),
-   `project-result-overview` (77), `semantics` (86/82) — unit, then scoped campaigns.
-3. **Money branches** — `usage/usage.ts` (89/62), `billing.resolver` (69/68), `billing.risk` (85/72),
-   `billing.reconciliation` (82/71), `checkout`/`invoices`/`plan-changes` — unit + campaigns.
-4. **Crypto branches** — `field-encryption/{cipher,rewrite,extension}` — unit + integration.
-5. **e2e/visual (V1/E1)** — proxy, realtime, upload, motion; needs the Doppler build
+1. **Money remainder** — `usage/usage.ts` (89/62), `billing.risk` (85/72),
+   `checkout`/`invoices`/`plan-changes` (91/80, 91/71, 85) — unit + campaigns; then the
+   `field-encryption/{cipher,rewrite,extension}` crypto pass with integration on real Postgres.
+2. **Engine branch debt** — `metrics/code-metrics` (88/**33 branch**), `duplication-metrics` (95/64),
+   `code-metric-scan` (94/81), then `node-explainer` (68/66), `mapper-skeleton` (79/65),
+   `repo-file-scanner` (74/64), `project-result-overview` (77), `semantics` (86/83).
+3. **Client logic** — `use-repo-selection` (0%), `use-map-layout` (11%, pure exports first),
+   `appearance-preferences` (72/60), then the hook batch and the router-contract authz table.
+4. **e2e/visual (V1/E1)** — proxy, realtime, upload, motion; needs the Doppler build
    (`GITHUB_APP_PRIVATE_KEY`).
+
+Recorded decision: the reconciliation batch-abort on a subscription without `items` is intentional —
+`fromStripeSubscription` throws `NonRetryableBillingError("SUBSCRIPTION_ITEM_MISSING")` and the run
+fails whole, because the payload shape is corrupt rather than a per-record Stripe error.
 
 Decision recorded: stay on **jsdom**. A happy-dom migration was evaluated and rejected (low runtime
 savings, high churn in the hand-stubbed observers/media/canvas/location behaviour); browser truth stays

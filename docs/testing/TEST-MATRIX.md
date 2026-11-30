@@ -104,7 +104,7 @@ Generated 2026-11-30 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/core/db.background.test.ts` | — | 3 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/server/core/db.pool.test.ts` | — | 4 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/server/core/db.transaction.test.ts` | — | 5 | N/A | N/A | N/A (not run) | N/A
-| `apps/web/src/server/core/entitlements.test.ts` | `apps/web/src/server/core/entitlements.ts` | 18 | 96.2% | 85.4% | N/A (not run) | N/A
+| `apps/web/src/server/core/entitlements.test.ts` | `apps/web/src/server/core/entitlements.ts` | 18 | 96.2% | 90.2% | N/A (not run) | N/A
 | `apps/web/src/server/core/field-encryption/cipher.test.ts` | `apps/web/src/server/core/field-encryption/cipher.ts` | 9 | 80.5% | 69.2% | N/A (not run) | N/A
 | `apps/web/src/server/core/field-encryption/config.no-salt.test.ts` | — | 4 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/server/core/field-encryption/config.test.ts` | `apps/web/src/server/core/field-encryption/config.ts` | 7 | N/A | N/A | N/A (not run) | N/A
@@ -277,7 +277,7 @@ Generated 2026-11-30 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/modules/analysis/services/markdown-to-html.test.ts` | `apps/web/src/server/modules/analysis/services/markdown-to-html.ts` | 6 | 81.3% | 61.5% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/services/pr-comments.service.test.ts` | `apps/web/src/server/modules/analysis/services/pr-comments.service.ts` | 21 | 100.0% | 100.0% | 149 / 0 / 0 | 149 total
 | `apps/web/src/server/modules/analysis/services/pr-impact.service.test.ts` | `apps/web/src/server/modules/analysis/services/pr-impact.service.ts` | 22 | 100.0% | 100.0% | 93 / 2 / 0 | 95 total
-| `apps/web/src/server/modules/analysis/services/staging.service.test.ts` | `apps/web/src/server/modules/analysis/services/staging.service.ts` | 3 | 37.9% | 0.0% | 6 / 7 / 33 | 46 total
+| `apps/web/src/server/modules/analysis/services/staging.service.test.ts` | `apps/web/src/server/modules/analysis/services/staging.service.ts` | 12 | 100.0% | 100.0% | 6 / 7 / 33 | 46 total
 | `apps/web/src/server/modules/analysis/services/workspace-search.service.test.ts` | `apps/web/src/server/modules/analysis/services/workspace-search.service.ts` | 11 | 100.0% | 96.5% | 95 / 7 / 0 | 102 total
 | `apps/web/src/server/modules/analysis/services/workspace.service.test.ts` | `apps/web/src/server/modules/analysis/services/workspace.service.ts` | 17 | 100.0% | 100.0% | 56 / 0 / 0 | 56 total
 | `apps/web/src/server/modules/analysis/tasks/analyze-file.task.test.ts` | `apps/web/src/server/modules/analysis/tasks/analyze-file.task.ts` | 5 | 100.0% | 100.0% | 17 / 0 / 0 | 17 total
@@ -312,7 +312,8 @@ Generated 2026-11-30 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/modules/billing/billing.operations.test.ts` | `apps/web/src/server/modules/billing/billing.operations.ts` | 26 | 98.0% | 97.7% | 242 / 11 / 0 | 253 total
 | `apps/web/src/server/modules/billing/billing.plan-changes.test.ts` | `apps/web/src/server/modules/billing/billing.plan-changes.ts` | 11 | 85.0% | 82.6% | N/A (not run) | N/A
 | `apps/web/src/server/modules/billing/billing.portal.test.ts` | `apps/web/src/server/modules/billing/billing.portal.ts` | 12 | 100.0% | 100.0% | N/A (not run) | N/A
-| `apps/web/src/server/modules/billing/billing.reconciliation.test.ts` | `apps/web/src/server/modules/billing/billing.reconciliation.ts` | 24 | 81.7% | 71.3% | N/A (not run) | N/A
+| `apps/web/src/server/modules/billing/billing.reconciliation.test.ts` | `apps/web/src/server/modules/billing/billing.reconciliation.ts` | 71 | 97.6% | 96.3% | N/A (not run) | N/A
+| `apps/web/src/server/modules/billing/billing.resolver.test.ts` | `apps/web/src/server/modules/billing/billing.resolver.ts` | 29 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/billing/billing.risk.test.ts` | `apps/web/src/server/modules/billing/billing.risk.ts` | 13 | 84.8% | 72.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/billing/billing.state.test.ts` | `apps/web/src/server/modules/billing/billing.state.ts` | 7 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/billing/billing.subscriptions.test.ts` | `apps/web/src/server/modules/billing/billing.subscriptions.ts` | 31 | 95.2% | 90.4% | N/A (not run) | N/A
@@ -329,6 +330,8 @@ Generated 2026-11-30 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/modules/repos/github-setup-redirect.test.ts` | `apps/web/src/server/modules/repos/github-setup-redirect.ts` | 5 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/repos/repo.mapper.test.ts` | `apps/web/src/server/modules/repos/repo.mapper.ts` | 14 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/repos/repo.service.test.ts` | `apps/web/src/server/modules/repos/repo.service.ts` | 77 | 100.0% | 100.0% | 204 / 5 / 0 | 209 total
+| `apps/web/src/server/modules/system/tasks/cleanup-db.task.test.ts` | `apps/web/src/server/modules/system/tasks/cleanup-db.task.ts` | 10 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/system/tasks/history-retention.task.test.ts` | `apps/web/src/server/modules/system/tasks/history-retention.task.ts` | 9 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/users/admin-user.schemas.test.ts` | `apps/web/src/server/modules/users/admin-user.schemas.ts` | 12 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/users/admin-user.service.test.ts` | `apps/web/src/server/modules/users/admin-user.service.ts` | 50 | 100.0% | 100.0% | 225 / 0 / 0 | 225 total
 | `apps/web/src/server/modules/users/appearance.service.test.ts` | `apps/web/src/server/modules/users/appearance.service.ts` | 6 | 100.0% | 100.0% | 15 / 1 / 0 | 16 total
@@ -338,9 +341,13 @@ Generated 2026-11-30 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/modules/users/user.mapper.test.ts` | `apps/web/src/server/modules/users/user.mapper.ts` | 10 | 100.0% | 80.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/users/user.schemas.test.ts` | `apps/web/src/server/modules/users/user.schemas.ts` | 2 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/users/user.service.test.ts` | `apps/web/src/server/modules/users/user.service.ts` | 41 | 100.0% | 96.9% | 222 / 5 / 0 | 227 total
+| `apps/web/src/server/modules/webhooks/installation-webhook-handler.test.ts` | `apps/web/src/server/modules/webhooks/installation-webhook-handler.ts` | 10 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/webhooks/issue-comment-webhook-handler.test.ts` | `apps/web/src/server/modules/webhooks/issue-comment-webhook-handler.ts` | 7 | 97.1% | 86.4% | N/A (not run) | N/A
+| `apps/web/src/server/modules/webhooks/push-webhook-handler.test.ts` | `apps/web/src/server/modules/webhooks/push-webhook-handler.ts` | 10 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/webhooks/repository-webhook-handler.test.ts` | `apps/web/src/server/modules/webhooks/repository-webhook-handler.ts` | 8 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/webhooks/review-comment-webhook-handler.test.ts` | `apps/web/src/server/modules/webhooks/review-comment-webhook-handler.ts` | 3 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/webhooks/sync-repo-metadata.test.ts` | `apps/web/src/server/modules/webhooks/sync-repo-metadata.ts` | 16 | 100.0% | 100.0% | 41 / 5 / 0 | 46 total
+| `apps/web/src/server/modules/webhooks/webhook-delivery-failure.test.ts` | `apps/web/src/server/modules/webhooks/webhook-delivery-failure.ts` | 5 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/workspaces/workspace.router.test.ts` | `apps/web/src/server/modules/workspaces/workspace.router.ts` | 1 | 5.9% | 0.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/workspaces/workspace.schemas.test.ts` | `apps/web/src/server/modules/workspaces/workspace.schemas.ts` | 3 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/workspaces/workspace.service.test.ts` | `apps/web/src/server/modules/workspaces/workspace.service.ts` | 58 | 100.0% | 100.0% | 373 / 8 / 0 | 381 total
