@@ -813,34 +813,26 @@ Decision recorded: stay on **jsdom**. A happy-dom migration was evaluated and re
 savings, high churn in the hand-stubbed observers/media/canvas/location behaviour); browser truth stays
 with Playwright, not a different unit environment.
 
-## Paused 2026-12-01 — uncommitted work, finish here
+## Paused 2026-12-01 — committed, gates pending
 
-Head is `6a836fb7` (pushed). Everything below is in the working tree on purpose: committing now would
-leave `code-metrics.test.ts` failing against the new language labels. Commit **after** the metrics
-subagent's follow-up lands.
+Head is **`f9414358`** (pushed), tree clean apart from the protected paths. The wave landed as three
+commits:
 
-Uncommitted (verified green where marked):
+- `fix(web): label languages by the language the analyzers use` — `.md`/`.html`/`.yml`/`.yaml`/`.txt`/
+  `.rs`/`.php`/`.m` used to resolve to whichever linguist entry iteration hit first (`Markdown` →
+  `GCC Machine Description`, `Rust` → `RenderScript`). Fixed with an explicit override table keyed to
+  the language the analyzers already use; unknown extensions lose the leading dot.
+- `test(web): cover metric collectors and client selection state` — metrics 86.24 / 94.20 / 98.95,
+  `use-repo-selection` 16 cases, `use-map-layout` 25, `appearance-preferences` 41.
+- `test(web): type the theme-transition stubs` — the pre-push `type-check` caught three DOM-stub
+  typing errors the subagent did not run against.
 
-- `server/utils/language-metadata.ts` + `language-metadata.collisions.test.ts` — **fix, verified**:
-  `.md`/`.html`/`.yml`/`.yaml`/`.txt`/`.rs`/`.php`/`.m` were labelled by whichever linguist entry the
-  iteration hit first (`Markdown` → `GCC Machine Description`, `Rust` → `RenderScript`). The map is now
-  first-registrant plus an explicit override table for the extensions Doxynix renders, keyed to the
-  language the analyzers use; unknown extensions lose the leading dot.
-- `engine/core/file-classifier.test.ts` — new, 4 cases, campaign 100% (10/10).
-- `entities/repo/model/use-repo-selection.test.ts` — new, 16 cases, 100% coverage.
-- `features/repo-map/model/use-map-layout.test.ts`, `shared/lib/appearance-preferences.test.ts` —
-  extended to 100% coverage (25 and 41 cases).
-- `engine/metrics/{code-metrics,duplication-metrics,code-metric-scan}.test.ts` — subagent-owned; its
-  survivor-killing follow-up was still running at pause. Re-read its report before committing.
-- `.test-audit/mutation-runs.md` — rows appended through `file-classifier-h2` (180 rows).
-
-Ledger numbers not yet written for the client lane (campaigns for `use-repo-selection`,
-`use-map-layout`, `appearance-preferences` still to run) and for the metrics h2 runs.
+Verified at pause: targeted run 13 files / 166 tests green; `type-check` clean; 183 ledger rows.
+**Not yet run**: the three client-file campaigns, `test:coverage`, `test:matrix`, `validate`,
+`test:int`, and the PR delta comment.
 
 Next, in order:
-1. Take the metrics subagent's report, run its three campaigns if it did not, then commit the whole
-   tree in two commits: the language-label fix, and the engine-metrics tests.
-2. Campaign the three client files, append rows, then run `test:coverage`, `test:matrix`, `validate`,
-   `test:int`, push, and post the PR delta.
-3. Then the prepared pair: `field-encryption/extension` + `usage.releaseAnalysisUsage` +
-   `billing.risk` switch maps (money/crypto), and the hook batch + router authz table (client).
+1. Campaign `use-repo-selection.ts`, `use-map-layout.ts`, `appearance-preferences.ts`; append rows.
+2. `test:coverage` + `test:matrix` + `validate` + `test:int`, then push and post the PR delta.
+3. Prepared pair: `field-encryption/extension` + `usage.releaseAnalysisUsage` + `billing.risk` switch
+   maps (money/crypto); hook batch + router authz table (client).
