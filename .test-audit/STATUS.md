@@ -812,3 +812,35 @@ fails whole, because the payload shape is corrupt rather than a per-record Strip
 Decision recorded: stay on **jsdom**. A happy-dom migration was evaluated and rejected (low runtime
 savings, high churn in the hand-stubbed observers/media/canvas/location behaviour); browser truth stays
 with Playwright, not a different unit environment.
+
+## Paused 2026-12-01 — uncommitted work, finish here
+
+Head is `6a836fb7` (pushed). Everything below is in the working tree on purpose: committing now would
+leave `code-metrics.test.ts` failing against the new language labels. Commit **after** the metrics
+subagent's follow-up lands.
+
+Uncommitted (verified green where marked):
+
+- `server/utils/language-metadata.ts` + `language-metadata.collisions.test.ts` — **fix, verified**:
+  `.md`/`.html`/`.yml`/`.yaml`/`.txt`/`.rs`/`.php`/`.m` were labelled by whichever linguist entry the
+  iteration hit first (`Markdown` → `GCC Machine Description`, `Rust` → `RenderScript`). The map is now
+  first-registrant plus an explicit override table for the extensions Doxynix renders, keyed to the
+  language the analyzers use; unknown extensions lose the leading dot.
+- `engine/core/file-classifier.test.ts` — new, 4 cases, campaign 100% (10/10).
+- `entities/repo/model/use-repo-selection.test.ts` — new, 16 cases, 100% coverage.
+- `features/repo-map/model/use-map-layout.test.ts`, `shared/lib/appearance-preferences.test.ts` —
+  extended to 100% coverage (25 and 41 cases).
+- `engine/metrics/{code-metrics,duplication-metrics,code-metric-scan}.test.ts` — subagent-owned; its
+  survivor-killing follow-up was still running at pause. Re-read its report before committing.
+- `.test-audit/mutation-runs.md` — rows appended through `file-classifier-h2` (180 rows).
+
+Ledger numbers not yet written for the client lane (campaigns for `use-repo-selection`,
+`use-map-layout`, `appearance-preferences` still to run) and for the metrics h2 runs.
+
+Next, in order:
+1. Take the metrics subagent's report, run its three campaigns if it did not, then commit the whole
+   tree in two commits: the language-label fix, and the engine-metrics tests.
+2. Campaign the three client files, append rows, then run `test:coverage`, `test:matrix`, `validate`,
+   `test:int`, push, and post the PR delta.
+3. Then the prepared pair: `field-encryption/extension` + `usage.releaseAnalysisUsage` +
+   `billing.risk` switch maps (money/crypto), and the hook batch + router authz table (client).

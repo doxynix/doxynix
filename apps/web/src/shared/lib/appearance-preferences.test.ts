@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { runInThisContext } from "node:vm";
 
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   AppearanceInputSchema,
@@ -9,12 +9,46 @@ import {
   AppearancePreferencesSchema,
   appearanceBootstrapScript,
   applyAppearancePreferences,
+  codeThemeTone,
   DEFAULT_APPEARANCE,
+  getCodeTheme,
+  isThemeMode,
   readAppearancePreferences,
   STORAGE_KEY,
   subscribeCodeTheme,
+  withThemeTransition,
   writeAppearancePreferences,
 } from "./appearance-preferences";
+
+type ViewTransitionDocument = Document & {
+  startViewTransition?: (callback: () => void) => unknown;
+};
+
+const THEME_TRANSITION_MS = 320;
+
+function stubViewTransition(implementation: (callback: () => void) => unknown): void {
+  (document as ViewTransitionDocument).startViewTransition = implementation;
+}
+
+function resetThemeTransition(): void {
+  delete (document as ViewTransitionDocument).startViewTransition;
+  delete (document.documentElement as HTMLElement & { animate?: unknown }).animate;
+  document.documentElement.removeAttribute("data-appearance-transition");
+}
+
+function dataAttributes(): string[] {
+  return [...document.documentElement.attributes]
+    .map((attribute) => attribute.name)
+    .filter((name) => name.startsWith("data-"))
+    .sort();
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  resetThemeTransition();
+});
 
 const APPLIED_ATTRIBUTES = [
   "data-radius",
@@ -278,5 +312,277 @@ describe("single-key shortcuts preference", () => {
     writeAppearancePreferences({ ...DEFAULT_APPEARANCE, singleKeyShortcuts: false });
 
     expect(readAppearancePreferences().singleKeyShortcuts).toBe(false);
+  });
+});
+
+describe("theme mode guard", () => {
+  it("accepts only the documented modes", () => {
+    expect(["light", "dark", "system"].every((value) => isThemeMode(value))).toBe(true);
+    expect(isThemeMode("sepia")).toBe(false);
+    expect(isThemeMode(undefined)).toBe(false);
+  });
+});
+
+describe("code theme helpers", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
+  it("classifies light, dark and unknown code themes", () => {
+    expect(codeThemeTone("github-light-default")).toBe("light");
+    expect(codeThemeTone("github-dark-default")).toBe("dark");
+    expect(codeThemeTone("does-not-exist")).toBe("dark");
+  });
+
+  it("reads the persisted code theme", () => {
+    writeAppearancePreferences({ ...DEFAULT_APPEARANCE, codeTheme: "one-light" });
+
+    expect(getCodeTheme()).toBe("one-light");
+  });
+});
+
+describe("stored preference fallbacks", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    resetDocumentElement();
+  });
+
+  it("keeps every valid field when a single stored field is invalid", () => {
+    window.localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ codeTheme: "one-light", radius: "square", theme: "neon" }),
+    );
+
+    const preferences = readAppearancePreferences();
+
+    expect(preferences.codeTheme).toBe("one-light");
+    expect(preferences.radius).toBe(DEFAULT_APPEARANCE.radius);
+    expect(preferences.theme).toBe(DEFAULT_APPEARANCE.theme);
+    expect(preferences.textScale).toBe(DEFAULT_APPEARANCE.textScale);
+  });
+
+  it("falls back to defaults for unparsable JSON", () => {
+    window.localStorage.setItem(STORAGE_KEY, "{not json");
+
+    expect(readAppearancePreferences()).toEqual(DEFAULT_APPEARANCE);
+  });
+
+  it("falls back to defaults when reading storage throws", () => {
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("storage blocked");
+    });
+
+    expect(readAppearancePreferences()).toEqual(DEFAULT_APPEARANCE);
+  });
+
+  it("swallows a write failure without publishing a theme change", () => {
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("quota exceeded");
+    });
+
+    let calls = 0;
+    const unsubscribe = subscribeCodeTheme(() => {
+      calls += 1;
+    });
+
+    expect(() => writeAppearancePreferences(DEFAULT_APPEARANCE)).not.toThrow();
+
+    unsubscribe();
+    expect(calls).toBe(0);
+  });
+});
+
+describe("preferences without a document", () => {
+  it("reads defaults and no-ops a write when window is missing", () => {
+    vi.stubGlobal("window", undefined);
+
+    expect(readAppearancePreferences()).toEqual(DEFAULT_APPEARANCE);
+    expect(() => writeAppearancePreferences(DEFAULT_APPEARANCE)).not.toThrow();
+  });
+
+  it("skips attribute application when document is missing", () => {
+    vi.stubGlobal("document", undefined);
+
+    expect(() => applyAppearancePreferences(DEFAULT_APPEARANCE)).not.toThrow();
+  });
+
+  it("applies the callback without a document", () => {
+    const apply = vi.fn();
+    vi.stubGlobal("document", undefined);
+
+    withThemeTransition(apply);
+
+    expect(apply).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("applied attributes", () => {
+  beforeEach(() => {
+    resetDocumentElement();
+  });
+
+  it("sets exactly the documented data attributes with every toggle on", () => {
+    applyAppearancePreferences({
+      ...DEFAULT_APPEARANCE,
+      pointerCursor: true,
+      reduceMotion: true,
+      underlineLinks: true,
+    });
+
+    expect(dataAttributes()).toEqual([
+      "data-border-contrast",
+      "data-pointer-cursor",
+      "data-radius",
+      "data-reduce-motion",
+      "data-text-scale",
+      "data-theme",
+      "data-underline-links",
+    ]);
+  });
+
+  it("removes every toggle attribute when the toggles are off", () => {
+    applyAppearancePreferences({
+      ...DEFAULT_APPEARANCE,
+      pointerCursor: false,
+      reduceMotion: false,
+      underlineLinks: false,
+    });
+
+    expect(dataAttributes()).toEqual([
+      "data-border-contrast",
+      "data-radius",
+      "data-text-scale",
+      "data-theme",
+    ]);
+  });
+});
+
+describe("bootstrap script escaping", () => {
+  it("carries no raw angle bracket that could close the script tag", () => {
+    const script = appearanceBootstrapScript();
+
+    expect(script).not.toContain("<");
+    expect(script).not.toContain("</script");
+  });
+});
+
+describe("withThemeTransition", () => {
+  beforeEach(() => {
+    resetDocumentElement();
+    resetThemeTransition();
+  });
+
+  it("defers to the reduced-motion media query", () => {
+    const apply = vi.fn();
+    const viewTransition = vi.fn();
+    vi.spyOn(window, "matchMedia").mockReturnValue({ matches: true } as MediaQueryList);
+    stubViewTransition(viewTransition);
+
+    withThemeTransition(apply);
+
+    expect(apply).toHaveBeenCalledTimes(1);
+    expect(viewTransition).not.toHaveBeenCalled();
+    expect(document.documentElement.hasAttribute("data-appearance-transition")).toBe(false);
+  });
+
+  it("defers to the data-reduce-motion attribute", () => {
+    const apply = vi.fn();
+    const viewTransition = vi.fn();
+    document.documentElement.setAttribute("data-reduce-motion", "");
+    stubViewTransition(viewTransition);
+
+    withThemeTransition(apply);
+
+    expect(apply).toHaveBeenCalledTimes(1);
+    expect(viewTransition).not.toHaveBeenCalled();
+  });
+
+  it("runs the callback inside a view transition and animates the new root", async () => {
+    const apply = vi.fn();
+    const animate = vi.fn();
+    const viewTransition = vi.fn((callback: () => void) => {
+      callback();
+      return { ready: Promise.resolve() };
+    });
+    Object.defineProperty(document.documentElement, "animate", {
+      configurable: true,
+      value: animate,
+    });
+    stubViewTransition(viewTransition);
+
+    withThemeTransition(apply);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(viewTransition).toHaveBeenCalledTimes(1);
+    expect(apply).toHaveBeenCalledTimes(1);
+    expect(animate).toHaveBeenCalledTimes(1);
+    expect(animate.mock.calls[0]?.[0]).toEqual([
+      { opacity: 0, scale: 0.995 },
+      { opacity: 1, scale: 1 },
+    ]);
+    expect(animate.mock.calls[0]?.[1]).toMatchObject({
+      duration: THEME_TRANSITION_MS,
+      easing: "cubic-bezier(0.23, 1, 0.32, 1)",
+      fill: "forwards",
+      pseudoElement: "::view-transition-new(root)",
+    });
+    expect(document.documentElement.hasAttribute("data-appearance-transition")).toBe(false);
+  });
+
+  it("falls back to the attribute transition when the view transition rejects", async () => {
+    const apply = vi.fn();
+    const animate = vi.fn();
+    vi.spyOn(window, "matchMedia").mockReturnValue({ matches: false } as MediaQueryList);
+    Object.defineProperty(document.documentElement, "animate", {
+      configurable: true,
+      value: animate,
+    });
+    stubViewTransition((callback) => {
+      callback();
+      return { ready: Promise.reject(new Error("view transition aborted")) };
+    });
+
+    withThemeTransition(apply);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(apply).toHaveBeenCalledTimes(1);
+    expect(animate).not.toHaveBeenCalled();
+  });
+
+  it("falls back to the attribute transition when startViewTransition throws", () => {
+    vi.useFakeTimers();
+    const apply = vi.fn();
+    vi.spyOn(window, "matchMedia").mockReturnValue({ matches: false } as MediaQueryList);
+    stubViewTransition(() => {
+      throw new Error("unsupported");
+    });
+
+    withThemeTransition(apply);
+
+    expect(apply).toHaveBeenCalledTimes(1);
+    expect(document.documentElement.hasAttribute("data-appearance-transition")).toBe(true);
+
+    vi.advanceTimersByTime(THEME_TRANSITION_MS - 1);
+    expect(document.documentElement.hasAttribute("data-appearance-transition")).toBe(true);
+
+    vi.advanceTimersByTime(1);
+    expect(document.documentElement.hasAttribute("data-appearance-transition")).toBe(false);
+  });
+
+  it("uses the attribute transition when the browser has no view transitions", () => {
+    vi.useFakeTimers();
+    const apply = vi.fn();
+    vi.spyOn(window, "matchMedia").mockReturnValue({ matches: false } as MediaQueryList);
+
+    withThemeTransition(apply);
+
+    expect(apply).toHaveBeenCalledTimes(1);
+    expect(document.documentElement.hasAttribute("data-appearance-transition")).toBe(true);
+
+    vi.advanceTimersByTime(THEME_TRANSITION_MS);
+
+    expect(document.documentElement.hasAttribute("data-appearance-transition")).toBe(false);
   });
 });
