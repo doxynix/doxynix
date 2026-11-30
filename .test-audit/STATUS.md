@@ -786,6 +786,11 @@ State at pause: head `74519f78`, PR #2447 open; unit **420 / 5063**, coverage **
 integration **41 / 245**, `validate` **7/7**, ledger **154 rows**. Tree clean apart from the protected
 `.agents/` and `docs/superpowers/` paths.
 
+Progress 2026-11-30: realtime client handlers covered (6 at 100% MSI, notifications 78.26) and three
+runtime payload contracts fixed; engine branches covered (artifacts 69.76, doc-sections 73.25,
+fact-collector 75.79, entrypoints 82.05, structure 78.87; all ~100% line/branch). Remaining: money and
+crypto branches, then e2e/visual (Doppler).
+
 Planned order:
 
 1. **Realtime client handlers** — `app/_components/realtime/{deps,realtime-handlers,handlers/*}`

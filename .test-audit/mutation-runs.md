@@ -163,6 +163,19 @@ was not in the report — it is never estimated.
 | 2026-11-30 | `features/auth/model/passkey.test.ts` | `.../passkey.ts` | 28 | 25 | 3 | 0 | 89.29% | `apps/web/reports/testing/mutation/passkey-2026-11-30.html`; 9 cases. Autofill arming, success/error/cancel, pending guard. |
 | 2026-11-30 | `server/modules/agent/agent.tools.test.ts` | `.../agent.tools.ts` | 416 | 275 | 141 | 0 | 66.11% | `apps/web/reports/testing/mutation/agent-tools-2026-11-30.html`; 76 cases, 100% line/branch coverage. Survivors: 113 LLM tool descriptions plus per-tool schema object literals not individually invalid-tested; no logic survivors. |
 | 2026-11-30 | `agent/tasks/agent-github-reply.task.test.ts` | `.../agent-github-reply.task.ts` | 161 | 142 | 19 | 0 | 88.20% | `apps/web/reports/testing/mutation/agent-github-reply-task-2026-11-30.html`; 20 cases. Entitlement/quota skips, issue vs review paths, reactions. Survivors: log/message strings. |
+| 2026-11-30 | `app/_components/realtime/deps.test.ts` | `.../realtime/deps.ts` | 3 | 3 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/realtime-deps-2026-11-30.html`; 4 cases (was 0%). Deps identity/contract. |
+| 2026-11-30 | `app/_components/realtime/realtime-handlers.test.ts` | `.../realtime-handlers.ts` | 3 | 3 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/realtime-handlers-2026-11-30.html`; 9 cases. Channel/event routing matrix. |
+| 2026-11-30 | `app/_components/realtime/handlers/account.test.ts` | `.../handlers/account.ts` | 7 | 7 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/realtime-account-2026-11-30.html`; 6 cases. |
+| 2026-11-30 | `app/_components/realtime/handlers/agent.test.ts` | `.../handlers/agent.ts` | 3 | 3 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/realtime-agent-2026-11-30.html`; 3 cases. |
+| 2026-11-30 | `app/_components/realtime/handlers/repos.test.ts` | `.../handlers/repos.ts` | 4 | 4 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/realtime-repos-2026-11-30.html`; 3 cases. |
+| 2026-11-30 | `app/_components/realtime/handlers/system.test.ts` | `.../handlers/system.ts` | 4 | 4 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/realtime-system-2026-11-30.html`; 3 cases. |
+| 2026-11-30 | `app/_components/realtime/handlers/notifications.test.ts` | `.../handlers/notifications.tsx` | 23 | 18 | 5 | 0 | 78.26% | `apps/web/reports/testing/mutation/realtime-notifications-h2-2026-11-30.html`; 6 cases. Survivors: toast copy/action labels and the avatar markup. |
+| 2026-11-30 | `analysis/tasks/handle-task-error.test.ts` | `.../handle-task-error.ts` | 15 | 15 | 0 | 0 | 100.00% | `apps/web/reports/testing/mutation/handle-task-error-h2-2026-11-30.html`; 4 cases. Fix: the FAILED payload now carries `progress: 100`, so the client parser accepts it. |
+| 2026-11-30 | `engine/pipeline/artifacts.test.ts` | `.../pipeline/artifacts.ts` | 463 | 323 | 140 | 0 | 69.76% | `apps/web/reports/testing/mutation/artifacts-2026-11-30.html`; 8 cases, 100% line/branch. Survivors: 85 report-copy literals plus defensive caps (`MAX_FACTS`/`MAX_FINDINGS` unreachable). |
+| 2026-11-30 | `engine/pipeline/documentation-input-sections.test.ts` | `.../documentation-input-sections.ts` | 400 | 293 | 107 | 0 | 73.25% | `apps/web/reports/testing/mutation/documentation-input-sections-2026-11-30.html`; 5 cases (new file), 100% line/branch. Survivors: section copy/unknown strings. |
+| 2026-11-30 | `engine/core/fact-collector.test.ts` | `.../core/fact-collector.ts` | 475 | 360 | 115 | 0 | 75.79% | `apps/web/reports/testing/mutation/fact-collector-2026-11-30.html`; 25 cases. Survivors: framework/lockfile edge branches not asserted individually. |
+| 2026-11-30 | `engine/core/entrypoints.test.ts` | `.../core/entrypoints.ts` | 39 | 32 | 7 | 0 | 82.05% | `apps/web/reports/testing/mutation/entrypoints-h2-2026-11-30.html`; 7 cases. Dead `apiOperations` branch removed; survivors are redundant predicate operands. |
+| 2026-11-30 | `engine/core/structure.test.ts` | `.../core/structure.ts` | 71 | 56 | 15 | 0 | 78.87% | `apps/web/reports/testing/mutation/structure-engine-h2-2026-11-30.html`; 7 cases. Exact modularity scores (96/43/15) pinned; survivors are edge-filter duplicates and zeroed evidence maps. |
 
 ### `context-manager.ts` survivor verdicts (2026-11-24)
 
@@ -832,6 +845,27 @@ millisecond.
 Recorded, not changed: `MUTATION_TOOLS` lists 6 names while 13 other MCP-exposed tools also mutate state;
 `listNotifications` has an unbounded `limit`; the reply task uses `task()` rather than `schemaTask()` and
 has no idempotency key beyond `maxAttempts: 1`.
+
+### Realtime client and analysis-engine branches (2026-11-30)
+
+Realtime wiring is fully covered and cache-precise: `deps`, the composed router and account/agent/repos/
+system handlers are at 100% MSI; `notifications` is 78.26% (toast copy/action labels and the avatar
+markup). Three runtime contract breaks were fixed:
+
+- a **FAILED analysis never refreshed the UI**: `handleError` published `analysis-progress` without
+  `progress`, so the client parser dropped it and the FAILED invalidation branch never ran. It now sends
+  `progress: 100`, and the test asserts the published payload passes the client schema.
+- the **completion toast never appeared**: the lifecycle published `{ id, title }` while the client
+  requires `{ body, title }`. The publisher now includes `notification.body`.
+- `analysis://` evidence identifiers were mangled to `analysis:/…` by `pathe.normalize`; `buildEvidence`
+  now preserves that scheme.
+
+Engine: `artifacts` 69.76%, `documentation-input-sections` 73.25%, `fact-collector` 75.79%,
+`entrypoints` 82.05%, `structure` 78.87% — all at ~100% line/branch coverage. The survivors are
+report-copy/unknown strings, defensive caps that cannot be reached with the current fact inventory, and
+framework/lockfile edge branches that the fixtures do not assert individually. `entrypoints`' dead
+`apiOperations` branch was deleted, and the modularity score is now pinned to exact values (96/43/15)
+instead of ranges.
 
 ## How to add a row
 
