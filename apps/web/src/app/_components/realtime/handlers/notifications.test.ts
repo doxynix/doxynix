@@ -5,6 +5,8 @@ import { REALTIME_CONFIG } from "@/shared/config/realtime";
 import type { RealtimeDeps } from "../deps";
 import { notificationHandlers } from "./notifications";
 
+const pushMock = vi.hoisted(() => vi.fn());
+
 const mocks = vi.hoisted(() => ({
   info: vi.fn(),
   invalidateAll: vi.fn(),
@@ -21,7 +23,7 @@ function buildHandlers() {
   return notificationHandlers({
     invalidateAll: mocks.invalidateAll,
     queryClient: { invalidateQueries: mocks.invalidateQueries },
-    router: { push: vi.fn(), refresh: vi.fn() },
+    router: { push: pushMock, refresh: vi.fn() },
     t: mocks.t,
     trpc: {
       analysis: { getComments: { pathFilter: () => ["analysis.getComments"] } },
@@ -74,5 +76,34 @@ describe("notification realtime handlers", () => {
 
     expect(mocks.invalidateQueries).toHaveBeenCalledWith(["analysis.getComments"]);
     expect(mocks.info).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops a malformed PR comment payload", () => {
+    buildHandlers()[events.user.prCommentReceived]({ data: { prNumber: 7 } });
+
+    expect(mocks.invalidateQueries).not.toHaveBeenCalled();
+    expect(mocks.info).not.toHaveBeenCalled();
+  });
+
+  it("opens the PR when the notification action is clicked", () => {
+    buildHandlers()[events.user.prCommentReceived]({
+      data: {
+        author: "ivan",
+        authorAvatarUrl: "https://avatars.ivan",
+        commentId: "c1",
+        prNumber: 7,
+        prTitle: "Bound the payload",
+        repoName: "doxynix",
+        repoOwner: "ivan",
+      },
+    });
+
+    const options = mocks.info.mock.calls[0]?.[1] as {
+      action: { onClick: () => void };
+    };
+
+    options.action.onClick();
+
+    expect(pushMock).toHaveBeenCalledWith("/dashboard/repo/ivan/doxynix/pull/7");
   });
 });

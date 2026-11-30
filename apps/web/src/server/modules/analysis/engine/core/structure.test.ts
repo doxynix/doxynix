@@ -55,6 +55,89 @@ describe("structure.ts", () => {
         weight: 1,
       });
     });
+
+    it("skips unresolved and non-candidate edges and orders the rest deterministically", async () => {
+      const files = [
+        { content: "", path: "src/app.ts" },
+        { content: "", path: "src/util.ts" },
+        { content: "", path: "src/alpha.ts" },
+        { content: "", path: "src/beta.ts" },
+        { content: "", path: "src/zeta.ts" },
+        { content: "", path: "src/entry.ts" },
+        { content: "", path: "docs/guide.ts" },
+        { content: "", path: "docs/helper.ts" },
+      ];
+
+      const fileSignalsByPath = new Map<string, FileSignals>([
+        [
+          "src/app.ts",
+          makeSignals("src/app.ts", { imports: ["./util", "src/util.ts", "./missing"] }),
+        ],
+        [
+          "src/util.ts",
+          makeSignals("src/util.ts", { entrypointHint: false, entrypointRefs: [], imports: [] }),
+        ],
+        ["src/alpha.ts", makeSignals("src/alpha.ts", { imports: ["./util", "./beta"] })],
+        ["src/beta.ts", makeSignals("src/beta.ts", { imports: [] })],
+        ["src/zeta.ts", makeSignals("src/zeta.ts", { imports: ["./util"] })],
+        ["src/entry.ts", makeSignals("src/entry.ts", { imports: ["../docs/helper"] })],
+        ["docs/guide.ts", makeSignals("docs/guide.ts", { imports: ["./helper"] })],
+        ["docs/helper.ts", makeSignals("docs/helper.ts", { imports: [] })],
+      ]);
+
+      const { structuralSignals } = await collectStructuralSignals(files, [], fileSignalsByPath);
+
+      expect(structuralSignals.graphPreviewEdges).toEqual([
+        { fromPath: "src/app.ts", toPath: "src/util.ts", weight: 2 },
+        { fromPath: "src/alpha.ts", toPath: "src/beta.ts", weight: 1 },
+        { fromPath: "src/alpha.ts", toPath: "src/util.ts", weight: 1 },
+        { fromPath: "src/zeta.ts", toPath: "src/util.ts", weight: 1 },
+      ]);
+    });
+
+    it("sorts the config inventory and recognizes a barrel file as a library entrypoint", async () => {
+      const files = [
+        { content: "", path: "src/lib/index.ts" },
+        { content: "", path: "Dockerfile" },
+        { content: "", path: "tsconfig.json" },
+      ];
+
+      const fileSignalsByPath = new Map<string, FileSignals>([
+        [
+          "src/lib/index.ts",
+          makeSignals("src/lib/index.ts", {
+            entrypointHint: false,
+            entrypointRefs: [],
+            exports: 3,
+            imports: [],
+          }),
+        ],
+        [
+          "Dockerfile",
+          makeSignals("Dockerfile", {
+            analysisMode: "heuristic",
+            entrypointHint: false,
+            entrypointRefs: [],
+            imports: [],
+          }),
+        ],
+        [
+          "tsconfig.json",
+          makeSignals("tsconfig.json", {
+            analysisMode: "heuristic",
+            entrypointHint: false,
+            entrypointRefs: [],
+            imports: [],
+          }),
+        ],
+      ]);
+
+      const { structuralSignals } = await collectStructuralSignals(files, [], fileSignalsByPath);
+
+      expect(structuralSignals.configInventory).toEqual(["Dockerfile", "tsconfig.json"]);
+      expect(structuralSignals.entrypoints).toContain("src/lib/index.ts");
+      expect(structuralSignals.graphPreviewEdges).toEqual([]);
+    });
   });
 
   describe("scoreStructuralModularity", () => {
@@ -87,6 +170,16 @@ describe("structure.ts", () => {
 
       expect(score).toBeLessThan(80);
       expect(score).toBeGreaterThanOrEqual(0);
+    });
+
+    it("treats an empty hotspot list as zero average inbound", () => {
+      const score = scoreStructuralModularity({
+        dependencyCycles: [],
+        dependencyHotspots: [],
+        orphanModules: [],
+      });
+
+      expect(score).toBe(100);
     });
   });
 });

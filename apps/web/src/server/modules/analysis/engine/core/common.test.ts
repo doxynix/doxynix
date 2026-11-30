@@ -33,4 +33,11 @@ describe("buildEvidence", () => {
   it("maps paths without a note", () => {
     expect(buildEvidence(["src/a.ts"])).toEqual([{ path: "src/a.ts" }]);
   });
+
+  it("keeps analysis:// pseudo-paths intact", () => {
+    expect(buildEvidence(["analysis://frameworks", "analysis://coverage/tree-sitter"])).toEqual([
+      { path: "analysis://frameworks" },
+      { path: "analysis://coverage/tree-sitter" },
+    ]);
+  });
 });
