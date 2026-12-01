@@ -7,6 +7,7 @@ import {
   periodStartOf,
   recordAnalysisUsage,
   recordCacheHitUsage,
+  releaseAnalysisUsage,
   releaseUsage,
   reserveUsage,
   settleUsage,
@@ -18,6 +19,7 @@ const JANUARY = new Date("2026-01-15T10:00:00.000Z");
 const FEBRUARY = new Date("2026-02-02T10:00:00.000Z");
 
 type EventRow = {
+  analysisId?: null | string;
   costCents: bigint;
   id: string;
   idempotencyKey: string;
@@ -125,6 +127,23 @@ function createFakeDb() {
 
 function rollupFor(rollups: Map<string, RollupRow>, at: Date): RollupRow | undefined {
   return rollups.get(`${WORKSPACE_ID}:${periodStartOf(at).toISOString()}`);
+}
+
+function createFailingDb(error: unknown) {
+  const db = {
+    $queryRawTyped: vi.fn(),
+    $transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(db)),
+    usageEvent: {
+      create: vi.fn().mockRejectedValue(error),
+      findUnique: vi.fn().mockResolvedValue(null),
+    },
+  };
+
+  return {
+    db: db as unknown as DbClient,
+    findUnique: db.usageEvent.findUnique,
+    queryRaw: db.$queryRawTyped,
+  };
 }
 
 describe("reserve and settle", () => {
@@ -363,5 +382,111 @@ describe("cache hits and analyses", () => {
     });
 
     expect(rollupFor(fake.rollups, JANUARY)?.analysesCount).toBe(1);
+  });
+});
+
+describe("releasing an analysis", () => {
+  it("writes an ANALYSIS_RELEASE event and returns the quota unit", async () => {
+    const fake = createFakeDb();
+
+    await recordAnalysisUsage(fake.db, {
+      analysisId: "analysis_1",
+      idempotencyKey: "analysis:1",
+      now: JANUARY,
+      workspaceId: WORKSPACE_ID,
+    });
+    await releaseAnalysisUsage(fake.db, {
+      idempotencyKey: "analysis:1",
+      now: JANUARY,
+      workspaceId: WORKSPACE_ID,
+    });
+
+    const event = fake.events.get("analysis:1:release");
+
+    // breaks when: the `:release` suffix or the ANALYSIS_RELEASE kind changes, or the counter moves up.
+    expect(event?.kind).toBe("ANALYSIS_RELEASE");
+    expect(event?.analysisId).toBeNull();
+    expect(event?.costCents).toBe(BigInt(0));
+    expect(event?.inputTokens).toBe(0);
+    expect(rollupFor(fake.rollups, JANUARY)?.analysesCount).toBe(0);
+  });
+
+  it("keeps the analysis id on the release event when one is given", async () => {
+    const fake = createFakeDb();
+
+    await releaseAnalysisUsage(fake.db, {
+      analysisId: "analysis_9",
+      idempotencyKey: "analysis:9",
+      now: JANUARY,
+      workspaceId: WORKSPACE_ID,
+    });
+
+    expect(fake.events.get("analysis:9:release")?.analysisId).toBe("analysis_9");
+    expect(rollupFor(fake.rollups, JANUARY)?.analysesCount).toBe(-1);
+  });
+
+  it("does not write or decrement twice when the release already exists", async () => {
+    const fake = createFakeDb();
+
+    await recordAnalysisUsage(fake.db, {
+      analysisId: "analysis_1",
+      idempotencyKey: "analysis:1",
+      now: JANUARY,
+      workspaceId: WORKSPACE_ID,
+    });
+    await releaseAnalysisUsage(fake.db, {
+      idempotencyKey: "analysis:1",
+      now: JANUARY,
+      workspaceId: WORKSPACE_ID,
+    });
+    await releaseAnalysisUsage(fake.db, {
+      idempotencyKey: "analysis:1",
+      now: JANUARY,
+      workspaceId: WORKSPACE_ID,
+    });
+
+    // breaks when: the duplicate release still runs the rollup statement.
+    expect(fake.events.size).toBe(2);
+    expect(fake.statements).toHaveLength(2);
+    expect(rollupFor(fake.rollups, JANUARY)?.analysesCount).toBe(0);
+  });
+});
+
+describe("usage transaction failures", () => {
+  const RESERVE = {
+    estimatedTokens: 100,
+    idempotencyKey: "call-1",
+    now: JANUARY,
+    workspaceId: WORKSPACE_ID,
+  };
+
+  it("rethrows a plain error from the transaction", async () => {
+    const failing = createFailingDb(new Error("connection reset"));
+
+    await expect(reserveUsage(failing.db, RESERVE)).rejects.toThrow(/connection reset/);
+    expect(failing.queryRaw).not.toHaveBeenCalled();
+  });
+
+  it("rethrows a Prisma error whose code is not P2002", async () => {
+    // breaks when: the guard drops the code check and treats every Prisma error as a duplicate.
+    const foreignKey = new Prisma.PrismaClientKnownRequestError("Foreign key constraint failed", {
+      clientVersion: Prisma.prismaVersion.client,
+      code: "P2003",
+    });
+    const failing = createFailingDb(foreignKey);
+
+    await expect(reserveUsage(failing.db, RESERVE)).rejects.toThrow(
+      /Foreign key constraint failed/,
+    );
+    expect(failing.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("rethrows a P2002-shaped object that is not a Prisma error", async () => {
+    // breaks when: the guard matches on `code` alone instead of `instanceof PrismaClientKnownRequestError`.
+    const shaped = Object.assign(new Error("unique constraint"), { code: "P2002" });
+    const failing = createFailingDb(shaped);
+
+    await expect(reserveUsage(failing.db, RESERVE)).rejects.toThrow(/unique constraint/);
+    expect(failing.findUnique).not.toHaveBeenCalled();
   });
 });
