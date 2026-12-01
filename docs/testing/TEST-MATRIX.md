@@ -51,8 +51,11 @@ Generated 2026-12-01 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/entities/repo/model/todo-markers.test.ts` | `apps/web/src/entities/repo/model/todo-markers.ts` | 12 | 100.0% | 88.9% | N/A (not run) | N/A
 | `apps/web/src/entities/repo/model/use-repo-selection.test.ts` | `apps/web/src/entities/repo/model/use-repo-selection.ts` | 16 | 100.0% | 100.0% | 47 / 0 / 0 | 47 total
 | `apps/web/src/features/admin/model/next-role.test.ts` | `apps/web/src/features/admin/model/next-role.ts` | 1 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/features/admin/model/use-admin-user-actions.test.ts` | `apps/web/src/features/admin/model/use-admin-user-actions.ts` | 8 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/features/admin/model/use-banned-email-actions.test.ts` | `apps/web/src/features/admin/model/use-banned-email-actions.ts` | 4 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/features/agent/model/history-window.test.ts` | `apps/web/src/features/agent/model/history-window.ts` | 15 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/features/agent/model/tool-context.test.ts` | `apps/web/src/features/agent/model/tool-context.ts` | 11 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/features/agent/model/use-agent-session-actions.test.ts` | `apps/web/src/features/agent/model/use-agent-session-actions.ts` | 5 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/features/agent/ui/agent-stack-trace.test.ts` | — | 2 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/features/auth/model/magic-link.test.ts` | `apps/web/src/features/auth/model/magic-link.ts` | 3 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/features/auth/model/passkey.test.ts` | `apps/web/src/features/auth/model/passkey.ts` | 9 | 100.0% | 100.0% | 25 / 3 / 0 | 28 total
@@ -62,6 +65,7 @@ Generated 2026-12-01 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/features/high-five/model/high-five-filters.test.ts` | `apps/web/src/features/high-five/model/high-five-filters.ts` | 6 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/features/manage-subscription/model/usage-forecast.test.ts` | `apps/web/src/features/manage-subscription/model/usage-forecast.ts` | 12 | 98.3% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/features/manage-subscription/model/usage-format.test.ts` | `apps/web/src/features/manage-subscription/model/usage-format.ts` | 6 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/features/manage-subscription/model/use-subscription-actions.test.ts` | `apps/web/src/features/manage-subscription/model/use-subscription-actions.ts` | 5 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/features/notifications/model/notification-cache.test.ts` | `apps/web/src/features/notifications/model/notification-cache.ts` | 25 | 100.0% | 100.0% | 97 / 1 / 0 | 98 total
 | `apps/web/src/features/notifications/model/use-notification-actions.test.ts` | `apps/web/src/features/notifications/model/use-notification-actions.ts` | 21 | 100.0% | 60.0% | 95 / 14 / 1 | 110 total
 | `apps/web/src/features/repo-analytics/model/dashboard-parsers.test.ts` | `apps/web/src/features/repo-analytics/model/dashboard-parsers.ts` | 4 | N/A | N/A | 7 / 0 / 0 | 7 total
@@ -80,9 +84,13 @@ Generated 2026-12-01 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/features/repo-setup/model/realtime-parsers.test.ts` | `apps/web/src/features/repo-setup/model/realtime-parsers.ts` | 7 | N/A | N/A | 4 / 0 / 0 | 4 total
 | `apps/web/src/features/repo-setup/model/terminal-logs.test.ts` | `apps/web/src/features/repo-setup/model/terminal-logs.ts` | 17 | 100.0% | 97.4% | N/A (not run) | N/A
 | `apps/web/src/features/repo-setup/model/use-repo-analysis-launch.test.ts` | `apps/web/src/features/repo-setup/model/use-repo-analysis-launch.ts` | 12 | 100.0% | 100.0% | 35 / 2 / 0 | 37 total
+| `apps/web/src/features/repo-setup/model/use-repo-setup.test.ts` | `apps/web/src/features/repo-setup/model/use-repo-setup.ts` | 6 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/features/repo-setup/model/use-terminal-logs.test.ts` | `apps/web/src/features/repo-setup/model/use-terminal-logs.ts` | 6 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/features/repo/model/file-diff.test.ts` | `apps/web/src/features/repo/model/file-diff.ts` | 4 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/features/settings/model/api-keys/use-api-key-actions.test.ts` | `apps/web/src/features/settings/model/api-keys/use-api-key-actions.ts` | 7 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/features/settings/model/profile/avatar-utils.test.ts` | `apps/web/src/features/settings/model/profile/avatar-utils.ts` | 16 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/features/settings/model/profile/use-profile-actions.test.ts` | `apps/web/src/features/settings/model/profile/use-profile-actions.ts` | 15 | 97.0% | 75.0% | 94 / 16 / 5 | 117 total
+| `apps/web/src/features/workspace/model/use-member-actions.test.ts` | `apps/web/src/features/workspace/model/use-member-actions.ts` | 5 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/instrumentation-client.test.ts` | `apps/web/src/instrumentation-client.ts` | 4 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/sentry.edge.config.test.ts` | — | 4 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/sentry.server.config.test.ts` | — | 4 | N/A | N/A | N/A (not run) | N/A
@@ -109,7 +117,7 @@ Generated 2026-12-01 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/core/field-encryption/cipher.test.ts` | `apps/web/src/server/core/field-encryption/cipher.ts` | 9 | 80.5% | 69.2% | N/A (not run) | N/A
 | `apps/web/src/server/core/field-encryption/config.no-salt.test.ts` | — | 4 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/server/core/field-encryption/config.test.ts` | `apps/web/src/server/core/field-encryption/config.ts` | 7 | N/A | N/A | N/A (not run) | N/A
-| `apps/web/src/server/core/field-encryption/extension.test.ts` | `apps/web/src/server/core/field-encryption/extension.ts` | 5 | 38.5% | 50.0% | N/A (not run) | N/A
+| `apps/web/src/server/core/field-encryption/extension.test.ts` | `apps/web/src/server/core/field-encryption/extension.ts` | 15 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/core/field-encryption/field-encryption.surface.test.ts` | — | 6 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/server/core/field-encryption/keyring.test.ts` | `apps/web/src/server/core/field-encryption/keyring.ts` | 6 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/core/field-encryption/rewrite.test.ts` | `apps/web/src/server/core/field-encryption/rewrite.ts` | 31 | 83.7% | 75.1% | N/A (not run) | N/A
@@ -134,7 +142,7 @@ Generated 2026-12-01 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/core/trpc/server.test.ts` | `apps/web/src/server/core/trpc/server.ts` | 18 | 100.0% | 91.7% | 80 / 8 / 2 | 90 total
 | `apps/web/src/server/core/usage/price.test.ts` | `apps/web/src/server/core/usage/price.ts` | 11 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/core/usage/usage.mapper.test.ts` | `apps/web/src/server/core/usage/usage.mapper.ts` | 5 | 100.0% | 100.0% | N/A (not run) | N/A
-| `apps/web/src/server/core/usage/usage.test.ts` | `apps/web/src/server/core/usage/usage.ts` | 10 | 89.1% | 61.8% | N/A (not run) | N/A
+| `apps/web/src/server/core/usage/usage.test.ts` | `apps/web/src/server/core/usage/usage.ts` | 16 | 100.0% | 73.5% | N/A (not run) | N/A
 | `apps/web/src/server/core/workspaces/personal-workspace.test.ts` | `apps/web/src/server/core/workspaces/personal-workspace.ts` | 10 | 100.0% | 100.0% | 32 / 0 / 0 | 32 total
 | `apps/web/src/server/core/workspaces/resolve-workspace.test.ts` | `apps/web/src/server/core/workspaces/resolve-workspace.ts` | 17 | 100.0% | 100.0% | 57 / 6 / 0 | 63 total
 | `apps/web/src/server/core/workspaces/send-workspace-invite.test.ts` | `apps/web/src/server/core/workspaces/send-workspace-invite.ts` | 6 | 100.0% | 75.0% | 38 / 0 / 0 | 38 total
@@ -317,7 +325,7 @@ Generated 2026-12-01 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/modules/billing/billing.portal.test.ts` | `apps/web/src/server/modules/billing/billing.portal.ts` | 12 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/billing/billing.reconciliation.test.ts` | `apps/web/src/server/modules/billing/billing.reconciliation.ts` | 71 | 97.6% | 96.3% | N/A (not run) | N/A
 | `apps/web/src/server/modules/billing/billing.resolver.test.ts` | `apps/web/src/server/modules/billing/billing.resolver.ts` | 29 | 100.0% | 100.0% | N/A (not run) | N/A
-| `apps/web/src/server/modules/billing/billing.risk.test.ts` | `apps/web/src/server/modules/billing/billing.risk.ts` | 13 | 84.8% | 72.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/billing/billing.risk.test.ts` | `apps/web/src/server/modules/billing/billing.risk.ts` | 32 | 100.0% | 97.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/billing/billing.state.test.ts` | `apps/web/src/server/modules/billing/billing.state.ts` | 7 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/billing/billing.subscriptions.test.ts` | `apps/web/src/server/modules/billing/billing.subscriptions.ts` | 31 | 95.2% | 90.4% | N/A (not run) | N/A
 | `apps/web/src/server/modules/billing/billing.tax.test.ts` | `apps/web/src/server/modules/billing/billing.tax.ts` | 9 | 96.2% | 90.0% | N/A (not run) | N/A
@@ -333,6 +341,7 @@ Generated 2026-12-01 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/modules/repos/github-setup-redirect.test.ts` | `apps/web/src/server/modules/repos/github-setup-redirect.ts` | 5 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/repos/repo.mapper.test.ts` | `apps/web/src/server/modules/repos/repo.mapper.ts` | 14 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/repos/repo.service.test.ts` | `apps/web/src/server/modules/repos/repo.service.ts` | 77 | 100.0% | 100.0% | 204 / 5 / 0 | 209 total
+| `apps/web/src/server/modules/router-authz.test.ts` | — | 6 | N/A | N/A | 1 / 3 / 27 | 31 total
 | `apps/web/src/server/modules/system/tasks/cleanup-db.task.test.ts` | `apps/web/src/server/modules/system/tasks/cleanup-db.task.ts` | 10 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/system/tasks/history-retention.task.test.ts` | `apps/web/src/server/modules/system/tasks/history-retention.task.ts` | 9 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/users/admin-user.schemas.test.ts` | `apps/web/src/server/modules/users/admin-user.schemas.ts` | 12 | 100.0% | 100.0% | N/A (not run) | N/A

@@ -814,21 +814,31 @@ Decision recorded: stay on **jsdom**. A happy-dom migration was evaluated and re
 savings, high churn in the hand-stubbed observers/media/canvas/location behaviour); browser truth stays
 with Playwright, not a different unit environment.
 
-## Where we are — 2026-12-01
+## Where we are — 2026-12-01 (later)
 
-Head `67d44adb` + the docs commit. Unit **440 files / 5410 tests**, coverage **91.08 / 87.41**,
-`validate` **7/7**, ledger **186 rows**. Integration could not run: Postgres/Valkey containers are
-stopped and `docker compose` / `podman start` are blocked by this session's permission policy, so the
-last green integration run is 41/245. Ask the owner to start `doxynix-postgres` and `doxynix-valkey`
-before the next integration pass.
+Head after this wave's docs commit. Unit **449 files / 5652 tests**, coverage **92.05 / 87.74**,
+`validate` **7/7**, ledger **198 rows**. Integration still cannot run: the `doxynix-postgres` and
+`doxynix-valkey` containers are stopped and this session cannot start them (`docker compose` and
+`podman start` are blocked); the last green run is 41/245.
 
 Waves finished today: client lane (`use-repo-selection` 100%, `use-map-layout` 89.33%,
 `appearance-preferences` 91.04%), engine metrics (`code-metrics` 86.24, `duplication` 94.20,
-`scan` 98.95), plus the language-label fix (`.md`/`.html`/`.yml`/`.rs`/`.php`/`.m` were resolved to
-exotic linguist registrants).
+`scan` 98.95), the language-label fix, then money/crypto (`field-encryption/extension` **100% line and
+branch**, `usage` 81.82%, `billing.risk` 76.10% with 100% line), eight client action hooks (six at
+100% MSI) and a 15-router authorization table (112 procedures, 149 checks).
+
+Real gaps closed by that table: a Prisma error whose code is not P2002 now rethrows in `usage`; rotating
+an API key now asserts both list invalidations; a refund ledger entry's `occurredAt` is pinned to
+seconds→ms.
+
+**Open authorization questions (recorded, not changed):** the table proves the code matches its gates,
+and flagged three member-level gates worth an owner decision —
+`repos/repo.router.ts:51,58,65` (`delete`, `deleteAll`, `deleteByOwner` on `workspaceProcedure`, so any
+MEMBER can mass-delete repositories), `api-keys/api-key.router.ts:15,42` (any MEMBER can mint or revoke
+workspace API keys), and `repos/github-app.router.ts:15` (`saveInstallation`). If member-level is
+intended, keep the table as is.
 
 Next, in order:
-1. Money/crypto: `field-encryption/extension` (`$allOperations` directly), `usage.releaseAnalysisUsage`,
-   `billing.risk` switch maps.
-2. Client: the hook batch and the router authz table (`billing.admin.test.ts` idiom).
+1. `core/redis.ts` (40%) + `core/db.ts` (56%) — session-storage fallbacks and `runAsBackgroundTask`.
+2. `analysis/logic/{node-explainer,mapper-skeleton,repo-file-scanner}` (67–79%).
 3. Integration + e2e once the containers/Doppler are available.

@@ -23,7 +23,7 @@ const stripeMock = vi.hoisted(() => ({
 
 vi.mock("@/server/core/billing/stripe-client", () => ({ getStripeClient: () => stripeMock }));
 
-type LedgerRow = { amount: bigint; entryKey: string; kind: string };
+type LedgerRow = { amount: bigint; entryKey: string; kind: string; occurredAt: Date };
 
 function asyncIterable<T>(items: Array<T>) {
   return {
