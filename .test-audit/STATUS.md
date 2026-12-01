@@ -20,7 +20,8 @@ and survivor verdicts).
   `workspace-search` 93.14%, `pr-comments` 100%. Before that: batch 8 — `docs` 100%,
   `doc-sync` 100%, `fixes` 99.30%; batch 7 — `analysis-lifecycle` 100%, `pr-impact` 97.89%,
   `agent` 100%; batches 1–6 at 93–100%.
-- **Numbers**: unit 436/5314, integration 41/245, coverage 90.17% lines / 86.60% branches, gates green.
+- **Numbers**: unit 440/5410, integration 41/245 (last green run), coverage 91.08% lines / 87.41% branches,
+  `validate` 7/7.
 - **Where to look**: this file (status), `ROADMAP.md` (plan), `mutation-runs.md` (results),
   `placement.md` (level decisions), `docs/testing/TEST-MATRIX.md` (generated per-test matrix).
 - **Nothing is committed**; the tree is the state.
@@ -93,11 +94,11 @@ Coverage is a map, not a target. There is no threshold, and none will be added.
 
 | Metric | Value |
 | --- | --- |
-| Unit (`apps/web`) | 436 files / 5314 tests green |
+| Unit (`apps/web`) | 440 files / 5410 tests green |
 | Integration | 41 files / 245 tests green (serial) |
 | `packages/cli` / `packages/shared` | 42 / 289 · 4 / 17 green |
 | Ledger | 80 FIXED · 0 CONFIRMED · 1 UNVERIFIED · 2 REFUTED |
-| Coverage (unit only) | 90.17% lines · 86.60% branches (statements 90.10%) |
+| Coverage (unit only) | 91.08% lines · 87.41% branches (statements 91.07%) |
 | Branch-untouched files (unit only) | not recomputed after the hook/logic batches |
 | Stryker (size-format) | 92.31% MSI (2 equivalent survivors) |
 | Stryker (context-manager) | 96.42% MSI (9 equivalent + 2 unreachable survivors documented) |
@@ -813,26 +814,21 @@ Decision recorded: stay on **jsdom**. A happy-dom migration was evaluated and re
 savings, high churn in the hand-stubbed observers/media/canvas/location behaviour); browser truth stays
 with Playwright, not a different unit environment.
 
-## Paused 2026-12-01 — committed, gates pending
+## Where we are — 2026-12-01
 
-Head is **`f9414358`** (pushed), tree clean apart from the protected paths. The wave landed as three
-commits:
+Head `67d44adb` + the docs commit. Unit **440 files / 5410 tests**, coverage **91.08 / 87.41**,
+`validate` **7/7**, ledger **186 rows**. Integration could not run: Postgres/Valkey containers are
+stopped and `docker compose` / `podman start` are blocked by this session's permission policy, so the
+last green integration run is 41/245. Ask the owner to start `doxynix-postgres` and `doxynix-valkey`
+before the next integration pass.
 
-- `fix(web): label languages by the language the analyzers use` — `.md`/`.html`/`.yml`/`.yaml`/`.txt`/
-  `.rs`/`.php`/`.m` used to resolve to whichever linguist entry iteration hit first (`Markdown` →
-  `GCC Machine Description`, `Rust` → `RenderScript`). Fixed with an explicit override table keyed to
-  the language the analyzers already use; unknown extensions lose the leading dot.
-- `test(web): cover metric collectors and client selection state` — metrics 86.24 / 94.20 / 98.95,
-  `use-repo-selection` 16 cases, `use-map-layout` 25, `appearance-preferences` 41.
-- `test(web): type the theme-transition stubs` — the pre-push `type-check` caught three DOM-stub
-  typing errors the subagent did not run against.
-
-Verified at pause: targeted run 13 files / 166 tests green; `type-check` clean; 183 ledger rows.
-**Not yet run**: the three client-file campaigns, `test:coverage`, `test:matrix`, `validate`,
-`test:int`, and the PR delta comment.
+Waves finished today: client lane (`use-repo-selection` 100%, `use-map-layout` 89.33%,
+`appearance-preferences` 91.04%), engine metrics (`code-metrics` 86.24, `duplication` 94.20,
+`scan` 98.95), plus the language-label fix (`.md`/`.html`/`.yml`/`.rs`/`.php`/`.m` were resolved to
+exotic linguist registrants).
 
 Next, in order:
-1. Campaign `use-repo-selection.ts`, `use-map-layout.ts`, `appearance-preferences.ts`; append rows.
-2. `test:coverage` + `test:matrix` + `validate` + `test:int`, then push and post the PR delta.
-3. Prepared pair: `field-encryption/extension` + `usage.releaseAnalysisUsage` + `billing.risk` switch
-   maps (money/crypto); hook batch + router authz table (client).
+1. Money/crypto: `field-encryption/extension` (`$allOperations` directly), `usage.releaseAnalysisUsage`,
+   `billing.risk` switch maps.
+2. Client: the hook batch and the router authz table (`billing.admin.test.ts` idiom).
+3. Integration + e2e once the containers/Doppler are available.
