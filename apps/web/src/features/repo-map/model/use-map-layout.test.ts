@@ -12,10 +12,14 @@ import {
   useMapLayout,
 } from "./use-map-layout";
 
-const elk = vi.hoisted(() => ({ layout: vi.fn() }));
+const elk = vi.hoisted(() => ({ instances: 0, layout: vi.fn() }));
 
 vi.mock("elkjs/lib/elk.bundled.js", () => ({
   default: class MockElk {
+    constructor() {
+      elk.instances += 1;
+    }
+
     layout = elk.layout;
   },
 }));
@@ -110,12 +114,25 @@ describe("createLayoutEdges", () => {
     expect(risk?.style?.strokeWidth).toBe(1.5);
   });
 
+  it("carries the relation onto the edge data", () => {
+    expect(edges.find((e) => e.id === "1")?.data).toEqual({ relation: "cycle" });
+  });
+
+  it("tints the label for cycle and risk edges but not plain ones", () => {
+    const fill = (id: string) => edges.find((e) => e.id === id)?.labelStyle?.fill;
+
+    expect(fill("1")).toBe("var(--status-error)");
+    expect(fill("2")).toBe("var(--status-error)");
+    expect(fill("3")).toBe("var(--muted-foreground)");
+  });
+
   it("leaves regular edges unlabeled with neutral styling", () => {
     const plain = edges.find((e) => e.id === "3");
     expect(plain?.animated).toBe(false);
     expect(plain?.label).toBeUndefined();
     expect(plain?.style?.stroke).toBe("var(--border-strong)");
     expect(plain?.style?.strokeWidth).toBe(2);
+    expect(plain?.style?.transition).toBe("opacity 120ms cubic-bezier(0.23, 1, 0.32, 1)");
   });
 
   it("falls back to the default stroke width for a zero weight", () => {
@@ -152,6 +169,7 @@ describe("createLayoutEdges shape", () => {
 
 describe("useMapLayout", () => {
   beforeEach(() => {
+    elk.instances = 0;
     elk.layout.mockReset();
   });
 
@@ -164,6 +182,34 @@ describe("useMapLayout", () => {
     expect(result.current.nodes).toEqual([]);
     expect(result.current.edges).toEqual([]);
     expect(elk.layout).not.toHaveBeenCalled();
+  });
+
+  it("keeps the canvas empty until the first layout resolves", async () => {
+    elk.layout.mockResolvedValueOnce({ children: [{ id: "a", x: 1, y: 1 }] });
+
+    const data = displayData([{ id: "a" }]);
+    const { result } = renderHook(() => useMapLayout(data));
+
+    expect(result.current.nodes).toEqual([]);
+    expect(result.current.edges).toEqual([]);
+    expect(result.current.layoutReady).toBe(false);
+
+    await waitFor(() => expect(result.current.layoutReady).toBe(true));
+  });
+
+  it("lays out the graph variant of the display payload", async () => {
+    elk.layout.mockResolvedValueOnce({ children: [{ id: "g1", x: 3, y: 4 }] });
+
+    const data = {
+      graph: { edges: [], nodes: [{ id: "g1", score: 0 }] },
+    } as unknown as RepoMapDisplayData;
+
+    const { result } = renderHook(() => useMapLayout(data));
+
+    await waitFor(() => expect(result.current.layoutReady).toBe(true));
+
+    expect(positions(result.current.nodes)).toEqual([["g1", 3, 4]]);
+    expect(elk.layout).toHaveBeenCalledTimes(1);
   });
 
   it("applies the positions ELK returns and keeps only valid edges", async () => {
@@ -350,6 +396,123 @@ describe("useMapLayout", () => {
       await Promise.resolve();
     });
 
+    expect(positions(result.current.nodes)).toEqual([["b", 7, 8]]);
+    expect(result.current.layoutTick).toBe(1);
+  });
+
+  it("partitions grouped and standalone nodes into the ELK graph with their own sizes", async () => {
+    elk.layout.mockResolvedValueOnce({ children: [] });
+
+    const data = displayData([
+      { id: "group:src/index.ts", score: 40 },
+      { id: "group:src/utils.ts", score: 0 },
+      { id: "root.ts", score: 40 },
+    ]);
+
+    const { result } = renderHook(() => useMapLayout(data));
+
+    await waitFor(() => expect(result.current.layoutReady).toBe(true));
+
+    const graph = elk.layout.mock.calls[0]?.[0] as {
+      children: (
+        | {
+            children?: { height: number; id: string; width: number }[];
+            id?: string;
+          }
+        | undefined
+      )[];
+      id: string;
+    };
+
+    expect(graph.id).toBe("root");
+    expect(graph.children.map((child) => child?.id)).toEqual(["parent-src", "root.ts"]);
+    expect(graph.children[0]?.children).toEqual([
+      { height: 200, id: "group:src/index.ts", width: 360 },
+      { height: 180, id: "group:src/utils.ts", width: 320 },
+    ]);
+    expect(graph.children[1]).toMatchObject({ height: 140, id: "root.ts", width: 280 });
+  });
+
+  it("builds the ELK engine once and reuses it for later layouts", async () => {
+    elk.layout.mockResolvedValueOnce({ children: [{ id: "a", x: 1, y: 1 }] });
+    elk.layout.mockResolvedValueOnce({ children: [{ id: "b", x: 2, y: 2 }] });
+
+    const { result, rerender } = renderHook(({ data }) => useMapLayout(data), {
+      initialProps: { data: displayData([{ id: "a" }]) },
+    });
+
+    await waitFor(() => expect(result.current.nodes.map((node) => node.id)).toEqual(["a"]));
+
+    rerender({ data: displayData([{ id: "b" }]) });
+
+    await waitFor(() => expect(result.current.nodes.map((node) => node.id)).toEqual(["b"]));
+
+    expect(elk.instances).toBe(1);
+  });
+
+  it("marks the layout as pending again while a re-layout is in flight", async () => {
+    elk.layout.mockResolvedValueOnce({ children: [{ id: "a", x: 1, y: 1 }] });
+
+    let resolveSecond: (value: { children: { id: string; x: number; y: number }[] }) => void = () =>
+      undefined;
+    const secondLayout = new Promise<{ children: { id: string; x: number; y: number }[] }>(
+      (resolve) => {
+        resolveSecond = resolve;
+      },
+    );
+    elk.layout.mockReturnValueOnce(secondLayout);
+
+    const { result, rerender } = renderHook(({ data }) => useMapLayout(data), {
+      initialProps: { data: displayData([{ id: "a" }]) },
+    });
+
+    await waitFor(() => expect(result.current.layoutReady).toBe(true));
+
+    rerender({ data: displayData([{ id: "b" }]) });
+
+    expect(result.current.layoutReady).toBe(false);
+
+    await act(async () => {
+      resolveSecond({ children: [{ id: "b", x: 2, y: 2 }] });
+      await Promise.resolve();
+    });
+
+    await waitFor(() => expect(result.current.layoutReady).toBe(true));
+    expect(positions(result.current.nodes)).toEqual([["b", 2, 2]]);
+  });
+
+  it("does not apply a failure from a superseded layout", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    let rejectFirst: (error: Error) => void = () => undefined;
+    const firstLayout = new Promise<never>((_resolve, reject) => {
+      rejectFirst = reject;
+    });
+    // A mutant that never reaches ELK leaves this promise unconsumed; keep it from crashing the run.
+    void firstLayout.catch(() => undefined);
+
+    elk.layout.mockImplementation((graph: { children: { id: string }[] }) => {
+      const firstId = graph.children[0]?.id;
+
+      return firstId === "a"
+        ? firstLayout
+        : Promise.resolve({ children: [{ id: "b", x: 7, y: 8 }] });
+    });
+
+    const { result, rerender } = renderHook(({ data }) => useMapLayout(data), {
+      initialProps: { data: displayData([{ id: "a" }]) },
+    });
+
+    rerender({ data: displayData([{ id: "b" }]) });
+
+    await waitFor(() => expect(result.current.nodes.map((node) => node.id)).toEqual(["b"]));
+
+    await act(async () => {
+      rejectFirst(new Error("superseded layout failed"));
+      await Promise.resolve();
+    });
+
+    expect(consoleError).not.toHaveBeenCalled();
     expect(positions(result.current.nodes)).toEqual([["b", 7, 8]]);
     expect(result.current.layoutTick).toBe(1);
   });

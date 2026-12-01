@@ -198,6 +198,15 @@ describe("appearance preferences", () => {
 
     expect(calls).toBe(1);
   });
+
+  it("persists under the documented storage key", () => {
+    writeAppearancePreferences({ ...DEFAULT_APPEARANCE, radius: "soft" });
+
+    const stored = window.localStorage.getItem("doxynix-appearance");
+
+    expect(stored).not.toBeNull();
+    expect(JSON.parse(stored as string)).toMatchObject({ radius: "soft" });
+  });
 });
 
 describe("appearance bootstrap script", () => {
@@ -302,6 +311,18 @@ describe("appearance schemas", () => {
   it("accepts a partial patch", () => {
     expect(AppearancePatchSchema.parse({ radius: "soft" })).toEqual({ radius: "soft" });
   });
+
+  it("falls back when a stored enum field is an empty string", () => {
+    const parsed = AppearancePreferencesSchema.parse({
+      borderContrast: "",
+      collapsible: "",
+      sidebarVariant: "",
+    });
+
+    expect(parsed.borderContrast).toBe(DEFAULT_APPEARANCE.borderContrast);
+    expect(parsed.collapsible).toBe(DEFAULT_APPEARANCE.collapsible);
+    expect(parsed.sidebarVariant).toBe(DEFAULT_APPEARANCE.sidebarVariant);
+  });
 });
 
 describe("single-key shortcuts preference", () => {
@@ -364,6 +385,12 @@ describe("stored preference fallbacks", () => {
     expect(preferences.radius).toBe(DEFAULT_APPEARANCE.radius);
     expect(preferences.theme).toBe(DEFAULT_APPEARANCE.theme);
     expect(preferences.textScale).toBe(DEFAULT_APPEARANCE.textScale);
+  });
+
+  it("keeps a stored strong border contrast", () => {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ borderContrast: "strong" }));
+
+    expect(readAppearancePreferences().borderContrast).toBe("strong");
   });
 
   it("falls back to defaults for unparsable JSON", () => {
@@ -532,6 +559,45 @@ describe("withThemeTransition", () => {
       fill: "forwards",
       pseudoElement: "::view-transition-new(root)",
     });
+    expect(document.documentElement.hasAttribute("data-appearance-transition")).toBe(false);
+  });
+
+  it("queries the reduced-motion media feature", () => {
+    vi.useFakeTimers();
+    const matchMedia = vi
+      .spyOn(window, "matchMedia")
+      .mockReturnValue({ matches: false } as MediaQueryList);
+
+    withThemeTransition(() => undefined);
+
+    expect(matchMedia).toHaveBeenCalledWith("(prefers-reduced-motion: reduce)");
+  });
+
+  it("does not re-apply when startViewTransition returns nothing", () => {
+    const apply = vi.fn();
+    vi.spyOn(window, "matchMedia").mockReturnValue({ matches: false } as MediaQueryList);
+    stubViewTransition((callback) => {
+      callback();
+      return undefined;
+    });
+
+    withThemeTransition(apply);
+
+    expect(apply).toHaveBeenCalledTimes(1);
+    expect(document.documentElement.hasAttribute("data-appearance-transition")).toBe(false);
+  });
+
+  it("tolerates a view transition object without a ready promise", () => {
+    const apply = vi.fn();
+    vi.spyOn(window, "matchMedia").mockReturnValue({ matches: false } as MediaQueryList);
+    stubViewTransition((callback) => {
+      callback();
+      return {};
+    });
+
+    withThemeTransition(apply);
+
+    expect(apply).toHaveBeenCalledTimes(1);
     expect(document.documentElement.hasAttribute("data-appearance-transition")).toBe(false);
   });
 
