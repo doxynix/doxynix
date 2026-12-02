@@ -52,4 +52,16 @@ describe("poolQueueSnapshot", () => {
       poolWaiting: 0,
     });
   });
+
+  it("counts a pool connect event so the cold-start cost is observable", () => {
+    globalForPool.pgPoolConnects = 0;
+    const pool = (globalThis as { pgPool?: { emit(event: string): boolean } }).pgPool;
+    expect(pool).toBeDefined();
+
+    pool?.emit("connect");
+
+    expect(poolQueueSnapshot({ idleCount: 0, totalCount: 1, waitingCount: 0 }).poolConnects).toBe(
+      1,
+    );
+  });
 });
