@@ -31,28 +31,35 @@ describe("runAsBackgroundTask", () => {
     expect(task).not.toHaveBeenCalled();
   });
 
-  it("should not await the task when after() reports no request context", async () => {
+  // breaks when: the context-error branch returns before the await, leaving the write to a dying worker.
+  it("should await the task when after() reports no request context", async () => {
     afterMock.mockImplementation(() => {
       throw new Error("`after` was called outside a request scope");
     });
 
-    let taskFinished = false;
     let release: () => void = () => undefined;
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
     const task = vi.fn(async () => {
       await gate;
-      taskFinished = true;
     });
 
-    await runAsBackgroundTask(task);
+    let settled = false;
+    const running = runAsBackgroundTask(task).then(() => {
+      settled = true;
+    });
 
-    expect(task).toHaveBeenCalledOnce();
-    expect(taskFinished).toBe(false);
+    await vi.waitFor(() => {
+      expect(task).toHaveBeenCalledOnce();
+    });
+
+    expect(settled).toBe(false);
 
     release();
-    await gate;
+    await running;
+
+    expect(settled).toBe(true);
   });
 
   it("should await the task when after() fails for an unrelated reason", async () => {
