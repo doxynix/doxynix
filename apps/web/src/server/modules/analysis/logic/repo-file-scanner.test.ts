@@ -1,11 +1,16 @@
-import { access, chmod, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { access, chmod, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 
 import fg from "fast-glob";
 import { join } from "pathe";
 import { describe, expect, it } from "vitest";
 
-import { cleanup, isBinaryBuffer, readAndFilterFiles } from "./repo-file-scanner";
+import {
+  cleanup,
+  isBinaryBuffer,
+  isBinaryFileQuick,
+  readAndFilterFiles,
+} from "./repo-file-scanner";
 
 const MAX_TEXT_FILE_SIZE = 10 * 1024 * 1024;
 
@@ -46,6 +51,34 @@ describe("isBinaryBuffer", () => {
 
   it("returns true as soon as it meets a NUL byte", () => {
     expect(isBinaryBuffer(new Uint8Array([0x41, 0x00, 0x41]))).toBe(true);
+  });
+
+  // breaks when: the NUL check stops short-circuiting and lets the ratio dilute it
+  it("treats a single NUL byte as binary even when it is under ten percent", () => {
+    const buffer = byteBuffer(0x41, 32);
+    buffer[0] = 0x00;
+
+    expect(isBinaryBuffer(buffer)).toBe(true);
+  });
+
+  it("allows the boundary control bytes BEL and SO", () => {
+    expect(isBinaryBuffer(byteBuffer(0x07, 10))).toBe(false);
+    expect(isBinaryBuffer(byteBuffer(0x0e, 10))).toBe(false);
+  });
+
+  it("does not inspect bytes past the one-kilobyte window", () => {
+    const buffer = byteBuffer(0x41, 1025);
+    buffer[1024] = 0x00;
+
+    expect(isBinaryBuffer(buffer)).toBe(false);
+  });
+});
+
+describe("isBinaryFileQuick", () => {
+  it("propagates the open error for a missing file", async () => {
+    await withRoot(async (root) => {
+      await expect(isBinaryFileQuick(join(root, "missing.ts"))).rejects.toThrow("ENOENT");
+    });
   });
 });
 
@@ -157,9 +190,37 @@ describe("readAndFilterFiles", () => {
       expect(files.map((file) => file.path)).toEqual(["keep.ts"]);
     });
   });
+
+  it("includes non-sensitive dotfiles", async () => {
+    await withRoot(async (root) => {
+      await writeFile(join(root, ".hidden.ts"), "hidden\n");
+      await writeFile(join(root, "app.ts"), "app\n");
+
+      const files = await readAndFilterFiles(root, ["**/*"]);
+
+      expect(files.map((file) => file.path).sort()).toEqual([".hidden.ts", "app.ts"]);
+    });
+  });
+
+  it("does not follow symbolic links", async () => {
+    await withRoot(async (root) => {
+      await writeFile(join(root, "real.ts"), "real\n");
+      await symlink(join(root, "real.ts"), join(root, "link.ts"));
+
+      const files = await readAndFilterFiles(root, ["**/*"]);
+
+      expect(files.map((file) => file.path)).toEqual(["real.ts"]);
+    });
+  });
 });
 
 describe("cleanup", () => {
+  it("ignores a directory that is already gone", async () => {
+    await withRoot(async (root) => {
+      await expect(cleanup(join(root, "missing"))).resolves.toBeUndefined();
+    });
+  });
+
   it("removes a temporary directory and ignores binary content while reading text files", async () => {
     await withRoot(async (root) => {
       const textPath = join(root, "notes.txt");

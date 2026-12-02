@@ -298,6 +298,124 @@ describe("buildMapperSkeleton file roles and scoring", () => {
 
     expect(files.map((entry) => entry.p)).toEqual(["src/real.ts"]);
   });
+
+  it("ranks a long plain file above a short one regardless of input order", () => {
+    const files = parse(
+      buildMapperSkeleton(
+        [file("src/short.ts", 6), file("src/long.ts", 400)],
+        makeMetrics(),
+        makeEvidence(),
+      ),
+    ).files as Array<{ p: string }>;
+
+    expect(files.map((entry) => entry.p)).toEqual(["src/long.ts", "src/short.ts"]);
+  });
+
+  it("caps the line score so files above four hundred lines tie", () => {
+    const files = parse(
+      buildMapperSkeleton(
+        [file("src/medium.ts", 500), file("src/huge.ts", 600)],
+        makeMetrics(),
+        makeEvidence(),
+      ),
+    ).files as Array<{ p: string }>;
+
+    expect(files.map((entry) => entry.p)).toEqual(["src/medium.ts", "src/huge.ts"]);
+  });
+
+  it("ranks a primary module above a secondary module when both are short", () => {
+    const files = parse(
+      buildMapperSkeleton(
+        [file("src/support/env.ts", 300), file("src/core/engine.ts", 10)],
+        makeMetrics(),
+        makeEvidence({
+          modules: [
+            moduleAt("src/support/env.ts", { categories: ["runtime-source", "config"] }),
+            moduleAt("src/core/engine.ts"),
+          ],
+        }),
+      ),
+    ).files as Array<{ p: string }>;
+
+    expect(files.map((entry) => entry.p)).toEqual(["src/core/engine.ts", "src/support/env.ts"]);
+  });
+
+  it("ranks an api file above a much longer plain file", () => {
+    const files = parse(
+      buildMapperSkeleton(
+        [file("src/plain.ts", 400), file("api/routes.ts", 10)],
+        makeMetrics(),
+        makeEvidence({
+          routes: [{ confidence: 0.9, kind: "http", path: "/users", sourcePath: "api/routes.ts" }],
+        }),
+      ),
+    ).files as Array<{ p: string; role: string }>;
+
+    expect(files.map((entry) => entry.p)).toEqual(["api/routes.ts", "src/plain.ts"]);
+    expect(files[0]?.role).toBe("api");
+  });
+
+  it("ranks a file api by module route count when no api inventory lists it", () => {
+    const files = parse(
+      buildMapperSkeleton(
+        [file("src/plain.ts", 400), file("src/routes.ts", 10)],
+        makeMetrics(),
+        makeEvidence({
+          modules: [moduleAt("src/routes.ts", { categories: ["generated"], routeCount: 2 })],
+        }),
+      ),
+    ).files as Array<{ p: string; role: string }>;
+
+    expect(files.map((entry) => entry.p)).toEqual(["src/routes.ts", "src/plain.ts"]);
+    expect(files[0]?.role).toBe("api");
+  });
+
+  // breaks when: the entrypoint filter accepts every kind, no kind, or misses library/runtime
+  it.each(["library", "runtime"] as const)(
+    "gives a %s entrypoint file the primary entrypoint bonus",
+    (kind) => {
+      const files = parse(
+        buildMapperSkeleton(
+          [file("src/plain.ts", 10), file("src/entry.ts", 10)],
+          makeMetrics(),
+          makeEvidence({
+            entrypoints: [{ confidence: 0.9, kind, path: "src/entry.ts", reason: kind }],
+          }),
+        ),
+      ).files as Array<{ p: string }>;
+
+      expect(files.map((entry) => entry.p)).toEqual(["src/entry.ts", "src/plain.ts"]);
+    },
+  );
+
+  it.each(["benchmark", "infra", "test", "tooling"] as const)(
+    "does not give a %s entrypoint file the primary entrypoint bonus",
+    (kind) => {
+      const files = parse(
+        buildMapperSkeleton(
+          [file("src/plain.ts", 10), file("src/entry.ts", 10)],
+          makeMetrics(),
+          makeEvidence({
+            entrypoints: [{ confidence: 0.9, kind, path: "src/entry.ts", reason: kind }],
+          }),
+        ),
+      ).files as Array<{ p: string }>;
+
+      expect(files.map((entry) => entry.p)).toEqual(["src/plain.ts", "src/entry.ts"]);
+    },
+  );
+
+  it("keeps files of exactly five lines out of the tree", () => {
+    const files = parse(
+      buildMapperSkeleton(
+        [file("src/five.ts", 5), file("src/six.ts", 6)],
+        makeMetrics(),
+        makeEvidence(),
+      ),
+    ).files as Array<{ p: string }>;
+
+    expect(files.map((entry) => entry.p)).toEqual(["src/six.ts"]);
+  });
 });
 
 describe("buildMapperSkeleton tree selection", () => {
@@ -414,6 +532,53 @@ describe("buildMapperSkeleton tree selection", () => {
     expect(folders).toHaveLength(100);
     expect(folders.every((entry) => entry.fileCount === 3)).toBe(true);
   });
+
+  it("keeps repeated root files out of the folder summary", () => {
+    const folders = parse(
+      buildMapperSkeleton(
+        Array.from({ length: 3 }, () => file("README.md", 12)),
+        makeMetrics(),
+        makeEvidence(),
+      ),
+    ).folderSummary;
+
+    expect(folders).toEqual([]);
+  });
+
+  it("orders folders by file count, not by discovery order", () => {
+    const folders = parse(
+      buildMapperSkeleton(
+        [
+          file("lib/a.ts", 12),
+          file("lib/b.ts", 12),
+          file("lib/c.ts", 12),
+          file("src/a.ts", 12),
+          file("src/b.ts", 12),
+          file("src/c.ts", 12),
+          file("src/d.ts", 12),
+        ],
+        makeMetrics(),
+        makeEvidence(),
+      ),
+    ).folderSummary as Array<{ fileCount: number; path: string }>;
+
+    expect(folders).toEqual([
+      { depth: 1, fileCount: 4, path: "src" },
+      { depth: 1, fileCount: 3, path: "lib" },
+    ]);
+  });
+
+  it("ignores the empty segment of an absolute path when grouping folders", () => {
+    const folders = parse(
+      buildMapperSkeleton(
+        [file("/src/a.ts", 12), file("/src/b.ts", 12), file("/src/c.ts", 12)],
+        makeMetrics(),
+        makeEvidence(),
+      ),
+    ).folderSummary;
+
+    expect(folders).toEqual([{ depth: 1, fileCount: 3, path: "src" }]);
+  });
 });
 
 describe("buildMapperSkeleton module ranking", () => {
@@ -462,6 +627,20 @@ describe("buildMapperSkeleton module ranking", () => {
       "src/a",
       "src/z",
     ]);
+  });
+
+  it("caps the module list at thirty-six after sorting by api surface", () => {
+    const modules = Array.from({ length: 37 }, (_, index) =>
+      moduleAt(`src/m${String(index).padStart(2, "0")}`, { apiSurface: index }),
+    );
+
+    const compacted = parse(
+      buildMapperSkeleton([file("src/app.ts", 12)], makeMetrics(), makeEvidence({ modules })),
+    ).modules as Array<{ path: string }>;
+
+    expect(compacted).toHaveLength(36);
+    expect(compacted[0]?.path).toBe("src/m36");
+    expect(compacted.at(-1)?.path).toBe("src/m01");
   });
 });
 
@@ -559,8 +738,93 @@ describe("buildMapperSkeleton dependency topology", () => {
 
     expect(a?.out).toHaveLength(12);
     expect(a?.out[0]).toBe("src/out-0.ts");
+    expect(new Set(a?.out).size).toBe(12);
     expect(a?.in).toEqual(["src/b"]);
     expect(b?.out).toEqual(["src/a"]);
+  });
+
+  it("ranks an edge whose source file is relevant above an irrelevant edge", () => {
+    const graph = topology(
+      buildMapperSkeleton(
+        [file("src/a/x.ts", 12)],
+        makeMetrics(),
+        makeEvidence({
+          dependencyGraph: {
+            edges: [depEdge("plain/from.ts", "plain/to.ts"), depEdge("src/a/x.ts", "plain/to.ts")],
+            resolvedEdges: 2,
+            unresolvedImportSpecifiers: 0,
+            unresolvedSamples: [],
+          },
+          modules: [moduleAt("src/a")],
+        }),
+      ),
+    );
+
+    expect(graph.internalEdges).toEqual([
+      { f: "src/a/x.ts", t: "plain/to.ts" },
+      { f: "plain/from.ts", t: "plain/to.ts" },
+    ]);
+  });
+
+  it("ranks a module-sourced edge above an edge from a selected file", () => {
+    const graph = topology(
+      buildMapperSkeleton(
+        [file("src/a/x.ts", 12)],
+        makeMetrics(),
+        makeEvidence({
+          dependencyGraph: {
+            edges: [depEdge("src/a/x.ts", "plain/to.ts"), depEdge("src/mod", "plain/to.ts")],
+            resolvedEdges: 2,
+            unresolvedImportSpecifiers: 0,
+            unresolvedSamples: [],
+          },
+          modules: [moduleAt("src/mod")],
+        }),
+      ),
+    );
+
+    expect(graph.internalEdges).toEqual([
+      { f: "src/mod", t: "plain/to.ts" },
+      { f: "src/a/x.ts", t: "plain/to.ts" },
+    ]);
+  });
+
+  it("omits modules with no dependency edges from the adjacency list", () => {
+    const graph = topology(
+      buildMapperSkeleton(
+        [file("src/a/x.ts", 12)],
+        makeMetrics(),
+        makeEvidence({
+          modules: [moduleAt("src/a"), moduleAt("src/b")],
+        }),
+      ),
+    );
+
+    expect(graph.moduleAdjacency).toEqual([]);
+  });
+
+  it("keeps a module that only has inbound edges", () => {
+    const graph = topology(
+      buildMapperSkeleton(
+        [file("src/a/x.ts", 12)],
+        makeMetrics(),
+        makeEvidence({
+          dependencyGraph: {
+            edges: [depEdge("src/b", "src/a")],
+            resolvedEdges: 1,
+            unresolvedImportSpecifiers: 0,
+            unresolvedSamples: [],
+          },
+          modules: [moduleAt("src/a"), moduleAt("src/b")],
+        }),
+      ),
+    );
+
+    const a = graph.moduleAdjacency.find((entry) => entry.p === "src/a");
+    const b = graph.moduleAdjacency.find((entry) => entry.p === "src/b");
+
+    expect(a).toEqual({ in: ["src/b"], out: [], p: "src/a" });
+    expect(b).toEqual({ in: [], out: ["src/a"], p: "src/b" });
   });
 
   it("emits empty fallbacks when optional metrics are absent", () => {
@@ -574,5 +838,127 @@ describe("buildMapperSkeleton dependency topology", () => {
 
     expect(payload.churnHotspots).toEqual([]);
     expect(payload.tsStaticHints).toEqual([]);
+  });
+});
+
+describe("buildMapperSkeleton payload compaction", () => {
+  it("compacts framework facts to category, confidence and name", () => {
+    const payload = parse(
+      buildMapperSkeleton(
+        [file("src/app.ts", 12)],
+        makeMetrics(),
+        makeEvidence({
+          frameworkFacts: [
+            { category: "framework", confidence: 0.9, name: "React", sources: ["src/app.ts"] },
+            { category: "runtime", confidence: 0.5, name: "Node", sources: ["src/app.ts"] },
+          ],
+        }),
+      ),
+    );
+
+    expect(payload.frameworkFacts).toEqual([
+      { category: "framework", confidence: 0.9, name: "React" },
+      { category: "runtime", confidence: 0.5, name: "Node" },
+    ]);
+  });
+
+  it("keeps only the estimated operation count and frameworks from the route inventory", () => {
+    const payload = parse(
+      buildMapperSkeleton([file("src/app.ts", 12)], makeMetrics(), makeEvidence()),
+    );
+
+    expect(payload.routeInventory).toEqual({
+      estimatedOperations: 3,
+      frameworks: ["express"],
+    });
+  });
+
+  it("caps unresolved import samples at eight", () => {
+    const samples = Array.from({ length: 10 }, (_, index) => ({
+      fromPath: "src/x.ts",
+      specifier: `pkg-${index}`,
+    }));
+
+    const payload = parse(
+      buildMapperSkeleton(
+        [file("src/app.ts", 12)],
+        makeMetrics(),
+        makeEvidence({
+          dependencyGraph: {
+            edges: [],
+            resolvedEdges: 0,
+            unresolvedImportSpecifiers: 10,
+            unresolvedSamples: samples,
+          },
+        }),
+      ),
+    );
+
+    expect(payload.graphReliability).toEqual({
+      resolvedEdges: 0,
+      unresolvedImportSpecifiers: 10,
+      unresolvedSamples: samples.slice(0, 8),
+    });
+  });
+
+  it("caps churn and dependency hotspots at eight each", () => {
+    const churnHotspots = Array.from({ length: 10 }, (_, index) => ({
+      churnScore: index,
+      commitsInWindow: index,
+      path: `src/churn-${index}.ts`,
+    }));
+    const dependencyHotspots = Array.from({ length: 10 }, (_, index) => ({
+      exports: index,
+      inbound: index,
+      outbound: index,
+      path: `src/dep-${index}.ts`,
+    }));
+
+    const payload = parse(
+      buildMapperSkeleton(
+        [file("src/app.ts", 12)],
+        makeMetrics({ churnHotspots, dependencyHotspots }),
+        makeEvidence(),
+      ),
+    );
+
+    expect(payload.churnHotspots).toHaveLength(8);
+    expect(payload.dependencyHotspots).toHaveLength(8);
+    expect(payload.churnHotspots).toEqual(churnHotspots.slice(0, 8));
+    expect(payload.dependencyHotspots).toEqual(dependencyHotspots.slice(0, 8));
+  });
+
+  it("lists the documented report focus sections", () => {
+    const payload = parse(
+      buildMapperSkeleton([file("src/app.ts", 12)], makeMetrics(), makeEvidence()),
+    );
+
+    expect(payload.reportFocus).toEqual([
+      "Overview",
+      "Architecture",
+      "API/Reference",
+      "Risks",
+      "Onboarding Map",
+    ]);
+  });
+
+  it("caps the tech stack at twenty-four and static hints at twelve", () => {
+    const techStack = Array.from({ length: 30 }, (_, index) => `tech-${index}`);
+    const tsStaticHints = Array.from({ length: 15 }, (_, index) => ({
+      detail: `hint-${index}`,
+      kind: "explicit-any" as const,
+      path: `src/hint-${index}.ts`,
+    }));
+
+    const payload = parse(
+      buildMapperSkeleton(
+        [file("src/app.ts", 12)],
+        makeMetrics({ techStack, tsStaticHints }),
+        makeEvidence(),
+      ),
+    );
+
+    expect(payload.techStack).toEqual(techStack.slice(0, 24));
+    expect(payload.tsStaticHints).toEqual(tsStaticHints.slice(0, 12));
   });
 });

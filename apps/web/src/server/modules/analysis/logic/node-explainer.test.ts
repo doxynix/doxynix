@@ -242,6 +242,19 @@ describe("buildNodeExplainPayloadFromContext roles", () => {
 
     expect(payload?.role).toBe("Backend entry area");
   });
+
+  // breaks when: the entrypoint/server conjunction becomes a disjunction
+  it.each([[{ entrypoint: true }], [{ server: true }]] as const)(
+    "keeps a group with only %o out of the backend entry area label",
+    (markers) => {
+      const payload = explainNode({
+        node: { kind: "backend", label: "src", markers, nodeType: "group", path: "src" },
+        nodeId: "group:src",
+      });
+
+      expect(payload?.role).toBe("Backend structural area");
+    },
+  );
 });
 
 describe("buildNodeExplainPayloadFromContext summary", () => {
@@ -342,6 +355,116 @@ describe("buildNodeExplainPayloadFromContext summary", () => {
     expect(payload?.summary).toContain("The current scope covers 2 meaningful paths.");
   });
 
+  it("does not report a scope count for a single-path file node", () => {
+    const payload = explainNode({ context: { aiResult: emptyAiResult() } });
+
+    expect(payload?.summary.join("\n")).not.toContain("The current scope covers");
+  });
+
+  it("does not claim shared reuse, config setup, or framework hints for a plain file node", () => {
+    const payload = explainNode({ context: { aiResult: emptyAiResult() } });
+
+    expect(payload?.summary).toEqual([
+      "app.ts acts as a file with localized architectural importance.",
+    ]);
+  });
+
+  it("adds the risk summary line for a risk marker without findings", () => {
+    const payload = explainNode({
+      context: { aiResult: emptyAiResult() },
+      node: { markers: { risk: true } },
+    });
+
+    expect(payload?.summary).toContain(
+      "Risk-related evidence points here, so changes in this area deserve extra review.",
+    );
+  });
+
+  it("adds the risk summary line for a finding without a risk marker", () => {
+    const payload = explainNode({
+      context: {
+        aiResult: {
+          findings: [{ evidence: [{ path: "src/app.ts" }], title: "Risk" }],
+          repository_facts: [],
+        } as unknown as AIResult,
+      },
+    });
+
+    expect(payload?.summary).toContain(
+      "Risk-related evidence points here, so changes in this area deserve extra review.",
+    );
+  });
+
+  it("does not add the risk line for a node without risk evidence", () => {
+    const payload = explainNode({ context: { aiResult: emptyAiResult() } });
+
+    expect(payload?.summary.join("\n")).not.toContain("Risk-related evidence points here");
+  });
+
+  it("adds the hotspot line when only a dependency hotspot matches", () => {
+    const payload = explainNode({
+      context: {
+        aiResult: emptyAiResult(),
+        metrics: makeMetrics({
+          dependencyHotspots: [{ exports: 1, inbound: 2, outbound: 0, path: "src/app.ts" }],
+        }),
+      },
+    });
+
+    expect(payload?.summary).toContain(
+      "Hotspot and dependency-centrality signals suggest this node can amplify change impact.",
+    );
+  });
+
+  it("falls back to the git-history line when only churn matches", () => {
+    const payload = explainNode({
+      context: {
+        aiResult: emptyAiResult(),
+        metrics: makeMetrics({
+          churnHotspots: [{ churnScore: 4, commitsInWindow: 7, path: "src/app.ts" }],
+        }),
+      },
+    });
+
+    expect(payload?.summary).toContain(
+      "Recent git history suggests this node changes often or changes alongside nearby files.",
+    );
+  });
+
+  it("warns about partial dependency evidence when the node is orphaned", () => {
+    const payload = explainNode({
+      context: {
+        aiResult: emptyAiResult(),
+        metrics: makeMetrics({ orphanModules: ["src/app.ts"] }),
+      },
+    });
+
+    expect(payload?.summary).toContain(
+      "Some dependency evidence around this node is partial or isolated, so manual verification may help.",
+    );
+  });
+
+  it("adds the repository-fact line for a single-path file with related facts", () => {
+    const payload = explainNode({
+      context: {
+        aiResult: {
+          findings: [],
+          repository_facts: [{ evidence: [{ path: "src/app.ts" }], title: "Fact" }],
+        } as unknown as AIResult,
+      },
+    });
+
+    expect(payload?.summary).toContain(
+      "Repository facts reinforce the structural importance of this node.",
+    );
+  });
+
+  it("omits the repository-fact line when no fact matches the scope", () => {
+    const payload = explainNode({ context: { aiResult: emptyAiResult() } });
+
+    expect(payload?.summary.join("\n")).not.toContain("Repository facts reinforce");
+  });
+
   it("caps the summary at four lines and keeps insertion order", () => {
     const payload = explainNode({
       context: {
@@ -398,7 +521,78 @@ describe("buildNodeExplainPayloadFromContext confidence", () => {
 
     expect(payload?.confidence).toBe("low");
   });
+
+  it("is medium for an unknown kind with exactly two strong signals", () => {
+    const payload = explainNode({
+      context: { aiResult: emptyAiResult() },
+      node: { kind: "unknown", markers: { entrypoint: true, risk: true } },
+    });
+
+    expect(payload?.confidence).toBe("medium");
+  });
+
+  // breaks when: a zero-valued count/flag still contributes a strong signal
+  it.each([
+    ["api count", { stats: { apiCount: 1 } }],
+    ["entrypoint count", { stats: { entrypointCount: 1 } }],
+    ["a matching finding", { findings: true }],
+    ["three source paths", { sourcePaths: true }],
+  ] as const)("is high when two markers plus %s agree", (_label, extra) => {
+    const payload = explainNode({
+      context: { aiResult: confidenceContext(extra) },
+      node: {
+        kind: "unknown",
+        markers: { entrypoint: true, risk: true },
+        ...(("stats" in extra ? { stats: extra.stats } : {}) as ExplainNodeOverrides),
+      },
+    });
+
+    expect(payload?.confidence).toBe("high");
+  });
+
+  it.each([
+    ["api count", { stats: { apiCount: 0 } }],
+    ["entrypoint count", { stats: { entrypointCount: 0 } }],
+    ["no matching finding", { findings: false }],
+    ["a single source path", { sourcePaths: false }],
+  ] as const)("is only medium when two markers agree and %s is empty", (_label, extra) => {
+    const payload = explainNode({
+      context: { aiResult: confidenceContext(extra) },
+      node: {
+        kind: "unknown",
+        markers: { entrypoint: true, risk: true },
+        ...(("stats" in extra ? { stats: extra.stats } : {}) as ExplainNodeOverrides),
+      },
+    });
+
+    expect(payload?.confidence).toBe("medium");
+  });
 });
+
+function confidenceContext(extra: {
+  findings?: boolean;
+  sourcePaths?: boolean;
+  stats?: unknown;
+}): AIResult {
+  if (extra.findings === true) {
+    return {
+      findings: [{ evidence: [{ path: "src/app.ts" }], title: "Risk" }],
+      repository_facts: [],
+    } as unknown as AIResult;
+  }
+  if (extra.sourcePaths === true) {
+    return {
+      findings: [],
+      repository_facts: [
+        {
+          evidence: [{ path: "src/app.ts" }, { path: "src/one.ts" }, { path: "src/two.ts" }],
+          title: "Fact",
+        },
+      ],
+    } as unknown as AIResult;
+  }
+  return emptyAiResult();
+}
 
 describe("buildNodeExplainPayloadFromContext listed collaborators", () => {
   it("orders source paths as scope, then facts, then findings", () => {
