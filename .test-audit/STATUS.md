@@ -814,31 +814,31 @@ Decision recorded: stay on **jsdom**. A happy-dom migration was evaluated and re
 savings, high churn in the hand-stubbed observers/media/canvas/location behaviour); browser truth stays
 with Playwright, not a different unit environment.
 
-## Where we are — 2026-12-01 (later)
+## Where we are — 2026-12-02
 
-Head after this wave's docs commit. Unit **449 files / 5652 tests**, coverage **92.05 / 87.74**,
-`validate` **7/7**, ledger **198 rows**. Integration still cannot run: the `doxynix-postgres` and
-`doxynix-valkey` containers are stopped and this session cannot start them (`docker compose` and
-`podman start` are blocked); the last green run is 41/245.
+Unit **452 files / 5752 tests**, coverage **93.06 / 88.96**, integration **41 / 245** (containers are up
+again), `validate` **7/7**, ledger **203 rows**.
 
-Waves finished today: client lane (`use-repo-selection` 100%, `use-map-layout` 89.33%,
-`appearance-preferences` 91.04%), engine metrics (`code-metrics` 86.24, `duplication` 94.20,
-`scan` 98.95), the language-label fix, then money/crypto (`field-encryption/extension` **100% line and
-branch**, `usage` 81.82%, `billing.risk` 76.10% with 100% line), eight client action hooks (six at
-100% MSI) and a 15-router authorization table (112 procedures, 149 checks).
+This wave: `core/redis` **100%** line/branch, `core/db` 100% line / 95.7% branch,
+`node-explainer` 98.4% branch, `mapper-skeleton` **100%**, `repo-file-scanner` 90.9%. Campaign MSI is
+lower than coverage on all five (literals, log copy, adapter/module-init mutants) and their survivors are
+queued for a triage wave.
 
-Real gaps closed by that table: a Prisma error whose code is not P2002 now rethrows in `usage`; rotating
-an API key now asserts both list invalidations; a refund ledger entry's `occurredAt` is pinned to
-seconds→ms.
+**Bug fixed (owner decision: await).** `runAsBackgroundTask` started the task and returned immediately
+whenever `next/server`'s `after()` was unavailable or rejected with a "no request scope" error, so in a
+Trigger.dev worker the audit row was fire-and-forget and could be lost on abort. It now awaits the task
+when there is no request lifecycle to hand it to; the expected "outside a request scope" error stays
+silent while an unrelated `after` failure still warns. Red proof: two tests (fallback file and the
+`after`-context case) fail on the old code.
 
-**Open authorization questions (recorded, not changed):** the table proves the code matches its gates,
-and flagged three member-level gates worth an owner decision —
-`repos/repo.router.ts:51,58,65` (`delete`, `deleteAll`, `deleteByOwner` on `workspaceProcedure`, so any
-MEMBER can mass-delete repositories), `api-keys/api-key.router.ts:15,42` (any MEMBER can mint or revoke
-workspace API keys), and `repos/github-app.router.ts:15` (`saveInstallation`). If member-level is
-intended, keep the table as is.
+**Open findings (recorded, not changed):** `MAPPER_FILE_SCORING.maxFilesInTree = 75` in
+`engine/core/scoring-constants.ts:100` is never read — `mapper-skeleton.ts:10` uses a local
+`MAX_FILES_IN_TREE = 1000`, so two caps disagree. `repo-file-scanner` has no count cap or sort and relies
+on the caller's glob for ignore rules; its symlink-escape guard is unreachable with
+`followSymbolicLinks: false`.
 
-Next, in order:
-1. `core/redis.ts` (40%) + `core/db.ts` (56%) — session-storage fallbacks and `runAsBackgroundTask`.
-2. `analysis/logic/{node-explainer,mapper-skeleton,repo-file-scanner}` (67–79%).
-3. Integration + e2e once the containers/Doppler are available.
+Next:
+1. Survivor triage for the five 2026-12-02 campaigns (redis, db, node-explainer, mapper-skeleton,
+   repo-file-scanner).
+2. Decide the `maxFilesInTree` contradiction (use the constant or delete it).
+3. e2e/visual once Doppler is available.

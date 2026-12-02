@@ -54,8 +54,17 @@ export async function runAsBackgroundTask(task: () => Promise<void>): Promise<vo
       afterFn(task);
       return;
     } catch (error) {
-      // A rejected call means there is no request store to defer to, so execution falls through.
-      appLogger.warn({ error, msg: "afterFn failed unexpectedly, falling back to execution" });
+      // A rejected call means there is no request store to defer to, so execution falls through; only
+      // an unrelated failure is worth a warning.
+      const isContextError =
+        error instanceof Error &&
+        (error.message.includes("request scope") ||
+          error.message.includes("request context") ||
+          error.message.includes("lifecycle"));
+
+      if (!isContextError) {
+        appLogger.warn({ error, msg: "afterFn failed unexpectedly, falling back to execution" });
+      }
     }
   }
 
