@@ -814,31 +814,20 @@ Decision recorded: stay on **jsdom**. A happy-dom migration was evaluated and re
 savings, high churn in the hand-stubbed observers/media/canvas/location behaviour); browser truth stays
 with Playwright, not a different unit environment.
 
-## Where we are — 2026-12-02
+## Where we are — 2026-12-02 (end of wave)
 
-Unit **452 files / 5752 tests**, coverage **93.06 / 88.96**, integration **41 / 245** (containers are up
-again), `validate` **7/7**, ledger **203 rows**.
+Unit **452 files / 5813 tests**, coverage **93.06 / 88.97**, integration **41 / 245**, `validate` **7/7**,
+ledger **206 rows**.
 
-This wave: `core/redis` **100%** line/branch, `core/db` 100% line / 95.7% branch,
-`node-explainer` 98.4% branch, `mapper-skeleton` **100%**, `repo-file-scanner` 90.9%. Campaign MSI is
-lower than coverage on all five (literals, log copy, adapter/module-init mutants) and their survivors are
-queued for a triage wave.
+Campaign MSI after triage: `redis` 81.38, `db` 81.88, `node-explainer` **97.84**, `mapper-skeleton`
+**98.26**, `repo-file-scanner` 69.47. The scanner's remainder is 24 log/copy literals and counter-to-log
+branches, two infrastructure timeouts, and the symlink-escape rejection that the caller's glob already
+prevents; `db`'s remainder is module-init/adapter code that needs a live connection.
 
-**Bug fixed (owner decision: await).** `runAsBackgroundTask` started the task and returned immediately
-whenever `next/server`'s `after()` was unavailable or rejected with a "no request scope" error, so in a
-Trigger.dev worker the audit row was fire-and-forget and could be lost on abort. It now awaits the task
-when there is no request lifecycle to hand it to; the expected "outside a request scope" error stays
-silent while an unrelated `after` failure still warns. Red proof: two tests (fallback file and the
-`after`-context case) fail on the old code.
+Remaining open items, unchanged: `MAPPER_FILE_SCORING.maxFilesInTree = 75` is dead while
+`mapper-skeleton.ts` uses 1000; `repo-file-scanner` has no count cap or sort and delegates ignore rules to
+the caller's glob. e2e/visual is still blocked on the Doppler build.
 
-**Open findings (recorded, not changed):** `MAPPER_FILE_SCORING.maxFilesInTree = 75` in
-`engine/core/scoring-constants.ts:100` is never read — `mapper-skeleton.ts:10` uses a local
-`MAX_FILES_IN_TREE = 1000`, so two caps disagree. `repo-file-scanner` has no count cap or sort and relies
-on the caller's glob for ignore rules; its symlink-escape guard is unreachable with
-`followSymbolicLinks: false`.
-
-Next:
-1. Survivor triage for the five 2026-12-02 campaigns (redis, db, node-explainer, mapper-skeleton,
-   repo-file-scanner).
-2. Decide the `maxFilesInTree` contradiction (use the constant or delete it).
-3. e2e/visual once Doppler is available.
+Next: the remaining medium modules (`analysis/tasks/init` 67%, `analysis.repository` 73%,
+`analysis/services/staging` done, `writer-orchestrator` 74% branch, `tree-sitter/index` 84%,
+`project-policy` 85%, `graph` 88%, `call-graph` 92%), then e2e/visual.

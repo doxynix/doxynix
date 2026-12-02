@@ -113,8 +113,8 @@ Generated 2026-12-02 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/core/db.audit.test.ts` | — | 15 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/server/core/db.background.fallback.test.ts` | — | 2 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/server/core/db.background.local.test.ts` | — | 2 | N/A | N/A | N/A (not run) | N/A
-| `apps/web/src/server/core/db.background.test.ts` | — | 3 | N/A | N/A | N/A (not run) | N/A
-| `apps/web/src/server/core/db.pool.test.ts` | — | 5 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/server/core/db.background.test.ts` | — | 5 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/server/core/db.pool.test.ts` | — | 6 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/server/core/db.transaction.test.ts` | — | 5 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/server/core/entitlements.test.ts` | `apps/web/src/server/core/entitlements.ts` | 18 | 96.2% | 90.2% | N/A (not run) | N/A
 | `apps/web/src/server/core/field-encryption/cipher.test.ts` | `apps/web/src/server/core/field-encryption/cipher.ts` | 9 | 80.5% | 69.2% | N/A (not run) | N/A
@@ -136,7 +136,7 @@ Generated 2026-12-02 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/core/posthog-events.test.ts` | `apps/web/src/server/core/posthog-events.ts` | 6 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/core/posthog-server.test.ts` | `apps/web/src/server/core/posthog-server.ts` | 9 | 100.0% | 85.7% | N/A (not run) | N/A
 | `apps/web/src/server/core/realtime.test.ts` | `apps/web/src/server/core/realtime.ts` | 4 | 84.8% | 81.0% | N/A (not run) | N/A
-| `apps/web/src/server/core/redis.test.ts` | `apps/web/src/server/core/redis.ts` | 26 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/core/redis.test.ts` | `apps/web/src/server/core/redis.ts` | 29 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/core/tree-sitter/grammars.test.ts` | — | 2 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/server/core/tree-sitter/parse-source.test.ts` | — | 3 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/server/core/tree-sitter/query-cache.test.ts` | `apps/web/src/server/core/tree-sitter/query-cache.ts` | 5 | 100.0% | 100.0% | N/A (not run) | N/A
@@ -259,8 +259,8 @@ Generated 2026-12-02 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/modules/analysis/logic/graph-navigator.test.ts` | `apps/web/src/server/modules/analysis/logic/graph-navigator.ts` | 13 | 91.5% | 78.6% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/impact-file-mapper.test.ts` | `apps/web/src/server/modules/analysis/logic/impact-file-mapper.ts` | 19 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/inspect.test.ts` | `apps/web/src/server/modules/analysis/logic/inspect.ts` | 4 | 95.0% | 96.4% | N/A (not run) | N/A
-| `apps/web/src/server/modules/analysis/logic/mapper-skeleton.test.ts` | `apps/web/src/server/modules/analysis/logic/mapper-skeleton.ts` | 23 | 100.0% | 100.0% | N/A (not run) | N/A
-| `apps/web/src/server/modules/analysis/logic/node-explainer.test.ts` | `apps/web/src/server/modules/analysis/logic/node-explainer.ts` | 24 | 98.6% | 98.4% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/logic/mapper-skeleton.test.ts` | `apps/web/src/server/modules/analysis/logic/mapper-skeleton.ts` | 45 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/logic/node-explainer.test.ts` | `apps/web/src/server/modules/analysis/logic/node-explainer.ts` | 38 | 98.6% | 98.4% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/node-inspection.test.ts` | `apps/web/src/server/modules/analysis/logic/node-inspection.ts` | 9 | 98.5% | 95.5% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/patch-healer.test.ts` | `apps/web/src/server/modules/analysis/logic/patch-healer.ts` | 27 | 95.7% | 90.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/payload-serialization.test.ts` | `apps/web/src/server/modules/analysis/logic/payload-serialization.ts` | 15 | 100.0% | 97.0% | N/A (not run) | N/A
@@ -273,7 +273,7 @@ Generated 2026-12-02 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/modules/analysis/logic/quick-file-audit.test.ts` | `apps/web/src/server/modules/analysis/logic/quick-file-audit.ts` | 9 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/repo-file-action-preview.test.ts` | `apps/web/src/server/modules/analysis/logic/repo-file-action-preview.ts` | 9 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/repo-file-action-state.test.ts` | `apps/web/src/server/modules/analysis/logic/repo-file-action-state.ts` | 6 | 100.0% | 100.0% | N/A (not run) | N/A
-| `apps/web/src/server/modules/analysis/logic/repo-file-scanner.test.ts` | `apps/web/src/server/modules/analysis/logic/repo-file-scanner.ts` | 15 | 97.0% | 90.9% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/logic/repo-file-scanner.test.ts` | `apps/web/src/server/modules/analysis/logic/repo-file-scanner.ts` | 22 | 97.0% | 90.9% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/section-graph-linker.test.ts` | `apps/web/src/server/modules/analysis/logic/section-graph-linker.ts` | 8 | 96.4% | 87.9% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/semantics.test.ts` | `apps/web/src/server/modules/analysis/logic/semantics.ts` | 23 | 86.2% | 82.7% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/signals.test.ts` | `apps/web/src/server/modules/analysis/logic/signals.ts` | 3 | 94.9% | 100.0% | N/A (not run) | N/A
