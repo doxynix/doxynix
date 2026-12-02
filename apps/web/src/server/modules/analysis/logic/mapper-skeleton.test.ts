@@ -51,6 +51,40 @@ const file = (path: string, lines: number): RepositoryModuleFile => ({
 
 const parse = (skeleton: string) => JSON.parse(skeleton) as Record<string, unknown>;
 
+const moduleAt = (path: string, overrides: Partial<ModuleRef> = {}): ModuleRef => ({
+  apiSurface: 0,
+  categories: ["runtime-source"],
+  entrypointHints: [],
+  exports: 0,
+  frameworkHints: [],
+  imports: [],
+  parseTier: "heuristic",
+  path,
+  routeCount: 0,
+  symbols: [],
+  ...overrides,
+});
+
+const depEdge = (
+  fromPath: string,
+  toPath: string | undefined,
+  kind: "external" | "internal" = "internal",
+  resolved = true,
+) => ({
+  fromPath,
+  kind,
+  resolved,
+  specifier: toPath ?? "missing-package",
+  ...(toPath == null ? {} : { toPath }),
+});
+
+const topology = (skeleton: string) =>
+  parse(skeleton).dependencyTopology as {
+    internalEdges: Array<{ f: string; t: string }>;
+    moduleAdjacency: Array<{ in: string[]; out: string[]; p: string }>;
+    omittedInternalEdges: number;
+  };
+
 describe("buildMapperSkeleton", () => {
   it("selects files with loc > 5 and sorts by score", () => {
     const skeleton = buildMapperSkeleton(
@@ -184,5 +218,361 @@ describe("buildMapperSkeleton", () => {
     const files = parse(skeleton).files as Array<{ p: string; role: string }>;
 
     expect(files[0]?.role).toBe("api");
+  });
+});
+
+describe("buildMapperSkeleton file roles and scoring", () => {
+  // breaks when: a module-keyed test path stops short-circuiting to the test role
+  it("labels a module-keyed test file as test", () => {
+    const skeleton = buildMapperSkeleton(
+      [file("src/user.test.ts", 12)],
+      makeMetrics(),
+      makeEvidence({ modules: [moduleAt("src/user.test.ts", { categories: ["test"] })] }),
+    );
+
+    const files = parse(skeleton).files as Array<{ p: string; role: string }>;
+
+    expect(files[0]).toEqual({ loc: 12, p: "src/user.test.ts", role: "test" });
+  });
+
+  it("labels a primary architecture module as source and ranks its file above longer files", () => {
+    const skeleton = buildMapperSkeleton(
+      [file("src/core/engine.ts", 10), file("src/loose.ts", 400)],
+      makeMetrics(),
+      makeEvidence({ modules: [moduleAt("src/core/engine.ts")] }),
+    );
+
+    const files = parse(skeleton).files as Array<{ p: string; role: string }>;
+
+    expect(files.map((entry) => entry.p)).toEqual(["src/core/engine.ts", "src/loose.ts"]);
+    expect(files[0]?.role).toBe("source");
+  });
+
+  it("labels a secondary architecture module as runtime-support and applies its bonus", () => {
+    const skeleton = buildMapperSkeleton(
+      [file("src/support/env.ts", 10), file("src/loose.ts", 100)],
+      makeMetrics(),
+      makeEvidence({
+        modules: [moduleAt("src/support/env.ts", { categories: ["runtime-source", "config"] })],
+      }),
+    );
+
+    const files = parse(skeleton).files as Array<{ p: string; role: string }>;
+
+    expect(files.map((entry) => entry.p)).toEqual(["src/support/env.ts", "src/loose.ts"]);
+    expect(files[0]?.role).toBe("runtime-support");
+  });
+
+  it("labels a components path as ui", () => {
+    const skeleton = buildMapperSkeleton(
+      [file("src/components/button.tsx", 12)],
+      makeMetrics(),
+      makeEvidence(),
+    );
+
+    const files = parse(skeleton).files as Array<{ p: string; role: string }>;
+
+    expect(files[0]?.role).toBe("ui");
+  });
+
+  it("ranks a config file above a much longer plain file", () => {
+    const skeleton = buildMapperSkeleton(
+      [file("tsconfig.json", 10), file("src/loose.ts", 400)],
+      makeMetrics(),
+      makeEvidence({ configs: [{ confidence: 0.9, kind: "json", path: "tsconfig.json" }] }),
+    );
+
+    const files = parse(skeleton).files as Array<{ p: string }>;
+
+    expect(files.map((entry) => entry.p)).toEqual(["tsconfig.json", "src/loose.ts"]);
+  });
+
+  it("drops a file with no content because its line count is unknown", () => {
+    const skeleton = buildMapperSkeleton(
+      [{ content: undefined, path: "src/ghost.ts" }, file("src/real.ts", 12)],
+      makeMetrics(),
+      makeEvidence(),
+    );
+
+    const files = parse(skeleton).files as Array<{ p: string }>;
+
+    expect(files.map((entry) => entry.p)).toEqual(["src/real.ts"]);
+  });
+});
+
+describe("buildMapperSkeleton tree selection", () => {
+  it("returns an empty tree for an empty repository while keeping the surrounding summary", () => {
+    const payload = parse(buildMapperSkeleton([], makeMetrics(), makeEvidence()));
+
+    expect(payload.files).toEqual([]);
+    expect(payload.folderSummary).toEqual([]);
+    expect(payload.modules).toEqual([]);
+    expect(payload.dependencyTopology).toEqual({
+      internalEdges: [],
+      moduleAdjacency: [],
+      omittedInternalEdges: 0,
+    });
+  });
+
+  // Files are chosen by line count alone; category filtering happens on the module list, not the tree
+  it("keeps docs, test, config and generated files in the tree when they are long enough", () => {
+    const skeleton = buildMapperSkeleton(
+      [
+        file("docs/guide.md", 12),
+        file("src/user.test.ts", 12),
+        file("tsconfig.json", 12),
+        file("src/generated/api.ts", 12),
+      ],
+      makeMetrics(),
+      makeEvidence({
+        configs: [{ confidence: 0.9, kind: "json", path: "tsconfig.json" }],
+        modules: [
+          moduleAt("src/user.test.ts", { categories: ["test"] }),
+          moduleAt("src/generated/api.ts", { categories: ["generated", "runtime-source"] }),
+        ],
+      }),
+    );
+
+    const files = parse(skeleton).files as Array<{ p: string; role: string }>;
+    const roleByPath = new Map(files.map((entry) => [entry.p, entry.role]));
+
+    expect([...roleByPath.keys()].sort()).toEqual([
+      "docs/guide.md",
+      "src/generated/api.ts",
+      "src/user.test.ts",
+      "tsconfig.json",
+    ]);
+    expect(roleByPath.get("tsconfig.json")).toBe("config");
+    expect(roleByPath.get("src/user.test.ts")).toBe("test");
+    expect(roleByPath.get("docs/guide.md")).toBe("source");
+    expect(roleByPath.get("src/generated/api.ts")).toBe("runtime-support");
+  });
+
+  it("duplicates a repeated input path instead of collapsing it", () => {
+    const skeleton = buildMapperSkeleton(
+      Array.from({ length: 4 }, () => file("src/app.ts", 12)),
+      makeMetrics(),
+      makeEvidence(),
+    );
+
+    const payload = parse(skeleton);
+
+    expect((payload.files as Array<{ p: string }>).map((entry) => entry.p)).toEqual([
+      "src/app.ts",
+      "src/app.ts",
+      "src/app.ts",
+      "src/app.ts",
+    ]);
+    expect(payload.folderSummary).toEqual([{ depth: 1, fileCount: 4, path: "src" }]);
+  });
+
+  it("counts only folders with more than two files and ignores root files", () => {
+    const skeleton = buildMapperSkeleton(
+      [
+        file("src/a.ts", 12),
+        file("src/b.ts", 12),
+        file("src/c.ts", 12),
+        file("src/d.ts", 12),
+        file("lib/a.ts", 12),
+        file("lib/b.ts", 12),
+        file("lib/c.ts", 12),
+        file("docs/a.md", 12),
+        file("docs/b.md", 12),
+        file("package.json", 12),
+      ],
+      makeMetrics(),
+      makeEvidence(),
+    );
+
+    expect(parse(skeleton).folderSummary).toEqual([
+      { depth: 1, fileCount: 4, path: "src" },
+      { depth: 1, fileCount: 3, path: "lib" },
+    ]);
+  });
+
+  it("caps the file tree at one thousand files and keeps the highest-scoring prefix", () => {
+    const files = Array.from({ length: 1001 }, (_, index) =>
+      file(`src/f${String(index).padStart(4, "0")}.ts`, 6),
+    );
+
+    const selected = parse(buildMapperSkeleton(files, makeMetrics(), makeEvidence()))
+      .files as Array<{ p: string }>;
+
+    expect(selected).toHaveLength(1000);
+    expect(selected[0]?.p).toBe("src/f0000.ts");
+    expect(selected.at(-1)?.p).toBe("src/f0999.ts");
+  });
+
+  it("caps the folder summary at one hundred rows", () => {
+    const files = Array.from({ length: 101 }, (_, folder) =>
+      Array.from({ length: 3 }, (_, index) => file(`pkg${folder}/f${index}.ts`, 6)),
+    ).flat();
+
+    const folders = parse(buildMapperSkeleton(files, makeMetrics(), makeEvidence()))
+      .folderSummary as Array<{ fileCount: number; path: string }>;
+
+    expect(folders).toHaveLength(100);
+    expect(folders.every((entry) => entry.fileCount === 3)).toBe(true);
+  });
+});
+
+describe("buildMapperSkeleton module ranking", () => {
+  // Config is secondary evidence, not non-architecture, so it survives while docs/test/generated do not
+  it("excludes docs, test and generated modules but keeps config modules", () => {
+    const skeleton = buildMapperSkeleton(
+      [file("src/app.ts", 12)],
+      makeMetrics(),
+      makeEvidence({
+        modules: [
+          moduleAt("docs/guide", { categories: ["docs", "runtime-source"] }),
+          moduleAt("tests/user", { categories: ["test", "runtime-source"] }),
+          moduleAt("config/env", { categories: ["config", "runtime-source"] }),
+          moduleAt("src/generated", { categories: ["generated", "runtime-source"] }),
+        ],
+      }),
+    );
+
+    const modules = parse(skeleton).modules as Array<{ path: string }>;
+
+    expect(modules.map((module) => module.path)).toEqual(["config/env"]);
+  });
+
+  // breaks when: a tie-breaker in the comparator is dropped or reordered
+  it("orders modules by api surface, then routes, then exports, then path", () => {
+    const skeleton = buildMapperSkeleton(
+      [file("src/app.ts", 12)],
+      makeMetrics(),
+      makeEvidence({
+        modules: [
+          moduleAt("src/z", { apiSurface: 1, exports: 1, routeCount: 1 }),
+          moduleAt("src/a", { apiSurface: 1, exports: 1, routeCount: 1 }),
+          moduleAt("src/y", { apiSurface: 1, exports: 5, routeCount: 1 }),
+          moduleAt("src/routes", { apiSurface: 1, exports: 0, routeCount: 2 }),
+          moduleAt("src/api", { apiSurface: 2, exports: 0, routeCount: 0 }),
+        ],
+      }),
+    );
+
+    const modules = parse(skeleton).modules as Array<{ path: string }>;
+
+    expect(modules.map((module) => module.path)).toEqual([
+      "src/api",
+      "src/routes",
+      "src/y",
+      "src/a",
+      "src/z",
+    ]);
+  });
+});
+
+describe("buildMapperSkeleton dependency topology", () => {
+  // breaks when: edge relevance, module presence, or the edge filter stops contributing to the score
+  it("keeps only resolved internal edges and ranks them by endpoint relevance", () => {
+    const skeleton = buildMapperSkeleton(
+      [file("src/a/x.ts", 12), file("src/b/y.ts", 12)],
+      makeMetrics(),
+      makeEvidence({
+        dependencyGraph: {
+          edges: [
+            depEdge("src/a", "src/b"),
+            depEdge("src/a/x.ts", "src/b"),
+            depEdge("src/a", "docs/readme.md"),
+            depEdge("loose.ts", "other.ts"),
+            depEdge("src/a", "outside.ts", "external"),
+            depEdge("src/a", "src/b", "internal", false),
+            depEdge("src/a", undefined),
+          ],
+          resolvedEdges: 4,
+          unresolvedImportSpecifiers: 3,
+          unresolvedSamples: [],
+        },
+        modules: [moduleAt("src/a"), moduleAt("src/b")],
+      }),
+    );
+
+    const graph = topology(skeleton);
+
+    expect(graph.internalEdges).toEqual([
+      { f: "src/a", t: "src/b" },
+      { f: "src/a/x.ts", t: "src/b" },
+      { f: "src/a", t: "docs/readme.md" },
+      { f: "loose.ts", t: "other.ts" },
+    ]);
+    expect(graph.omittedInternalEdges).toBe(0);
+  });
+
+  it("counts resolved internal edges against an explicit unresolved sample window", () => {
+    const edges = Array.from({ length: 130 }, (_, index) =>
+      depEdge("src/a", `src/out-${index}.ts`),
+    );
+
+    const graph = topology(
+      buildMapperSkeleton(
+        [file("src/a/x.ts", 12)],
+        makeMetrics(),
+        makeEvidence({
+          dependencyGraph: {
+            edges,
+            resolvedEdges: 130,
+            unresolvedImportSpecifiers: 2,
+            unresolvedSamples: [
+              { fromPath: "src/a/x.ts", specifier: "one" },
+              { fromPath: "src/b/y.ts", specifier: "two" },
+            ],
+          },
+          modules: [moduleAt("src/a")],
+        }),
+      ),
+    );
+
+    expect(graph.internalEdges).toHaveLength(120);
+    expect(graph.omittedInternalEdges).toBe(10);
+    expect(graph.internalEdges[0]).toEqual({ f: "src/a", t: "src/out-0.ts" });
+  });
+
+  it("caps each module's neighbors at twelve and deduplicates repeated edges", () => {
+    const edges = [
+      depEdge("src/a", "src/out-0.ts"),
+      depEdge("src/a", "src/out-0.ts"),
+      ...Array.from({ length: 13 }, (_, index) => depEdge("src/a", `src/out-${index}.ts`)),
+      depEdge("src/b", "src/a"),
+    ];
+
+    const graph = topology(
+      buildMapperSkeleton(
+        [file("src/a/x.ts", 12), file("src/b/y.ts", 12)],
+        makeMetrics(),
+        makeEvidence({
+          dependencyGraph: {
+            edges,
+            resolvedEdges: edges.length,
+            unresolvedImportSpecifiers: 0,
+            unresolvedSamples: [],
+          },
+          modules: [moduleAt("src/a"), moduleAt("src/b")],
+        }),
+      ),
+    );
+
+    const a = graph.moduleAdjacency.find((entry) => entry.p === "src/a");
+    const b = graph.moduleAdjacency.find((entry) => entry.p === "src/b");
+
+    expect(a?.out).toHaveLength(12);
+    expect(a?.out[0]).toBe("src/out-0.ts");
+    expect(a?.in).toEqual(["src/b"]);
+    expect(b?.out).toEqual(["src/a"]);
+  });
+
+  it("emits empty fallbacks when optional metrics are absent", () => {
+    const payload = parse(
+      buildMapperSkeleton(
+        [file("src/app.ts", 12)],
+        makeMetrics({ churnHotspots: undefined, tsStaticHints: undefined }),
+        makeEvidence(),
+      ),
+    );
+
+    expect(payload.churnHotspots).toEqual([]);
+    expect(payload.tsStaticHints).toEqual([]);
   });
 });
