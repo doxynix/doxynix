@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { loggerError } = vi.hoisted(() => ({ loggerError: vi.fn() }));
+const { loggerError, loggerWarn } = vi.hoisted(() => ({
+  loggerError: vi.fn(),
+  loggerWarn: vi.fn(),
+}));
 
 // A Trigger.dev worker has no `next/server`; the dynamic import must degrade to execution, not crash.
 vi.mock("next/server", () => {
@@ -14,7 +17,7 @@ vi.mock("@/shared/config/env.flags", async (importOriginal) => ({
 }));
 
 vi.mock("./app-logger", () => ({
-  appLogger: { error: loggerError, info: vi.fn(), warn: vi.fn() },
+  appLogger: { error: loggerError, info: vi.fn(), warn: loggerWarn },
 }));
 
 const { runAsBackgroundTask } = await import("./db");
@@ -54,6 +57,8 @@ describe("runAsBackgroundTask without next/server", () => {
     await running;
 
     expect(settled).toBe(true);
+    // No `after` to blame, so a missing next/server must not warn on every task.
+    expect(loggerWarn).not.toHaveBeenCalled();
   });
 
   it("swallows a task rejection instead of taking the caller down", async () => {

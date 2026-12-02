@@ -64,4 +64,18 @@ describe("poolQueueSnapshot", () => {
       1,
     );
   });
+
+  // breaks when: the increment reads the counter through `&&`, freezing it at one after the first connect.
+  it("counts every connect, so the cold-start metric stays cumulative", () => {
+    globalForPool.pgPoolConnects = 0;
+    const pool = (globalThis as { pgPool?: { emit(event: string): boolean } }).pgPool;
+    expect(pool).toBeDefined();
+
+    pool?.emit("connect");
+    pool?.emit("connect");
+
+    expect(poolQueueSnapshot({ idleCount: 0, totalCount: 2, waitingCount: 0 }).poolConnects).toBe(
+      2,
+    );
+  });
 });

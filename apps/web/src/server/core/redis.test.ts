@@ -265,6 +265,19 @@ describe("fixes", () => {
 
     expect(set).toHaveBeenCalledWith("fix-result:fix-9", { patch: "diff" }, { ex: 3600 });
   });
+
+  // breaks when: the declared fallback stops being null, so a cache outage surfaces as undefined.
+  it("treats a failed fix lookup as a miss so the patch is simply regenerated", async () => {
+    get.mockRejectedValue(OUTAGE);
+
+    await expect(redisService.fixes.get("fix-9")).resolves.toBeNull();
+  });
+
+  it("propagates a failed fix write so a patch is never reported as stored", async () => {
+    set.mockRejectedValue(OUTAGE);
+
+    await expect(redisService.fixes.set("fix-9", { patch: "diff" })).rejects.toThrow(OUTAGE);
+  });
 });
 
 describe("staging", () => {
@@ -297,6 +310,12 @@ describe("staging", () => {
     await redisService.staging.clear("u1", "repo-1");
 
     expect(del).toHaveBeenCalledWith(KEY);
+  });
+
+  it("propagates a failed clear so a revoked staging area cannot look empty", async () => {
+    del.mockRejectedValue(OUTAGE);
+
+    await expect(redisService.staging.clear("u1", "repo-1")).rejects.toThrow(OUTAGE);
   });
 
   it("returns no staged files for a missing or empty hash", async () => {
