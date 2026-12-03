@@ -814,20 +814,23 @@ Decision recorded: stay on **jsdom**. A happy-dom migration was evaluated and re
 savings, high churn in the hand-stubbed observers/media/canvas/location behaviour); browser truth stays
 with Playwright, not a different unit environment.
 
-## Where we are — 2026-12-02 (end of wave)
+## Where we are — 2026-12-03
 
-Unit **452 files / 5813 tests**, coverage **93.06 / 88.97**, integration **41 / 245**, `validate` **7/7**,
-ledger **206 rows**.
+Unit **452 files / 5987 tests**, coverage **93.58 / 89.99**, integration **41 / 245**, `validate` **7/7**,
+ledger **213 rows**.
 
-Campaign MSI after triage: `redis` 81.38, `db` 81.88, `node-explainer` **97.84**, `mapper-skeleton`
-**98.26**, `repo-file-scanner` 69.47. The scanner's remainder is 24 log/copy literals and counter-to-log
-branches, two infrastructure timeouts, and the symlink-escape rejection that the caller's glob already
-prevents; `db`'s remainder is module-init/adapter code that needs a live connection.
+**Bugs fixed (owner decisions).** A failed run was recorded twice: `onFailure` and `onComplete` both wrote
+the row, published the realtime event and emitted analytics (two events, two labels). The status
+transition is now the idempotency guard (`updateMany` with `status != FAILED`), so the first hook records
+and the second returns. The PR/fix branches stopped emitting their own mislabelled `platform_failure`
+event — one event per failure, carrying the real id and the repo owner. `onWait` no longer disconnects the
+pool shared by every run in the worker.
 
-Remaining open items, unchanged: `MAPPER_FILE_SCORING.maxFilesInTree = 75` is dead while
-`mapper-skeleton.ts` uses 1000; `repo-file-scanner` has no count cap or sort and delegates ignore rules to
-the caller's glob. e2e/visual is still blocked on the Doppler build.
+**Campaigns:** `writer-orchestrator` 80.00, `graph` 62.44, `call-graph` 76.38, `task-init` 68.16 — all
+with survivors queued for triage. `project-policy`'s campaign is **not meaningful**: the instrumenter
+emitted only 17 mutants for a 591-line file and stops inside the `ProjectPolicy` object literal. Its
+evidence is coverage (99.6% stmts / 96.2% branch, 127 cases) until that is understood.
 
-Next: the remaining medium modules (`analysis/tasks/init` 67%, `analysis.repository` 73%,
-`analysis/services/staging` done, `writer-orchestrator` 74% branch, `tree-sitter/index` 84%,
-`project-policy` 85%, `graph` 88%, `call-graph` 92%), then e2e/visual.
+**Open findings:** `deriveGroupId("")` returns `"."` instead of `"other"` (unreachable with real input);
+`MAPPER_FILE_SCORING.maxFilesInTree` is dead while the mapper uses 1000; `repo-file-scanner` delegates
+ignore rules and caps to its caller.
