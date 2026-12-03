@@ -26,6 +26,17 @@ describe("graph helpers", () => {
     expect(resolveRelativeImport("src/server/app.ts", "../missing", fileSet)).toBeNull();
   });
 
+  // breaks when: the specifier is normalized before the relative check, which turns "./utils" into
+  // "utils" so the dominant relative-import style never resolves.
+  it("resolves a single-dot relative import against the importing file", () => {
+    const fileSet = new Set(["src/utils.ts", "src/nested/index.ts", "src/app.ts"]);
+
+    expect(resolveRelativeImport("src/app.ts", "./utils", fileSet)).toBe("src/utils.ts");
+    expect(resolveRelativeImport("src/app.ts", "./nested/index", fileSet)).toBe(
+      "src/nested/index.ts",
+    );
+  });
+
   it("resolves module imports by alias and basename fallback", () => {
     const fileSet = new Set([
       "src/features/user.ts",
@@ -69,12 +80,49 @@ describe("graph helpers", () => {
   });
 });
 
+describe("isLikelyInternalImportSpecifier", () => {
+  it("classifies a padded specifier by its trimmed value", () => {
+    expect(isLikelyInternalImportSpecifier("  ./utils  ")).toBe(true);
+    expect(isLikelyInternalImportSpecifier("\t@/app\n")).toBe(true);
+    expect(isLikelyInternalImportSpecifier("  react  ")).toBe(false);
+  });
+
+  it("accepts up to two alias markers and only at the start of the specifier", () => {
+    expect(isLikelyInternalImportSpecifier("@@/shared")).toBe(true);
+    expect(isLikelyInternalImportSpecifier("~~/lib")).toBe(true);
+    expect(isLikelyInternalImportSpecifier("pkg@/sub")).toBe(false);
+  });
+});
+
 describe("resolveRelativeImport", () => {
   it("returns null for a non-relative specifier", () => {
     expect(
       resolveRelativeImport("src/server/app.ts", "react", new Set(["src/server/app.ts"])),
     ).toBeNull();
     expect(resolveRelativeImport("src/server/app.ts", "@/server/app", new Set())).toBeNull();
+  });
+
+  it("returns null for a bare specifier even when a sibling path would match", () => {
+    // `react` must stay external, not become `src/server/react`
+    expect(
+      resolveRelativeImport("src/server/app.ts", "react", new Set(["src/server/react"])),
+    ).toBeNull();
+  });
+
+  it("resolves an exact target that has no extension", () => {
+    expect(resolveRelativeImport("src/server/app.ts", "../b", new Set(["src/b"]))).toBe("src/b");
+  });
+
+  it("resolves a directory index and a Python package module", () => {
+    expect(
+      resolveRelativeImport("src/server/app.ts", "../utils", new Set(["src/utils/index.ts"])),
+    ).toBe("src/utils/index.ts");
+    expect(
+      resolveRelativeImport("src/server/app.ts", "../utils", new Set(["src/utils/index.js"])),
+    ).toBe("src/utils/index.js");
+    expect(
+      resolveRelativeImport("src/server/app.ts", "../pkg", new Set(["src/pkg/__init__.py"])),
+    ).toBe("src/pkg/__init__.py");
   });
 });
 
@@ -125,6 +173,63 @@ describe("resolveModuleImport", () => {
 
     expect(resolveModuleImport("util.js", new Set(), filesByBaseName)).toBe("src/a/util.js");
   });
+
+  it("does not let a non-matching alias prefix consume the specifier", () => {
+    const fileSet = new Set(["src/x.ts"]);
+
+    expect(
+      resolveModuleImport("@/x", fileSet, new Map(), [{ prefix: "~", targets: ["src/"] }]),
+    ).toBeNull();
+  });
+
+  it("normalizes repeated slashes in an alias suffix", () => {
+    expect(
+      resolveModuleImport("@//features/user", new Set(["src/features/user.ts"]), new Map(), [
+        { prefix: "@/", targets: ["src/"] },
+      ]),
+    ).toBe("src/features/user.ts");
+  });
+});
+
+describe("resolveModuleImport extension candidates", () => {
+  it.each([
+    ["src/api", "src/api.js"],
+    ["src/api", "src/api.py"],
+    ["src/api", "src/api.go"],
+    ["src/api", "src/api.java"],
+    ["src/api", "src/api.kt"],
+    ["src/api", "src/api.cs"],
+    ["src/api", "src/api.php"],
+    ["src/api", "src/api.rb"],
+    ["src/api", "src/api.rs"],
+    ["src/api", "src/api.bsl"],
+  ])("resolves %s to the sibling %s", (specifier, file) => {
+    expect(resolveModuleImport(specifier, new Set([file]), new Map())).toBe(file);
+  });
+
+  it.each([
+    ["src/pkg", "src/pkg/index.ts"],
+    ["src/pkg", "src/pkg/index.js"],
+    ["src/pkg", "src/pkg/__init__.py"],
+  ])("resolves the package directory %s to %s", (specifier, file) => {
+    expect(resolveModuleImport(specifier, new Set([file]), new Map())).toBe(file);
+  });
+
+  it.each([
+    ["api.ts", "src/deep/api.ts"],
+    ["api.js", "src/pkg/api.js"],
+    ["api.py", "src/deep/api.py"],
+    ["api.go", "src/deep/api.go"],
+    ["api.java", "src/deep/api.java"],
+    ["api.kt", "src/deep/api.kt"],
+    ["api.cs", "src/deep/api.cs"],
+    ["api.php", "src/deep/api.php"],
+    ["api.rb", "src/deep/api.rb"],
+    ["api.rs", "src/deep/api.rs"],
+    ["api.bsl", "src/deep/api.bsl"],
+  ])("falls back to the unique basename %s", (fileName, file) => {
+    expect(resolveModuleImport("api", new Set(), new Map([[fileName, [file]]]))).toBe(file);
+  });
 });
 
 describe("collectAliasRules", () => {
@@ -153,6 +258,49 @@ describe("collectAliasRules", () => {
       { prefix: "@/", targets: ["exact"] },
       { prefix: "@/", targets: ["ok/src"] },
     ]);
+  });
+
+  it("strips block comments, line comments and trailing commas", () => {
+    const rules = collectAliasRules([
+      {
+        content: [
+          "// header comment",
+          "/*",
+          " * alias block",
+          " */",
+          "{",
+          '  "compilerOptions": {',
+          '    "baseUrl": ".",',
+          '    "paths": {',
+          '      "@app/*": ["src/*"], // trailing line comment',
+          '      "@core/*": ["core/*"],',
+          "    },",
+          "  },",
+          "}",
+        ].join("\n"),
+        path: "config/tsconfig.json",
+      },
+    ]);
+
+    expect(rules).toEqual([
+      { prefix: "@app/", targets: ["config/src/"] },
+      { prefix: "@core/", targets: ["config/core/"] },
+    ]);
+  });
+
+  it("ignores JSON configs whose path is not a tsconfig file", () => {
+    const rules = collectAliasRules([
+      {
+        content: '{"compilerOptions":{"paths":{"@other/*":["other/*"]}}}',
+        path: "config/package.json",
+      },
+      {
+        content: '{"compilerOptions":{"paths":{"@backup/*":["backup/*"]}}}',
+        path: "config/tsconfig.json.bak",
+      },
+    ]);
+
+    expect(rules).toEqual([]);
   });
 });
 
@@ -209,5 +357,28 @@ describe("findDependencyCycles", () => {
       ]);
 
     expect(findDependencyCycles(build())).toEqual(findDependencyCycles(build()));
+  });
+
+  it("orders cycles shortest-first even when the longest cycle is declared first", () => {
+    const graph = new Map<string, Set<string>>([
+      ["x", new Set(["y"])],
+      ["y", new Set(["z"])],
+      ["z", new Set(["x"])],
+      ["a", new Set(["b"])],
+      ["b", new Set(["a"])],
+    ]);
+
+    expect(findDependencyCycles(graph).map((cycle) => cycle.length)).toEqual([2, 3]);
+  });
+
+  it("caps the reported cycles at the schema limit", () => {
+    const graph = new Map<string, Set<string>>();
+
+    for (let index = 0; index < 101; index += 1) {
+      graph.set(`a${index}`, new Set([`b${index}`]));
+      graph.set(`b${index}`, new Set([`a${index}`]));
+    }
+
+    expect(findDependencyCycles(graph)).toHaveLength(100);
   });
 });
