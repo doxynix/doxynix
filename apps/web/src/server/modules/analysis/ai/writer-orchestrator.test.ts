@@ -296,7 +296,7 @@ describe("orchestrateWriterTasks requested-doc selection", () => {
     const { result } = await runFor([]);
 
     expect(triggerByTaskAndWait).not.toHaveBeenCalled();
-    expect(result).toEqual({
+    expect(result).toStrictEqual({
       generatedApiMarkdown: undefined,
       generatedArchitecture: undefined,
       generatedChangelog: undefined,
@@ -450,6 +450,24 @@ describe("orchestrateWriterTasks swagger extraction", () => {
       "# Public Interface & Contracts\n## Endpoints / Exports\nnone",
     );
   });
+
+  it("extracts a spec header that does not start at column zero", async () => {
+    // breaks when: the sentinel check treats a leading blank line as "no header", or the header
+    // matcher only tolerates a single space around the words.
+    const content = "\n#  OpenAPI   Specification\n```yaml\nopenapi: 3.0.0\n```";
+    const { result } = await runFor([DocType.API], apiRuns(content));
+
+    expect(result.swaggerYaml).toBe("openapi: 3.0.0");
+  });
+
+  it("leaves a plain code fence untouched", async () => {
+    // breaks when: a non-yaml fence is mistaken for the spec block and stripped.
+    const content = "# OpenAPI Specification\n```ts\nconst x = 1;\n```";
+    const { result } = await runFor([DocType.API], apiRuns(content));
+
+    expect(result.swaggerYaml).toBeUndefined();
+    expect(result.generatedApiMarkdown).toBe(content);
+  });
 });
 
 type Metrics = Parameters<typeof orchestrateWriterTasks>[3];
@@ -503,9 +521,11 @@ function markedDocumentationInput() {
 
   return {
     ...EMPTY_DOC_INPUT,
+    codebase: { ...EMPTY_DOC_INPUT.codebase, configFiles: ["cfg/root.json"] },
     sections: {
       api_reference: {
         ...sections.api_reference,
+        evidencePaths: ["ev/api.ts"],
         section: "api_reference",
         summary: [],
         title: SECTION_MARKERS.api,
@@ -513,6 +533,7 @@ function markedDocumentationInput() {
       },
       architecture: {
         ...sections.architecture,
+        evidencePaths: ["ev/arch.ts"],
         section: "architecture",
         summary: [],
         title: SECTION_MARKERS.architecture,
@@ -520,6 +541,8 @@ function markedDocumentationInput() {
       },
       onboarding: {
         ...sections.onboarding,
+        body: { ...sections.onboarding.body, configPaths: ["cfg/onboard.json"] },
+        evidencePaths: ["ev/onboard.ts"],
         section: "onboarding",
         summary: [],
         title: SECTION_MARKERS.onboarding,
@@ -527,6 +550,8 @@ function markedDocumentationInput() {
       },
       overview: {
         ...sections.overview,
+        body: { ...sections.overview.body, configFiles: ["cfg/overview.json"] },
+        evidencePaths: ["ev/overview.ts"],
         section: "overview",
         summary: [],
         title: SECTION_MARKERS.overview,
@@ -534,6 +559,7 @@ function markedDocumentationInput() {
       },
       risks: {
         ...sections.risks,
+        evidencePaths: ["ev/risks.ts", "ev/risks-only.ts"],
         section: "risks",
         summary: [],
         title: SECTION_MARKERS.risks,
@@ -826,6 +852,136 @@ describe("orchestrateWriterTasks section routing", () => {
     expect(allowedPaths).not.toContain("src/gen/f399.ts");
     expect(allowedPaths.filter((path) => path === "src/gen/f0.ts")).toHaveLength(1);
   });
+
+  it("feeds each writer context the evidence of the sections it documents", async () => {
+    // breaks when: a writer's preferred-path list loses a source, so its context is built from
+    // the wrong evidence.
+    await runPipeline({ docs: ALL_DOCS, metrics: metricsWith(markedDocumentationInput()) });
+
+    const calls = vi.mocked(buildStageContextPack).mock.calls;
+    const preferredFor = (stage: string): string[] => {
+      const call = calls.find(([args]) => (args as { stage: string }).stage === stage);
+      if (call == null) {
+        throw new Error(`no context pack was built for ${stage}`);
+      }
+      return (call[0] as { preferredPaths: string[] }).preferredPaths;
+    };
+
+    expect(preferredFor("writer_architecture")).toEqual(
+      expect.arrayContaining(["ev/arch.ts", "ev/risks.ts", "ev/onboard.ts"]),
+    );
+    expect(preferredFor("writer_architecture")).not.toContain("ev/api.ts");
+    expect(preferredFor("writer_contributing")).toEqual(
+      expect.arrayContaining(["cfg/root.json", "cfg/onboard.json", "cfg/overview.json"]),
+    );
+    expect(preferredFor("writer_readme")).toEqual(
+      expect.arrayContaining(["ev/overview.ts", "ev/arch.ts"]),
+    );
+    expect(preferredFor("writer_readme")).not.toContain("ev/risks.ts");
+  });
+
+  it("allow-lists evidence paths that reach a writer only through the dossier", async () => {
+    // breaks when: the dossier stops carrying the evidence of sections it does not assign directly.
+    const { jobs } = await runPipeline({
+      docs: [DocType.README],
+      metrics: metricsWith(markedDocumentationInput()),
+    });
+    const allowedPaths = JSON.parse(
+      String(jobFor(jobs, "write-readme").payload.allowedPaths),
+    ) as string[];
+
+    expect(allowedPaths).toContain("ev/risks-only.ts");
+    expect(allowedPaths).toContain("ev/api.ts");
+  });
+
+  it("carries the owner and branch auth on every dossier-backed job", async () => {
+    // breaks when: a writer job loses the repo/user identity it needs to commit on the right branch.
+    const { jobs } = await runPipeline({ docs: ALL_DOCS });
+
+    for (const taskId of [
+      "write-readme",
+      "write-api",
+      "write-architecture",
+      "write-contributing",
+    ]) {
+      expect(jobFor(jobs, taskId).payload).toMatchObject({
+        branch: "main",
+        repoId: "r1",
+        userId: "user-1",
+      });
+    }
+  });
+
+  it("drops null and undefined leaves before serializing the dossier", async () => {
+    // breaks when: compactPayload keeps an empty leaf, so the prompt grows with null holes.
+    const { jobs } = await runPipeline({
+      docs: [DocType.README],
+      metrics: metricsWith(EMPTY_DOC_INPUT, {
+        mostComplexFiles: [null, "src/keep.ts"],
+        orphanModules: [undefined, "src/keep2.ts"],
+        securityFindings: [{ extra: null, message: "m", path: "src/s.ts", severity: "error" }],
+      }),
+    });
+    const dossier = JSON.parse(
+      String(jobFor(jobs, "write-readme").payload.engineeringDossierPayload),
+    ) as Record<string, unknown> & { securityFindings: Array<Record<string, unknown>> };
+
+    expect(dossier.mostComplexFiles).toEqual(["src/keep.ts"]);
+    expect(dossier.orphanModules).toEqual(["src/keep2.ts"]);
+    expect(Object.hasOwn(dossier.securityFindings[0] as object, "extra")).toBe(false);
+  });
+
+  it("excludes external and unresolved edges even when they carry a target", async () => {
+    // breaks when: an edge that is not a resolved internal import counts as a module dependency.
+    const graph = {
+      edges: [
+        {
+          fromPath: "src/main.ts",
+          kind: "external" as const,
+          resolved: true,
+          specifier: "react",
+          toPath: "src/ext.ts",
+        },
+        {
+          fromPath: "src/hot.ts",
+          kind: "internal" as const,
+          resolved: false,
+          specifier: "./x",
+          toPath: "src/unresolved.ts",
+        },
+        {
+          fromPath: "src/a.ts",
+          kind: "internal" as const,
+          resolved: true,
+          specifier: "./b",
+          toPath: "src/b.ts",
+        },
+      ],
+      resolvedEdges: 1,
+      unresolvedImportSpecifiers: 0,
+      unresolvedSamples: [],
+    };
+
+    const { jobs } = await runPipeline({
+      docs: [DocType.ARCHITECTURE],
+      evidence: { ...EVIDENCE, dependencyGraph: graph },
+      metrics: metricsWith(dependencyDocumentationInput(), { graphReliability: graph }),
+    });
+    const moduleContext = JSON.parse(
+      String(jobFor(jobs, "write-architecture").payload.moduleContext),
+    ) as {
+      graphPartial: boolean;
+      modules: Array<{ inbound: string[]; outbound: string[]; path: string }>;
+    };
+
+    expect(moduleContext.graphPartial).toBe(false);
+    expect(moduleContext.modules).toEqual([
+      { graphPartial: false, path: "src/main.ts" },
+      { graphPartial: false, outbound: ["src/b.ts"], path: "src/a.ts" },
+      { graphPartial: false, inbound: ["src/a.ts"], path: "src/b.ts" },
+      { graphPartial: false, path: "src/hot.ts" },
+    ]);
+  });
 });
 
 describe("orchestrateWriterTasks writer outcomes", () => {
@@ -867,6 +1023,28 @@ describe("orchestrateWriterTasks writer outcomes", () => {
 
     expect(result.generatedReadme).toBeUndefined();
     expect(analysisResult.analysisRuntime?.writers?.readme).toBe("missing");
+  });
+
+  it("reports every requested writer as missing when no run comes back", async () => {
+    // breaks when: an absent writer is reported with a stale status, or the swagger extractor
+    // touches a document it never received.
+    const { analysisResult, result } = await runPipeline({ docs: ALL_DOCS, runs: [] });
+
+    expect(result).toStrictEqual({
+      generatedApiMarkdown: undefined,
+      generatedArchitecture: undefined,
+      generatedChangelog: undefined,
+      generatedContributing: undefined,
+      generatedReadme: undefined,
+      swaggerYaml: undefined,
+    });
+    expect(analysisResult.analysisRuntime?.writers).toStrictEqual({
+      api: "missing",
+      architecture: "missing",
+      changelog: "missing",
+      contributing: "missing",
+      readme: "missing",
+    });
   });
 
   it("leaves the API document untouched without a closed yaml fence", async () => {
