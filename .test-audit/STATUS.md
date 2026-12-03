@@ -814,23 +814,27 @@ Decision recorded: stay on **jsdom**. A happy-dom migration was evaluated and re
 savings, high churn in the hand-stubbed observers/media/canvas/location behaviour); browser truth stays
 with Playwright, not a different unit environment.
 
-## Where we are — 2026-12-03
+## Where we are — 2026-12-03 (end of wave)
 
-Unit **452 files / 5987 tests**, coverage **93.58 / 89.99**, integration **41 / 245**, `validate` **7/7**,
-ledger **213 rows**.
+Unit **452 files / 6047 tests**, coverage **93.62 / 90.05**, integration **41 / 245**, `validate` **7/7**,
+ledger **218 rows** (+ the instrumenter note).
 
-**Bugs fixed (owner decisions).** A failed run was recorded twice: `onFailure` and `onComplete` both wrote
-the row, published the realtime event and emitted analytics (two events, two labels). The status
-transition is now the idempotency guard (`updateMany` with `status != FAILED`), so the first hook records
-and the second returns. The PR/fix branches stopped emitting their own mislabelled `platform_failure`
-event — one event per failure, carrying the real id and the repo owner. `onWait` no longer disconnects the
-pool shared by every run in the worker.
+**Second real bug fixed.** `resolveRelativeImport` normalized the specifier before testing for `"."`, so
+`pathe.normalize("./utils")` became `"utils"` and the dominant `./sibling` import style never resolved —
+only `../` did. Every consumer of the dependency graph (structure, cycles, entrypoints, artifacts) was
+affected. Fixed by checking the trimmed specifier first; red test added.
 
-**Campaigns:** `writer-orchestrator` 80.00, `graph` 62.44, `call-graph` 76.38, `task-init` 68.16 — all
-with survivors queued for triage. `project-policy`'s campaign is **not meaningful**: the instrumenter
-emitted only 17 mutants for a 591-line file and stops inside the `ProjectPolicy` object literal. Its
-evidence is coverage (99.6% stmts / 96.2% branch, 127 cases) until that is understood.
+**Instrumenter caveat.** `@stryker-mutator/instrumenter@10.1.1` treats `TSAsExpression` as a type node and
+skips the operand, so `} as const;` hides an entire object literal from mutation testing:
+`project-policy.ts` instrumented 17 mutants instead of 594. Removing the assertion (type-safe, `type-check`
+clean) turned the campaign real: **75.55% MSI over 594 mutants**, with 138 survivors in the predicate
+chains as the next triage target. Blast radius recorded in the ledger: 21 files with `as const` and ~25
+with `as` casts under the mutate globs have understated MSIs.
 
-**Open findings:** `deriveGroupId("")` returns `"."` instead of `"other"` (unreachable with real input);
-`MAPPER_FILE_SCORING.maxFilesInTree` is dead while the mapper uses 1000; `repo-file-scanner` delegates
-ignore rules and caps to its caller.
+**Triage results:** `task-init` 68.16 → **95.02**, `writer-orchestrator` 80.00 → **91.23**,
+`graph` 62.44 → **87.38** (re-run after the fix), `call-graph` 76.38 → **85.83**.
+
+Next:
+1. Triage the 138 `project-policy` survivors (predicate chains).
+2. Sweep `as const` under the mutate globs and re-run the affected campaigns.
+3. e2e/visual once Doppler is available.

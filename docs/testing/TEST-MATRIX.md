@@ -167,7 +167,7 @@ Generated 2026-12-03 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/modules/analysis/ai/safety-context.test.ts` | `apps/web/src/server/modules/analysis/ai/safety-context.ts` | 26 | 98.6% | 97.8% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/ai/sentinel-stage.test.ts` | `apps/web/src/server/modules/analysis/ai/sentinel-stage.ts` | 9 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/ai/tokenizer.test.ts` | `apps/web/src/server/modules/analysis/ai/tokenizer.ts` | 8 | 100.0% | 100.0% | N/A (not run) | N/A
-| `apps/web/src/server/modules/analysis/ai/writer-orchestrator.test.ts` | `apps/web/src/server/modules/analysis/ai/writer-orchestrator.ts` | 22 | 100.0% | 98.9% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/ai/writer-orchestrator.test.ts` | `apps/web/src/server/modules/analysis/ai/writer-orchestrator.ts` | 30 | 100.0% | 98.9% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/ai/writer-runner.test.ts` | `apps/web/src/server/modules/analysis/ai/writer-runner.ts` | 10 | 100.0% | 75.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/ai/writer-tasks.test.ts` | `apps/web/src/server/modules/analysis/ai/writer-tasks.ts` | 18 | 100.0% | 81.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/analysis-latest.schemas.test.ts` | `apps/web/src/server/modules/analysis/analysis-latest.schemas.ts` | 11 | 100.0% | 100.0% | N/A (not run) | N/A
@@ -181,7 +181,7 @@ Generated 2026-12-03 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/modules/analysis/engine/core/ai-result-normalize.test.ts` | `apps/web/src/server/modules/analysis/engine/core/ai-result-normalize.ts` | 8 | 87.8% | 75.6% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/engine/core/analysis-result.schemas.test.ts` | `apps/web/src/server/modules/analysis/engine/core/analysis-result.schemas.ts` | 10 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/engine/core/array-utils.test.ts` | `apps/web/src/server/modules/analysis/engine/core/array-utils.ts` | 5 | 100.0% | 100.0% | N/A (not run) | N/A
-| `apps/web/src/server/modules/analysis/engine/core/call-graph.test.ts` | `apps/web/src/server/modules/analysis/engine/core/call-graph.ts` | 25 | 100.0% | 97.7% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/core/call-graph.test.ts` | `apps/web/src/server/modules/analysis/engine/core/call-graph.ts` | 31 | 100.0% | 97.7% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/engine/core/common.test.ts` | `apps/web/src/server/modules/analysis/engine/core/common.ts` | 7 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/engine/core/entrypoints.test.ts` | `apps/web/src/server/modules/analysis/engine/core/entrypoints.ts` | 7 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/engine/core/evidence-collector.test.ts` | `apps/web/src/server/modules/analysis/engine/core/evidence-collector.ts` | 13 | 100.0% | 97.4% | N/A (not run) | N/A
@@ -191,7 +191,7 @@ Generated 2026-12-03 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/modules/analysis/engine/core/fact-collector.test.ts` | `apps/web/src/server/modules/analysis/engine/core/fact-collector.ts` | 25 | 100.0% | 97.2% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/engine/core/file-classifier.test.ts` | `apps/web/src/server/modules/analysis/engine/core/file-classifier.ts` | 4 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/engine/core/framework-catalog.test.ts` | `apps/web/src/server/modules/analysis/engine/core/framework-catalog.ts` | 11 | 100.0% | 100.0% | N/A (not run) | N/A
-| `apps/web/src/server/modules/analysis/engine/core/graph.test.ts` | `apps/web/src/server/modules/analysis/engine/core/graph.ts` | 17 | 100.0% | 98.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/core/graph.test.ts` | `apps/web/src/server/modules/analysis/engine/core/graph.ts` | 32 | 100.0% | 98.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/engine/core/math-utils.test.ts` | `apps/web/src/server/modules/analysis/engine/core/math-utils.ts` | 6 | 100.0% | 75.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/engine/core/metrics.schemas.test.ts` | `apps/web/src/server/modules/analysis/engine/core/metrics.schemas.ts` | 9 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/engine/core/project-map-repair.test.ts` | `apps/web/src/server/modules/analysis/engine/core/project-map-repair.ts` | 3 | 92.3% | 82.0% | N/A (not run) | N/A
@@ -300,7 +300,7 @@ Generated 2026-12-03 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/modules/analysis/tasks/document-file.task.test.ts` | `apps/web/src/server/modules/analysis/tasks/document-file.task.ts` | 5 | 100.0% | 100.0% | 17 / 0 / 0 | 17 total
 | `apps/web/src/server/modules/analysis/tasks/generate-fix.task.test.ts` | `apps/web/src/server/modules/analysis/tasks/generate-fix.task.ts` | 9 | 100.0% | 92.8% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/tasks/handle-task-error.test.ts` | `apps/web/src/server/modules/analysis/tasks/handle-task-error.ts` | 4 | 100.0% | 83.3% | 15 / 0 / 0 | 15 total
-| `apps/web/src/server/modules/analysis/tasks/init.test.ts` | `apps/web/src/server/modules/analysis/tasks/init.ts` | 23 | 93.6% | 90.2% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/tasks/init.test.ts` | `apps/web/src/server/modules/analysis/tasks/init.ts` | 31 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/tasks/pr-analysis-logger.test.ts` | `apps/web/src/server/modules/analysis/tasks/pr-analysis-logger.ts` | 6 | 100.0% | 100.0% | 44 / 0 / 0 | 44 total
 | `apps/web/src/server/modules/analysis/tasks/writer.tasks.test.ts` | `apps/web/src/server/modules/analysis/tasks/writer.tasks.ts` | 5 | 100.0% | 100.0% | 30 / 0 / 0 | 30 total
 | `apps/web/src/server/modules/analytics/analytics.mapper.test.ts` | `apps/web/src/server/modules/analytics/analytics.mapper.ts` | 8 | 100.0% | 100.0% | N/A (not run) | N/A

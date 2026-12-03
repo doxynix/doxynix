@@ -222,6 +222,11 @@ was not in the report — it is never estimated.
 | 2026-12-03 | `engine/core/project-policy.test.ts` | `.../core/project-policy.ts` | 17 | 9 | 6 | 1 | 56.25% | `apps/web/reports/testing/mutation/project-policy-h2-2026-12-03.html`; **not meaningful**: the instrumenter emitted only 17 mutants for a 591-line file (it stops inside the `ProjectPolicy` object literal), so this MSI says nothing about the tests. Coverage (99.6% stmts / 96.2% branch, 127 cases) is the evidence for this module until the instrumenter issue is understood. |
 | 2026-12-03 | `engine/core/graph.test.ts` | `.../core/graph.ts` | 205 | 128 | 77 | 0 | 62.44% | `apps/web/reports/testing/mutation/graph-core-2026-12-03.html`; 17 cases, 100% line / 98% branch. Survivors under triage (33 literals, 13 regexes, 10 conditionals). |
 | 2026-12-03 | `engine/core/call-graph.test.ts` | `.../core/call-graph.ts` | 127 | 95 | 30 | 2 | 76.38% | `apps/web/reports/testing/mutation/call-graph-2026-12-03.html`; 25 cases, 100% line / 97.7% branch, 2 timeouts. Survivors under triage (9 conditionals, 9 literals). |
+| 2026-12-03 | `analysis/tasks/init.test.ts` | `.../tasks/init.ts` | 201 | 191 | 10 | 0 | 95.02% | `apps/web/reports/testing/mutation/task-init-h2-2026-12-03.html`; 31 cases (68.16% before triage). Pins per-task id routing, the idempotency guard in all three branches, the owner-lookup query shape, and the shared middleware id. Survivors: middleware/resume debug copy, the locals key label, and `{handled:false}` → `{}` (both falsy). |
+| 2026-12-03 | `analysis/ai/writer-orchestrator.test.ts` | `.../ai/writer-orchestrator.ts` | 285 | 260 | 25 | 0 | 91.23% | `apps/web/reports/testing/mutation/writer-orchestrator-h2-2026-12-03.html`; 30 cases (80.00% before triage). Pins per-writer evidence allow-lists, auth params, compaction of null/undefined leaves, edge exclusion at the `graphPartial` boundary, and swagger fence variants. Survivors: 13 compaction equivalences, log copy, and the dead `writerErrors` block. |
+| 2026-12-03 | `engine/core/graph.test.ts` | `.../core/graph.ts` | 206 | 180 | 26 | 0 | 87.38% | `apps/web/reports/testing/mutation/graph-core-h3-2026-12-03.html`; 53 cases (62.44% before triage), re-run after the single-dot relative-import fix. Pins whitespace/alias classification, every extension and index candidate, tsconfig comment/trailing-comma stripping, and cycle ordering/cap. Survivors are equivalent guards (`length === 1` fall-through, `hasEdge` on a Set-backed map, zod loose shapes) and unobservable formatter assumptions. |
+| 2026-12-03 | `engine/core/call-graph.test.ts` | `.../core/call-graph.ts` | 127 | 107 | 18 | 0 | 85.83% | `apps/web/reports/testing/mutation/call-graph-h2-2026-12-03.html`; 33 cases (76.38% before triage), 2 timeouts. Pins caller attribution across four grammars, `new` expressions, and malformed-match survival. Survivors: guards whose next call throws into the same catch, and two dead grammar node names. |
+| 2026-12-03 | `engine/core/project-policy.test.ts` | `.../core/project-policy.ts` | 594 | 448 | 138 | 7 | 75.55% | `apps/web/reports/testing/mutation/project-policy-h3-2026-12-03.html`; 127 cases. **First real campaign for this file** after dropping `as const` (the instrumenter skipped the whole operand; see the note below). Survivors are 49 conditionals, 25 logical operators and 19 blocks in the predicate chains — the next triage target. |
 
 ### `context-manager.ts` survivor verdicts (2026-11-24)
 
@@ -995,3 +1000,18 @@ integration suite).
 ## staging.service.ts — без изменений
 
 7 survived / 33 no-coverage остаются: сервис не исполняется в тестах (`stageGeneratedFix`), план покрытия — отдельная задача (см. отчёт).
+
+## Instrumenter caveat: `as const` hides the operand
+
+`@stryker-mutator/instrumenter@10.1.1` lists `TSAsExpression` in `tsTypeAnnotationNodeTypes`, so
+`shouldSkip()` calls `path.skip()` on the whole operand. A file ending in `} as const;` is instrumented
+as if the expression were not there: `project-policy.ts` produced 17 mutants instead of 594 until the
+assertion was replaced with plain `};` (object still inferred, `type-check` clean).
+
+Measured blast radius at the time: 21 files under the `mutate` globs contain `as const` (4
+`*.service.ts`, 4 under `src/server/utils`, 13 under `src/shared/lib`), and 25 more `.service.ts` files
+use `as` casts that hide their operand. Their campaign MSIs are *understated*, not wrong about the code.
+Re-run after removing the assertion, or upgrade the instrumenter when upstream drops `TSAsExpression`
+from that list. Removing `as const` is only safe when nothing depends on the readonly/literal type —
+`type-check` is the check.
+
