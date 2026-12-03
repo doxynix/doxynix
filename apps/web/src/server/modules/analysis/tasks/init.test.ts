@@ -5,9 +5,12 @@ type Hook = (args: HookArgs) => Promise<unknown>;
 
 const mocks = vi.hoisted(() => {
   const handlers: Record<string, Hook> = {};
+  const localKey = { name: "prisma" };
   const localValues = new Map<unknown, unknown>();
   const connect = vi.fn(async () => {});
   const disconnect = vi.fn(async () => {});
+  const realtimePublish = vi.fn(async () => {});
+  const realtimeUser = vi.fn(() => ({ publish: realtimePublish }));
 
   const capture =
     (name: string) =>
@@ -18,8 +21,17 @@ const mocks = vi.hoisted(() => {
   return {
     capture,
     handlers,
+    localKey,
     localValues,
-    prisma: { $connect: connect, $disconnect: disconnect },
+    prisma: {
+      $connect: connect,
+      $disconnect: disconnect,
+      analysis: { findUnique: vi.fn(), updateMany: vi.fn() },
+      generatedFix: { findUnique: vi.fn(), updateMany: vi.fn() },
+      pullRequestAnalysis: { findUnique: vi.fn(), updateMany: vi.fn() },
+    },
+    realtimePublish,
+    realtimeUser,
     setLocal: vi.fn((key: unknown, value: unknown) => {
       localValues.set(key, value);
     }),
@@ -35,12 +47,12 @@ vi.mock("@/server/core/app-logger", () => ({
 vi.mock("@/server/core/posthog-events", () => ({ trackServerEvent: vi.fn() }));
 
 vi.mock("@/server/core/realtime", () => ({
-  realtimeService: { user: vi.fn(() => ({ publish: vi.fn() })) },
+  realtimeService: { user: mocks.realtimeUser },
 }));
 
 vi.mock("@trigger.dev/sdk", () => ({
   locals: {
-    create: (name: string) => ({ name }),
+    create: () => mocks.localKey,
     getOrThrow: (key: unknown) => {
       if (!mocks.localValues.has(key)) {
         throw new Error("Prisma local is not set");
@@ -60,6 +72,7 @@ vi.mock("@trigger.dev/sdk", () => ({
   },
 }));
 
+import { appLogger } from "@/server/core/app-logger";
 import { trackServerEvent } from "@/server/core/posthog-events";
 
 import { getTaskPrisma } from "./init";
@@ -74,7 +87,10 @@ function hook(name: string): Hook {
 
 const runCtx = () => ({ run: { id: "run_test" } });
 
-const taskCtx = () => ({ run: { id: "run_test" }, task: { id: "analyze-repo" } });
+const taskCtx = (taskId = "analyze-repo") => ({
+  run: { id: "run_test" },
+  task: { id: taskId },
+});
 
 const nextMock = () => vi.fn(async () => {});
 
@@ -117,10 +133,11 @@ describe("prisma connection manager middleware", () => {
     expect(mocks.prisma.$disconnect).not.toHaveBeenCalled();
   });
 
-  it("releases the connection only while the run waits", async () => {
+  // breaks when: a paused run disconnects the pool that the other runs in the worker are using.
+  it("keeps the shared pool open while the run waits", async () => {
     await hook("onWait")({ ctx: runCtx(), next: nextMock() });
 
-    expect(mocks.prisma.$disconnect).toHaveBeenCalledOnce();
+    expect(mocks.prisma.$disconnect).not.toHaveBeenCalled();
   });
 
   it("reacquires the connection when the run resumes", async () => {
@@ -188,6 +205,35 @@ describe("analysis task reliability analytics", () => {
     expect(triggers).toEqual(["task_timeout", "manual_cancel", "platform_failure"]);
   });
 
+  // breaks when: onFailure and onComplete both record the same failed run.
+  it("records one failure even when both lifecycle hooks fire", async () => {
+    const ctx = taskCtx();
+    const payload = { analysisId: FAILURE_ANALYSIS_ID };
+
+    mocks.prisma.analysis.updateMany
+      .mockResolvedValueOnce({ count: 1 })
+      .mockResolvedValueOnce({ count: 0 });
+    mocks.prisma.analysis.findUnique.mockResolvedValue({
+      repo: { createdByUserId: "user-7" },
+    });
+
+    await hook("onFailure")({ ctx, error: new Error("boom"), payload } as never);
+    await hook("onComplete")({
+      ctx,
+      payload,
+      result: { error: new Error("boom"), ok: false },
+    } as never);
+
+    expect(mocks.prisma.analysis.updateMany).toHaveBeenCalledTimes(2);
+    expect(mocks.realtimePublish).toHaveBeenCalledOnce();
+    expect(vi.mocked(trackServerEvent)).toHaveBeenCalledOnce();
+    expect(vi.mocked(trackServerEvent)).toHaveBeenCalledWith(
+      "repo_analysis_failed",
+      expect.objectContaining({ analysis_id: FAILURE_ANALYSIS_ID, trigger: "platform_failure" }),
+      "user-7",
+    );
+  });
+
   it("never forwards the raw error text to analytics", async () => {
     // breaks when: the formatted error message is added to the platform failure payload.
     await hook("onFailure")({
@@ -214,5 +260,295 @@ describe("analysis task reliability analytics", () => {
       expect.objectContaining({ duration_ms: null }),
       undefined,
     );
+  });
+});
+
+const FAILURE_ANALYSIS_ID = "0195a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b";
+const FAILURE_USER_ID = "user-7";
+
+const failedUpdate = () => ({ repo: { createdByUserId: FAILURE_USER_ID } });
+
+describe("failsafe database bookkeeping", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.localValues.clear();
+    mocks.prisma.analysis.updateMany.mockResolvedValue({ count: 1 });
+    mocks.prisma.analysis.findUnique.mockResolvedValue(failedUpdate());
+    mocks.prisma.pullRequestAnalysis.updateMany.mockResolvedValue({ count: 1 });
+    mocks.prisma.pullRequestAnalysis.findUnique.mockResolvedValue(failedUpdate());
+    mocks.prisma.generatedFix.updateMany.mockResolvedValue({ count: 1 });
+    mocks.prisma.generatedFix.findUnique.mockResolvedValue(failedUpdate());
+    mocks.realtimeUser.mockReturnValue({ publish: mocks.realtimePublish });
+  });
+
+  it("marks the analysis failed and pushes a truncated message with final progress", async () => {
+    // breaks when: the stored error is truncated, the realtime message is not, or progress
+    // is anything but 100.
+    const longMessage = "x".repeat(120);
+
+    await hook("onFailure")({
+      ctx: taskCtx(),
+      error: new Error(longMessage),
+      payload: { analysisId: FAILURE_ANALYSIS_ID },
+    } as never);
+
+    expect(mocks.prisma.analysis.updateMany).toHaveBeenCalledWith({
+      data: { error: longMessage, status: "FAILED" },
+      where: { id: FAILURE_ANALYSIS_ID, status: { not: "FAILED" } },
+    });
+    expect(mocks.realtimeUser).toHaveBeenCalledWith(FAILURE_USER_ID);
+    expect(mocks.realtimePublish).toHaveBeenCalledWith("analysis-progress", {
+      analysisId: FAILURE_ANALYSIS_ID,
+      message: `Task aborted on platform: ${"x".repeat(80)}...`,
+      progress: 100,
+      status: "FAILED",
+    });
+    expect(vi.mocked(trackServerEvent)).toHaveBeenCalledWith(
+      "repo_analysis_failed",
+      {
+        analysis_id: FAILURE_ANALYSIS_ID,
+        duration_ms: null,
+        fix_id: null,
+        source: "platform",
+        stage: "analyze-repo",
+        trigger: "platform_failure",
+      },
+      FAILURE_USER_ID,
+    );
+  });
+
+  it("does no bookkeeping for a successful run", async () => {
+    // breaks when: onComplete starts treating a successful result as a failure.
+    await hook("onComplete")({
+      ctx: taskCtx(),
+      payload: { analysisId: FAILURE_ANALYSIS_ID },
+      result: { data: undefined, ok: true },
+    } as never);
+
+    expect(mocks.prisma.analysis.updateMany).not.toHaveBeenCalled();
+    expect(mocks.prisma.pullRequestAnalysis.updateMany).not.toHaveBeenCalled();
+    expect(mocks.prisma.generatedFix.updateMany).not.toHaveBeenCalled();
+    expect(mocks.realtimePublish).not.toHaveBeenCalled();
+    expect(vi.mocked(trackServerEvent)).not.toHaveBeenCalled();
+  });
+
+  it("uses the timeout default when onComplete has no error value", async () => {
+    // breaks when: a missing result.error becomes "undefined" or "null" in the row.
+    await hook("onComplete")({
+      ctx: taskCtx(),
+      payload: { analysisId: FAILURE_ANALYSIS_ID },
+      result: { error: undefined, ok: false },
+    } as never);
+
+    expect(mocks.prisma.analysis.updateMany).toHaveBeenCalledWith({
+      data: {
+        error: "Uncaught execution failure / Timeout on Trigger.dev",
+        status: "FAILED",
+      },
+      where: { id: FAILURE_ANALYSIS_ID, status: { not: "FAILED" } },
+    });
+    expect(vi.mocked(trackServerEvent)).toHaveBeenCalledWith(
+      "repo_analysis_failed",
+      expect.objectContaining({
+        analysis_id: FAILURE_ANALYSIS_ID,
+        stage: "analyze-repo",
+        trigger: "task_timeout",
+      }),
+      FAILURE_USER_ID,
+    );
+  });
+
+  it("normalizes every non-Error rejection shape to a readable message", async () => {
+    // breaks when: formatTaskError stops unwrapping `.message`, stops passing a string
+    // through, or lets "[object Object]" reach the row.
+    const cases: Array<[unknown, string]> = [
+      [{ code: "E_UPSTREAM" }, "Something unexpected happened"],
+      [{ message: "gateway exploded" }, "gateway exploded"],
+      ["pr analysis failed", "pr analysis failed"],
+      ["   ", "Something unexpected happened"],
+    ];
+
+    for (const [error] of cases) {
+      await hook("onFailure")({
+        ctx: taskCtx(),
+        error,
+        payload: { analysisId: FAILURE_ANALYSIS_ID },
+      } as never);
+    }
+
+    const stored = vi
+      .mocked(mocks.prisma.analysis.updateMany)
+      .mock.calls.map(([args]) => (args as { data: { error: string } }).data.error);
+
+    expect(stored).toEqual(cases.map(([, expected]) => expected));
+    expect(stored.join("\n")).not.toContain("[object Object]");
+  });
+
+  it("marks the PR analysis failed and attributes the event to its repo owner", async () => {
+    // breaks when: the PR branch writes to the repo analysis table, drops the PR id, or
+    // routes the analytics event to another stage.
+    await hook("onFailure")({
+      ctx: taskCtx("analyze-pr"),
+      error: new Error("diff fetch failed"),
+      payload: { prAnalysisId: "pr-123" },
+    } as never);
+
+    expect(mocks.prisma.pullRequestAnalysis.updateMany).toHaveBeenCalledWith({
+      data: { error: "diff fetch failed", status: "FAILED" },
+      where: { id: "pr-123", status: { not: "FAILED" } },
+    });
+    expect(mocks.prisma.analysis.updateMany).not.toHaveBeenCalled();
+    expect(mocks.realtimePublish).not.toHaveBeenCalled();
+    expect(vi.mocked(trackServerEvent)).toHaveBeenNthCalledWith(
+      1,
+      "repo_analysis_failed",
+      {
+        analysis_id: "pr-123",
+        duration_ms: null,
+        fix_id: null,
+        source: "platform",
+        stage: "analyze-pr",
+        trigger: "platform_failure",
+      },
+      FAILURE_USER_ID,
+    );
+  });
+
+  it("marks a generated fix failed and reports the fix id", async () => {
+    // breaks when: a cancelled fix keeps its GENERATING status or loses its fix_id.
+    await hook("onFailure")({
+      ctx: taskCtx("generate-fix"),
+      error: null,
+      payload: { fixId: "fix-9" },
+    } as never);
+
+    expect(mocks.prisma.generatedFix.updateMany).toHaveBeenCalledWith({
+      data: { status: "FAILED" },
+      where: { id: "fix-9", status: { not: "FAILED" } },
+    });
+    expect(vi.mocked(trackServerEvent)).toHaveBeenNthCalledWith(
+      1,
+      "repo_analysis_failed",
+      {
+        analysis_id: null,
+        duration_ms: null,
+        fix_id: "fix-9",
+        source: "platform",
+        stage: "generate-fix",
+        trigger: "platform_failure",
+      },
+      FAILURE_USER_ID,
+    );
+    expect(vi.mocked(appLogger).info).toHaveBeenCalledWith({
+      fixId: "fix-9",
+      msg: "[Failsafe Cleanup] Reset cancelled/failed AI Fix status to FAILED",
+    });
+  });
+
+  it("only reports analytics for a task it does not own", async () => {
+    // breaks when: an unrelated task starts writing analysis rows.
+    await hook("onFailure")({
+      ctx: taskCtx("document-file"),
+      error: new Error("nope"),
+      payload: { analysisId: "a-9", path: "src/a.ts" },
+    } as never);
+
+    expect(mocks.prisma.analysis.updateMany).not.toHaveBeenCalled();
+    expect(mocks.prisma.pullRequestAnalysis.updateMany).not.toHaveBeenCalled();
+    expect(mocks.prisma.generatedFix.updateMany).not.toHaveBeenCalled();
+    expect(mocks.realtimePublish).not.toHaveBeenCalled();
+    expect(vi.mocked(trackServerEvent)).toHaveBeenCalledOnce();
+    expect(vi.mocked(trackServerEvent)).toHaveBeenCalledWith(
+      "repo_analysis_failed",
+      expect.objectContaining({
+        analysis_id: "a-9",
+        stage: "document-file",
+        trigger: "platform_failure",
+      }),
+      undefined,
+    );
+  });
+
+  it("prefers the run-scoped client when the middleware exposed it", async () => {
+    // breaks when: cleanup bypasses the run local and writes through the global singleton.
+    const taskPrisma = {
+      analysis: {
+        findUnique: vi.fn(async () => failedUpdate()),
+        updateMany: vi.fn(async () => ({ count: 1 })),
+      },
+    };
+    mocks.localValues.set(mocks.localKey, taskPrisma);
+
+    await hook("onFailure")({
+      ctx: taskCtx(),
+      error: new Error("boom"),
+      payload: { analysisId: FAILURE_ANALYSIS_ID },
+    } as never);
+
+    expect(taskPrisma.analysis.updateMany).toHaveBeenCalledOnce();
+    expect(mocks.prisma.analysis.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("falls back to the global client when the run local is out of scope", async () => {
+    // breaks when: a missing local throws instead of writing the FAILED row.
+    mocks.localValues.clear();
+
+    await hook("onFailure")({
+      ctx: taskCtx(),
+      error: new Error("boom"),
+      payload: { analysisId: FAILURE_ANALYSIS_ID },
+    } as never);
+
+    expect(mocks.prisma.analysis.updateMany).toHaveBeenCalledOnce();
+    expect(vi.mocked(appLogger).debug).toHaveBeenCalledWith({
+      msg: "[Failsafe Cleanup] Locals out of scope, falling back to global Prisma singleton",
+    });
+  });
+
+  it("swallows a database failure and still emits the platform event", async () => {
+    // breaks when: a failed cleanup reject the hook, so the analytics event is lost too.
+    mocks.prisma.analysis.updateMany
+      .mockRejectedValueOnce(new Error("db offline"))
+      .mockRejectedValueOnce("db offline");
+
+    await expect(
+      hook("onFailure")({
+        ctx: taskCtx(),
+        error: new Error("boom"),
+        payload: { analysisId: FAILURE_ANALYSIS_ID },
+      } as never),
+    ).resolves.toBeUndefined();
+    await expect(
+      hook("onFailure")({
+        ctx: taskCtx(),
+        error: new Error("boom"),
+        payload: { analysisId: FAILURE_ANALYSIS_ID },
+      } as never),
+    ).resolves.toBeUndefined();
+
+    const logged = vi
+      .mocked(appLogger)
+      .error.mock.calls.map(([args]) => (args as unknown as { dbError: string }).dbError);
+    expect(logged).toEqual(["db offline", "db offline"]);
+    expect(vi.mocked(appLogger).error).toHaveBeenCalledWith(
+      expect.objectContaining({
+        msg: "[Failsafe Cleanup Failed] Could not reset database status for task analyze-repo",
+      }),
+    );
+    expect(vi.mocked(trackServerEvent)).toHaveBeenCalledTimes(2);
+  });
+
+  it("logs the attempt number when a run starts", async () => {
+    // breaks when: the log loses the attempt number, which is the only retry signal.
+    await hook("onStartAttempt")({
+      ctx: { attempt: { number: 3 }, run: { id: "run_test" }, task: { id: "analyze-repo" } },
+    } as never);
+
+    expect(vi.mocked(appLogger).info).toHaveBeenCalledWith({
+      attempt: 3,
+      msg: "[Trigger.dev] Starting execution of task analyze-repo (Attempt #3)",
+      runId: "run_test",
+      task: "analyze-repo",
+    });
   });
 });
