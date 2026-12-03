@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { MAX_PARSE_BYTES } from "@/server/core/tree-sitter";
+
 import { typescriptQuerySpec } from "../extractors/queries/typescript";
 import { extractCallSites, resolveCallSites } from "./call-graph";
 import type { ModuleRef } from "./discovery.types";
@@ -80,6 +82,110 @@ describe("extractCallSites", () => {
     );
 
     expect(sites).toEqual([]);
+  });
+
+  it("returns nothing when the query spec has no calls query", async () => {
+    const file = { content: "function a() { b(); }", path: "src/no-calls.ts" };
+
+    await expect(
+      extractCallSites(file, ".ts", { ...typescriptQuerySpec, calls: undefined }),
+    ).resolves.toEqual([]);
+    await expect(
+      extractCallSites(file, ".ts", { ...typescriptQuerySpec, calls: "   " }),
+    ).resolves.toEqual([]);
+  });
+
+  it("returns nothing for an extension without a language spec", async () => {
+    const sites = await extractCallSites(
+      { content: "a();", path: "src/file.unknown" },
+      ".unknown",
+      typescriptQuerySpec,
+    );
+
+    expect(sites).toEqual([]);
+  });
+
+  it("returns nothing when the source exceeds the parse byte cap", async () => {
+    const sites = await extractCallSites(
+      { content: "a();".padEnd(MAX_PARSE_BYTES + 1, " "), path: "src/huge.ts" },
+      ".ts",
+      typescriptQuerySpec,
+    );
+
+    expect(sites).toEqual([]);
+  });
+
+  it("skips matches that are missing an expression or a callee", async () => {
+    const file = { content: "function a() { b(); }", path: "src/partial.ts" };
+
+    await expect(
+      extractCallSites(file, ".ts", {
+        ...typescriptQuerySpec,
+        calls: "(identifier) @call.name",
+      }),
+    ).resolves.toEqual([]);
+    await expect(
+      extractCallSites(file, ".ts", {
+        ...typescriptQuerySpec,
+        calls: "(function_declaration) @call.expression",
+      }),
+    ).resolves.toEqual([]);
+  });
+
+  it("captures a top-level call with no enclosing function", async () => {
+    const sites = await extractCallSites(
+      { content: "foo();", path: "src/top.ts" },
+      ".ts",
+      typescriptQuerySpec,
+    );
+
+    expect(sites).toEqual([
+      expect.objectContaining({ calleeName: "foo", callerName: null, line: 1 }),
+    ]);
+  });
+
+  it("attributes a recursive call to the function itself", async () => {
+    const sites = await extractCallSites(
+      { content: "function a() {\n  a();\n}", path: "src/rec.ts" },
+      ".ts",
+      typescriptQuerySpec,
+    );
+
+    expect(sites).toEqual([expect.objectContaining({ calleeName: "a", callerName: "a", line: 2 })]);
+  });
+
+  it("returns one site per duplicate call in the same caller", async () => {
+    const sites = await extractCallSites(
+      { content: "function a() { b(); b(); }", path: "src/dup.ts" },
+      ".ts",
+      typescriptQuerySpec,
+    );
+
+    expect(sites).toHaveLength(2);
+    expect(sites.map((site) => site.callerName)).toEqual(["a", "a"]);
+    expect(sites.map((site) => site.calleeName)).toEqual(["b", "b"]);
+  });
+
+  it("walks past a non-declarator parent to find the declarator name", async () => {
+    const sites = await extractCallSites(
+      { content: "const f = cond ? function () { g(); } : null;", path: "src/ternary.ts" },
+      ".ts",
+      typescriptQuerySpec,
+    );
+
+    expect(sites).toEqual([expect.objectContaining({ calleeName: "g", callerName: "f" })]);
+  });
+
+  it("returns a null caller for an anonymous function without a declarator", async () => {
+    const sites = await extractCallSites(
+      { content: "register(function () { g(); });", path: "src/anon.ts" },
+      ".ts",
+      typescriptQuerySpec,
+    );
+
+    expect(sites.find((site) => site.calleeName === "g")).toEqual(
+      expect.objectContaining({ calleeName: "g", callerName: null }),
+    );
   });
 });
 
@@ -169,5 +275,132 @@ describe("resolveCallSites", () => {
     );
 
     expect(edges).toEqual([expect.objectContaining({ calleeName: "bar", resolved: false })]);
+  });
+
+  it("leaves a call through a require import unresolved", () => {
+    const edges = resolveCallSites(
+      [{ calleeName: "foo", callerName: "main", line: 3, path: "src/a.ts" }],
+      new Map([["src/a.ts", [{ kind: "require", names: ["foo"], source: "./b" }]]]),
+      exportedFoo(),
+      () => "src/b.ts",
+    );
+
+    expect(edges).toEqual([expect.objectContaining({ calleeName: "foo", resolved: false })]);
+  });
+
+  it("skips side-effect imports and resolves through a named import", () => {
+    const edges = resolveCallSites(
+      [{ calleeName: "foo", callerName: "main", line: 3, path: "src/a.ts" }],
+      new Map([
+        [
+          "src/a.ts",
+          [
+            { kind: "side-effect", source: "./b" },
+            { kind: "named", names: ["foo"], source: "./b" },
+          ],
+        ],
+      ]),
+      exportedFoo(),
+      () => "src/b.ts",
+    );
+
+    expect(edges).toEqual([
+      expect.objectContaining({ calleeName: "foo", resolved: true, targetPath: "src/b.ts" }),
+    ]);
+  });
+
+  it("leaves a local call without an import unresolved", () => {
+    const edges = resolveCallSites(
+      [{ calleeName: "foo", callerName: "main", line: 3, path: "src/a.ts" }],
+      new Map(),
+      exportedFoo(),
+      () => "src/b.ts",
+    );
+
+    expect(edges).toEqual([
+      {
+        calleeName: "foo",
+        callerName: "main",
+        line: 3,
+        path: "src/a.ts",
+        resolved: false,
+      },
+    ]);
+  });
+
+  it("treats an import without a names list as a non-match", () => {
+    const edges = resolveCallSites(
+      [{ calleeName: "foo", callerName: "main", line: 3, path: "src/a.ts" }],
+      new Map([["src/a.ts", [{ kind: "named", source: "./b" }]]]),
+      exportedFoo(),
+      () => "src/b.ts",
+    );
+
+    expect(edges).toEqual([expect.objectContaining({ calleeName: "foo", resolved: false })]);
+  });
+
+  it("leaves a call unresolved when the import cannot be resolved to a path", () => {
+    const edges = resolveCallSites(
+      [{ calleeName: "foo", callerName: "main", line: 3, path: "src/a.ts" }],
+      new Map([["src/a.ts", [{ kind: "named", names: ["foo"], source: "./missing" }]]]),
+      exportedFoo(),
+      () => null,
+    );
+
+    expect(edges).toEqual([expect.objectContaining({ calleeName: "foo", resolved: false })]);
+  });
+
+  it("leaves a call unresolved when the target does not export the callee", () => {
+    const index = buildSymbolIndex([
+      moduleRef("src/b.ts", [
+        { confidence: 78, exported: false, kind: "function", name: "foo", path: "src/b.ts" },
+      ]),
+    ]);
+
+    const edges = resolveCallSites(
+      [{ calleeName: "foo", callerName: "main", line: 3, path: "src/a.ts" }],
+      new Map([["src/a.ts", [{ kind: "named", names: ["foo"], source: "./b" }]]]),
+      index,
+      () => "src/b.ts",
+    );
+
+    expect(edges).toEqual([expect.objectContaining({ calleeName: "foo", resolved: false })]);
+  });
+
+  it("preserves site order and one edge per site", () => {
+    const sites = [
+      { calleeName: "foo", callerName: "a", line: 1, path: "src/a.ts" },
+      { calleeName: "foo", callerName: "a", line: 2, path: "src/a.ts" },
+    ];
+
+    const edges = resolveCallSites(
+      sites,
+      new Map([["src/a.ts", [{ kind: "named", names: ["foo"], source: "./b" }]]]),
+      exportedFoo(),
+      () => "src/b.ts",
+    );
+
+    expect(edges.map((edge) => edge.line)).toEqual([1, 2]);
+    expect(edges.every((edge) => edge.resolved && edge.targetPath === "src/b.ts")).toBe(true);
+  });
+
+  it("returns the full resolved edge shape", () => {
+    const edges = resolveCallSites(
+      [{ calleeName: "foo", callerName: "main", line: 3, path: "src/a.ts" }],
+      new Map([["src/a.ts", [{ kind: "named", names: ["foo"], source: "./b" }]]]),
+      exportedFoo(),
+      () => "src/b.ts",
+    );
+
+    expect(edges).toEqual([
+      {
+        calleeName: "foo",
+        callerName: "main",
+        line: 3,
+        path: "src/a.ts",
+        resolved: true,
+        targetPath: "src/b.ts",
+      },
+    ]);
   });
 });

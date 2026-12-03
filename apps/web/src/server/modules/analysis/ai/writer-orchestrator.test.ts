@@ -451,3 +451,443 @@ describe("orchestrateWriterTasks swagger extraction", () => {
     );
   });
 });
+
+type Metrics = Parameters<typeof orchestrateWriterTasks>[3];
+type Evidence = Parameters<typeof orchestrateWriterTasks>[2];
+
+function metricsWith(
+  documentationInput: unknown,
+  overrides: Record<string, unknown> = {},
+): Metrics {
+  return { ...HARD_METRICS, documentationInput, ...overrides } as unknown as Metrics;
+}
+
+async function runPipeline(options: {
+  docs: DocType[];
+  evidence?: Evidence;
+  metrics?: Metrics;
+  runs?: unknown[];
+}) {
+  const analysisResult = {} as unknown as Parameters<typeof orchestrateWriterTasks>[1];
+  triggerByTaskAndWait.mockResolvedValue({ runs: options.runs ?? [] });
+
+  const result = await orchestrateWriterTasks(
+    [{ content: "export const a = 1;", path: "src/a.ts" }],
+    analysisResult,
+    options.evidence ?? EVIDENCE,
+    options.metrics ?? HARD_METRICS,
+    "analysis-1",
+    options.docs,
+    REPO,
+    "user-1",
+    "English",
+  );
+
+  return {
+    analysisResult,
+    jobs: (triggerByTaskAndWait.mock.calls.at(-1)?.[0] ?? []) as BatchJob[],
+    result,
+  };
+}
+
+const SECTION_MARKERS = {
+  api: "API_SECTION_MARKER",
+  architecture: "ARCHITECTURE_SECTION_MARKER",
+  onboarding: "ONBOARDING_SECTION_MARKER",
+  overview: "OVERVIEW_SECTION_MARKER",
+  risks: "RISKS_SECTION_MARKER",
+} as const;
+
+function markedDocumentationInput() {
+  const { sections } = EMPTY_DOC_INPUT;
+
+  return {
+    ...EMPTY_DOC_INPUT,
+    sections: {
+      api_reference: {
+        ...sections.api_reference,
+        section: "api_reference",
+        summary: [],
+        title: SECTION_MARKERS.api,
+        unknowns: [],
+      },
+      architecture: {
+        ...sections.architecture,
+        section: "architecture",
+        summary: [],
+        title: SECTION_MARKERS.architecture,
+        unknowns: [],
+      },
+      onboarding: {
+        ...sections.onboarding,
+        section: "onboarding",
+        summary: [],
+        title: SECTION_MARKERS.onboarding,
+        unknowns: [],
+      },
+      overview: {
+        ...sections.overview,
+        section: "overview",
+        summary: [],
+        title: SECTION_MARKERS.overview,
+        unknowns: [],
+      },
+      risks: {
+        ...sections.risks,
+        section: "risks",
+        summary: [],
+        title: SECTION_MARKERS.risks,
+        unknowns: [],
+      },
+    },
+  };
+}
+
+function dependencyDocumentationInput() {
+  const { architecture } = EMPTY_DOC_INPUT.sections;
+
+  return {
+    ...EMPTY_DOC_INPUT,
+    sections: {
+      ...EMPTY_DOC_INPUT.sections,
+      architecture: {
+        ...architecture,
+        body: {
+          ...architecture.body,
+          dependencyHotspots: [{ exports: 1, inbound: 0, outbound: 1, path: "src/hot.ts" }],
+          modules: [
+            {
+              apiSurface: 2,
+              categories: [],
+              exports: 1,
+              parseTier: "heuristic" as const,
+              path: "src/a.ts",
+              upstreamCallers: [],
+            },
+            {
+              apiSurface: 1,
+              categories: [],
+              exports: 1,
+              parseTier: "tree-sitter" as const,
+              path: "src/b.ts",
+              upstreamCallers: ["src/a.ts"],
+            },
+          ],
+          primaryEntrypoints: ["src/main.ts"],
+        },
+      },
+    },
+  };
+}
+
+const DEPENDENCY_GRAPH = {
+  edges: [
+    {
+      fromPath: "src/a.ts",
+      kind: "internal" as const,
+      resolved: true,
+      specifier: "../b",
+      toPath: "src/b.ts",
+    },
+    { fromPath: "src/b.ts", kind: "internal" as const, resolved: false, specifier: "./missing" },
+    { fromPath: "src/c.ts", kind: "external" as const, resolved: true, specifier: "react" },
+    { fromPath: "src/d.ts", kind: "internal" as const, resolved: true, specifier: "./e" },
+  ],
+  resolvedEdges: 1,
+  unresolvedImportSpecifiers: 2,
+  unresolvedSamples: [{ fromPath: "src/b.ts", specifier: "./missing" }],
+};
+
+const apiWriterRuns = (content: string) => [
+  { ok: true, output: { content, name: "api", status: "llm" }, taskIdentifier: "write-api" },
+];
+
+describe("orchestrateWriterTasks section routing", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    stageContext();
+  });
+
+  it("gives each writer only the sections it documents", async () => {
+    // breaks when: two writers start sharing a payload, e.g. API sections reach the README.
+    const { jobs } = await runPipeline({
+      docs: ALL_DOCS,
+      metrics: metricsWith(markedDocumentationInput()),
+    });
+    const bodyOf = (taskId: string) => String(jobFor(jobs, taskId).payload.payload);
+
+    const readme = bodyOf("write-readme");
+    expect(readme).toContain(SECTION_MARKERS.overview);
+    expect(readme).toContain(SECTION_MARKERS.onboarding);
+    expect(readme).toContain(SECTION_MARKERS.architecture);
+    expect(readme).not.toContain(SECTION_MARKERS.api);
+    expect(readme).not.toContain(SECTION_MARKERS.risks);
+
+    const api = bodyOf("write-api");
+    expect(api).toContain(SECTION_MARKERS.api);
+    expect(api).not.toContain(SECTION_MARKERS.architecture);
+    expect(api).not.toContain(SECTION_MARKERS.overview);
+
+    const contributing = bodyOf("write-contributing");
+    expect(contributing).toContain(SECTION_MARKERS.onboarding);
+    expect(contributing).toContain(SECTION_MARKERS.overview);
+    expect(contributing).not.toContain(SECTION_MARKERS.api);
+    expect(contributing).not.toContain(SECTION_MARKERS.architecture);
+
+    const architecture = bodyOf("write-architecture");
+    expect(architecture).toContain(SECTION_MARKERS.architecture);
+    expect(architecture).not.toContain(SECTION_MARKERS.api);
+
+    const architectureJob = jobFor(jobs, "write-architecture").payload;
+    expect(String(architectureJob.risksPayload)).toContain(SECTION_MARKERS.risks);
+    expect(String(architectureJob.onboardingPayload)).toContain(SECTION_MARKERS.onboarding);
+  });
+
+  it("builds the module dependency context from resolved internal edges only", async () => {
+    // breaks when: an unresolved or external edge is counted as an internal dependency.
+    const { jobs } = await runPipeline({
+      docs: [DocType.ARCHITECTURE],
+      evidence: { ...EVIDENCE, dependencyGraph: DEPENDENCY_GRAPH },
+      metrics: metricsWith(dependencyDocumentationInput(), {
+        graphReliability: DEPENDENCY_GRAPH,
+      }),
+    });
+
+    const architectureJob = jobFor(jobs, "write-architecture").payload;
+    const moduleContext = JSON.parse(String(architectureJob.moduleContext)) as {
+      graphPartial: boolean;
+      modules: Array<{
+        graphPartial: boolean;
+        inbound: string[];
+        outbound: string[];
+        path: string;
+      }>;
+      resolvedInternalEdges: number;
+      unresolvedInternalImports: number;
+    };
+
+    expect(moduleContext.graphPartial).toBe(true);
+    expect(moduleContext.resolvedInternalEdges).toBe(1);
+    expect(moduleContext.unresolvedInternalImports).toBe(2);
+    expect(moduleContext.modules).toEqual([
+      { graphPartial: true, path: "src/main.ts" },
+      { graphPartial: true, outbound: ["src/b.ts"], path: "src/a.ts" },
+      { graphPartial: true, inbound: ["src/a.ts"], path: "src/b.ts" },
+      { graphPartial: true, path: "src/hot.ts" },
+    ]);
+
+    const allowedPaths = JSON.parse(String(architectureJob.allowedPaths)) as string[];
+    for (const path of ["src/main.ts", "src/a.ts", "src/b.ts", "src/hot.ts"]) {
+      expect(allowedPaths).toContain(path);
+    }
+  });
+
+  it("prefers the metrics graph reliability over the evidence snapshot", async () => {
+    // breaks when: a recomputed metric is overridden by the raw evidence numbers.
+    const fromMetrics = await runPipeline({
+      docs: [DocType.README],
+      metrics: metricsWith(EMPTY_DOC_INPUT, {
+        graphReliability: {
+          resolvedEdges: 9,
+          unresolvedImportSpecifiers: 4,
+          unresolvedSamples: [{ fromPath: "m.ts", specifier: "m" }],
+        },
+      }),
+    });
+    const metricsPayload = JSON.parse(
+      String(jobFor(fromMetrics.jobs, "write-readme").payload.engineeringDossierPayload),
+    ) as { graphReliability: Record<string, unknown> };
+
+    expect(metricsPayload.graphReliability).toEqual({
+      resolvedEdges: 9,
+      unresolvedImportSpecifiers: 4,
+      unresolvedSamples: [{ fromPath: "m.ts", specifier: "m" }],
+    });
+
+    const fromEvidence = await runPipeline({
+      docs: [DocType.README],
+      metrics: metricsWith(EMPTY_DOC_INPUT, { graphReliability: undefined }),
+    });
+    const fallbackPayload = JSON.parse(
+      String(jobFor(fromEvidence.jobs, "write-readme").payload.engineeringDossierPayload),
+    ) as { graphReliability: Record<string, unknown> };
+
+    expect(fallbackPayload.graphReliability).toEqual({
+      resolvedEdges: 1,
+      unresolvedImportSpecifiers: 0,
+    });
+  });
+
+  it("keeps populated dossier arrays, drops empty placeholders, and allow-lists their paths", async () => {
+    // breaks when: compactPayload stops dropping empty entries, or a dossier path source
+    // stops reaching the writer's allow-list.
+    const { jobs } = await runPipeline({
+      docs: [DocType.README],
+      metrics: metricsWith(EMPTY_DOC_INPUT, {
+        changeCoupling: [{ commits: 3, fromPath: "src/x.ts", toPath: "src/y.ts" }, {}],
+        churnHotspots: [{ churnScore: 2, commitsInWindow: 5, path: "src/h.ts" }],
+        dependencyCycles: [["src/a.ts", "src/b.ts"], []],
+        dependencyHotspots: [{ exports: 1, inbound: 1, outbound: 0, path: "src/d.ts" }],
+        mostComplexFiles: ["src/c.ts"],
+        orphanModules: ["src/o.ts"],
+        securityFindings: [{ message: "hardcoded secret", path: "src/s.ts", severity: "error" }],
+      }),
+    });
+
+    const readmeJob = jobFor(jobs, "write-readme").payload;
+    const dossier = JSON.parse(String(readmeJob.engineeringDossierPayload)) as Record<
+      string,
+      unknown
+    >;
+
+    expect(dossier.changeCoupling).toEqual([
+      { commits: 3, fromPath: "src/x.ts", toPath: "src/y.ts" },
+    ]);
+    expect(dossier.churnHotspots).toEqual([
+      { churnScore: 2, commitsInWindow: 5, path: "src/h.ts" },
+    ]);
+    expect(dossier.dependencyCycles).toEqual([["src/a.ts", "src/b.ts"]]);
+    expect(dossier.dependencyHotspots).toEqual([
+      { exports: 1, inbound: 1, outbound: 0, path: "src/d.ts" },
+    ]);
+    expect(dossier.mostComplexFiles).toEqual(["src/c.ts"]);
+    expect(dossier.orphanModules).toEqual(["src/o.ts"]);
+    expect(dossier.securityFindings).toEqual([
+      { message: "hardcoded secret", path: "src/s.ts", severity: "error" },
+    ]);
+
+    const allowedPaths = JSON.parse(String(readmeJob.allowedPaths)) as string[];
+    for (const path of [
+      "src/x.ts",
+      "src/y.ts",
+      "src/h.ts",
+      "src/a.ts",
+      "src/b.ts",
+      "src/d.ts",
+      "src/c.ts",
+      "src/o.ts",
+      "src/s.ts",
+    ]) {
+      expect(allowedPaths).toContain(path);
+    }
+
+    const withoutOptionalArrays = await runPipeline({
+      docs: [DocType.README],
+      metrics: metricsWith(EMPTY_DOC_INPUT, {
+        changeCoupling: undefined,
+        churnHotspots: undefined,
+      }),
+    });
+    const fallbackDossier = JSON.parse(
+      String(jobFor(withoutOptionalArrays.jobs, "write-readme").payload.engineeringDossierPayload),
+    ) as Record<string, unknown>;
+
+    expect(Object.hasOwn(fallbackDossier, "changeCoupling")).toBe(false);
+    expect(Object.hasOwn(fallbackDossier, "churnHotspots")).toBe(false);
+  });
+
+  it("schedules writers in a fixed order whatever order the request lists them", async () => {
+    // breaks when: the batch order starts following the caller's array, which changes which
+    // writer wins the shared concurrency queue.
+    const { jobs } = await runPipeline({
+      docs: [
+        DocType.CHANGELOG,
+        DocType.CONTRIBUTING,
+        DocType.ARCHITECTURE,
+        DocType.API,
+        DocType.README,
+      ],
+    });
+
+    expect(jobs.map((job) => job.task.id)).toEqual([
+      "write-readme",
+      "write-api",
+      "write-architecture",
+      "write-contributing",
+      "write-changelog",
+    ]);
+    expect(jobs.every((job) => job.options?.concurrencyKey === "user-writers-user-1")).toBe(true);
+  });
+
+  it("caps each writer's allow-list to keep the prompt bounded", async () => {
+    // breaks when: the cap is dropped and the whole dossier path set reaches the prompt.
+    const metrics = metricsWith(EMPTY_DOC_INPUT, {
+      mostComplexFiles: Array.from({ length: 400 }, (_, index) => `src/gen/f${index}.ts`),
+      securityFindings: [{ message: "m", path: "src/gen/f0.ts", severity: "warning" }],
+    });
+
+    const { jobs } = await runPipeline({ docs: [DocType.README], metrics });
+    const allowedPaths = JSON.parse(
+      String(jobFor(jobs, "write-readme").payload.allowedPaths),
+    ) as string[];
+
+    expect(allowedPaths.length).toBeLessThanOrEqual(180);
+    expect(allowedPaths).toContain("src/gen/f0.ts");
+    expect(allowedPaths).not.toContain("src/gen/f399.ts");
+    expect(allowedPaths.filter((path) => path === "src/gen/f0.ts")).toHaveLength(1);
+  });
+});
+
+describe("orchestrateWriterTasks writer outcomes", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    stageContext();
+  });
+
+  it("reports a failed writer by status without leaking its reason", async () => {
+    // breaks when: the rejection reason starts flowing into the returned assets, or a failed
+    // writer is reported as anything but "failed".
+    const { analysisResult, result } = await runPipeline({
+      docs: [DocType.API],
+      runs: [
+        { error: "quota exhausted for tenant-secret-42", ok: false, taskIdentifier: "write-api" },
+      ],
+    });
+
+    expect(result.generatedApiMarkdown).toBeUndefined();
+    expect(result.swaggerYaml).toBeUndefined();
+    expect(analysisResult.analysisRuntime?.writers?.api).toBe("failed");
+    expect(Object.keys(result).sort()).toEqual([
+      "generatedApiMarkdown",
+      "generatedArchitecture",
+      "generatedChangelog",
+      "generatedContributing",
+      "generatedReadme",
+      "swaggerYaml",
+    ]);
+    expect(JSON.stringify(result)).not.toContain("tenant-secret-42");
+  });
+
+  it("reports a writer that produced no content as missing", async () => {
+    // breaks when: a successful run with no output is reported as generated content.
+    const { analysisResult, result } = await runPipeline({
+      docs: [DocType.README],
+      runs: [{ ok: true, output: undefined, taskIdentifier: "write-readme" }],
+    });
+
+    expect(result.generatedReadme).toBeUndefined();
+    expect(analysisResult.analysisRuntime?.writers?.readme).toBe("missing");
+  });
+
+  it("leaves the API document untouched without a closed yaml fence", async () => {
+    // breaks when: the extractor strips markdown on a false positive or trusts an unclosed fence.
+    const headerWithoutFence =
+      "# Public Interface & Contracts\n# OpenAPI Specification\nno fence follows";
+    const noFence = await runPipeline({
+      docs: [DocType.API],
+      runs: apiWriterRuns(headerWithoutFence),
+    });
+
+    expect(noFence.result.swaggerYaml).toBeUndefined();
+    expect(noFence.result.generatedApiMarkdown).toBe(headerWithoutFence);
+
+    const unclosedFence = "# OpenAPI Specification\n```yaml\nopenapi: 3.0.0";
+    const unclosed = await runPipeline({
+      docs: [DocType.API],
+      runs: apiWriterRuns(unclosedFence),
+    });
+
+    expect(unclosed.result.swaggerYaml).toBeUndefined();
+    expect(unclosed.result.generatedApiMarkdown).toBe(unclosedFence);
+  });
+});
