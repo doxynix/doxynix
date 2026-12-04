@@ -814,25 +814,20 @@ Decision recorded: stay on **jsdom**. A happy-dom migration was evaluated and re
 savings, high churn in the hand-stubbed observers/media/canvas/location behaviour); browser truth stays
 with Playwright, not a different unit environment.
 
-## Where we are — 2026-12-04
+## Where we are — 2026-12-04 (end of wave)
 
-Unit **452 files / 6129 tests**, coverage **93.62 / 90.08**, integration **41 / 245**, `validate` **7/7**,
-ledger **219 rows**.
+Unit **453 files / 6166 tests**, coverage **93.65 / 90.12**, integration **41 / 245**, `validate` **7/7**,
+ledger **224 rows**.
 
-**`as const` sweep.** Eight files under the mutate globs lost an assertion that hid their literals from
-the instrumenter: `REDIS_CONFIG`, `TASK_CONFIGS`, the 15-theme `mermaidThemes` palette (135 leaves),
-`SYSTEM_FALLBACKS`, `AUTO_CODE_THEMES`, `INTENT_BY_LOWER`, plus two single literals. Everything else was
-kept with a reason (union-source arrays, `Map`/`Object.fromEntries` tuples, Prisma `SortOrder`/`QueryMode`,
-DOM literals). `type-check` clean after each removal; 261 targeted tests green.
-
-**`project-policy` triage** closed: MSI 75.55 → **92.58** over the real 594 mutants (209 cases). Pins the
-group-id derivation, every OR-chain in the exclusion predicates, the API/entrypoint/barrel boundaries and
-the seven delegation wrappers. Survivors are implied guards and unreachable `src`-root branches.
-
-**Also decided:** `MAPPER_FILE_SCORING.maxFilesInTree` is now 1000 and the mapper reads it instead of a
-local duplicate.
+The `as const` sweep is now paid off with real campaigns: `utils/redis` **100%** (was already pinned),
+`task-config` 36.99 -> **100%** (the consumer tests had been mocking `TASK_CONFIGS` away, so the values
+never reached an assertion), `mermaid-themes` 96.60 -> **100%** (full 15x8 palette), `onboarding-intent`
+**98.31%** (one equivalent survivor), `client-shiki` 53.95 -> **69.74%** with the 23 survivors measured as
+equivalent (shiki registers themes/languages synchronously, so the in-flight map is preempted).
 
 Next:
-1. Re-run the campaigns unlocked by the sweep (`utils/redis`, `task-config`, `mermaid-themes`,
-   `onboarding-intent`, `client-shiki`) and triage them.
-2. e2e/visual once Doppler is available (the CLI is blocked by this session's policy).
+1. `app/api/agent/chat/route.ts` (70.9 / 55.5) + `domain/ai/ai-tools.ts` (69.6) — the streaming route and
+   its tool executors.
+2. `core/auth/index.ts` (47.6, 602 lines) + `core/tree-sitter/index.ts` (83.6) — Better Auth config
+   assertions and the parser loader.
+3. e2e/visual still blocked: no `.env.local`, and the Doppler CLI is denied by this session's policy.

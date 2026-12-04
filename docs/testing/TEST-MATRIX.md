@@ -378,13 +378,14 @@ Generated 2026-12-04 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/utils/optimizers.test.ts` | `apps/web/src/server/utils/optimizers.ts` | 16 | 94.0% | 88.6% | 139 / 73 / N/A | 236 total
 | `apps/web/src/server/utils/pagination.test.ts` | `apps/web/src/server/utils/pagination.ts` | 28 | 100.0% | 100.0% | 150 / 5 / 0 | 155 total
 | `apps/web/src/server/utils/path-operations.test.ts` | `apps/web/src/server/utils/path-operations.ts` | 14 | 100.0% | 100.0% | 17 / 0 / 0 | 17 total
-| `apps/web/src/server/utils/redis.test.ts` | `apps/web/src/server/utils/redis.ts` | 8 | 100.0% | 100.0% | n/a / n/a / n/a | n/a total
+| `apps/web/src/server/utils/redis.test.ts` | `apps/web/src/server/utils/redis.ts` | 8 | 100.0% | 100.0% | 22 / 0 / 0 | 22 total
 | `apps/web/src/server/utils/request-context.test.ts` | `apps/web/src/server/utils/request-context.ts` | 36 | 100.0% | 100.0% | 114 / 8 / 0 | 122 total
 | `apps/web/src/server/utils/request-memo.test.ts` | `apps/web/src/server/utils/request-memo.ts` | 8 | 100.0% | 100.0% | 16 / 2 / 0 | 18 total
 | `apps/web/src/server/utils/safe-json.test.ts` | `apps/web/src/server/utils/safe-json.ts` | 5 | 100.0% | 100.0% | 25 / 0 / 0 | 25 total
 | `apps/web/src/server/utils/sanitize-payload.test.ts` | `apps/web/src/server/utils/sanitize-payload.ts` | 35 | 100.0% | 100.0% | 185 / 27 / 0 | 212 total
 | `apps/web/src/server/utils/search.test.ts` | `apps/web/src/server/utils/search.ts` | 12 | 100.0% | 100.0% | 42 / 0 / 0 | 42 total
 | `apps/web/src/server/utils/string-utils.test.ts` | `apps/web/src/server/utils/string-utils.ts` | 6 | 100.0% | 100.0% | 21 / 0 / 0 | 21 total
+| `apps/web/src/server/utils/task-config.test.ts` | `apps/web/src/server/utils/task-config.ts` | 13 | N/A | N/A | 73 / 0 / 0 | 73 total
 | `apps/web/src/server/utils/ua-parser.test.ts` | `apps/web/src/server/utils/ua-parser.ts` | 7 | N/A | N/A | 38 / 0 / 0 | 38 total
 | `apps/web/src/server/utils/with-api-handler.test.ts` | `apps/web/src/server/utils/with-api-handler.ts` | 11 | 94.1% | 86.7% | N/A (not run) | N/A
 | `apps/web/src/shared/config/motion.test.ts` | `apps/web/src/shared/config/motion.ts` | 11 | 100.0% | 100.0% | N/A (not run) | N/A
@@ -396,7 +397,7 @@ Generated 2026-12-04 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/shared/lib/appearance-preferences.test.ts` | `apps/web/src/shared/lib/appearance-preferences.ts` | 47 | 100.0% | 100.0% | 122 / 12 / 0 | 134 total
 | `apps/web/src/shared/lib/appearance-preferences.themes.test.ts` | — | 2 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/shared/lib/avatar-utils.test.ts` | `apps/web/src/shared/lib/avatar-utils.ts` | 10 | 100.0% | 100.0% | 45 / 2 / 0 | 47 total
-| `apps/web/src/shared/lib/client-shiki.test.ts` | `apps/web/src/shared/lib/client-shiki.ts` | 9 | 91.5% | 85.7% | N/A (not run) | N/A
+| `apps/web/src/shared/lib/client-shiki.test.ts` | `apps/web/src/shared/lib/client-shiki.ts` | 14 | 100.0% | 100.0% | 53 / 23 / 0 | 76 total
 | `apps/web/src/shared/lib/cn.test.ts` | `apps/web/src/shared/lib/cn.ts` | 1 | 100.0% | 100.0% | 1 / 0 / 0 | 1 total
 | `apps/web/src/shared/lib/comment-to-finding.test.ts` | `apps/web/src/shared/lib/comment-to-finding.ts` | 3 | 100.0% | 100.0% | 5 / 0 / 0 | 5 total
 | `apps/web/src/shared/lib/cookies.test.ts` | `apps/web/src/shared/lib/cookies.ts` | 11 | 100.0% | 92.3% | N/A (not run) | N/A
@@ -428,11 +429,11 @@ Generated 2026-12-04 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/shared/lib/image-compression.test.ts` | `apps/web/src/shared/lib/image-compression.ts` | 21 | 98.3% | 95.5% | 71 / 7 / 2 | 93 total
 | `apps/web/src/shared/lib/mermaid-preprocess.test.ts` | `apps/web/src/shared/lib/mermaid-preprocess.ts` | 6 | 88.0% | 81.3% | N/A (not run) | N/A
 | `apps/web/src/shared/lib/mermaid-render.test.ts` | `apps/web/src/shared/lib/mermaid-render.ts` | 16 | 100.0% | 100.0% | 58 / 5 / 0 | 63 total
-| `apps/web/src/shared/lib/mermaid-themes.test.ts` | `apps/web/src/shared/lib/mermaid-themes.ts` | 4 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/shared/lib/mermaid-themes.test.ts` | `apps/web/src/shared/lib/mermaid-themes.ts` | 4 | 100.0% | 100.0% | 147 / 0 / 0 | 147 total
 | `apps/web/src/shared/lib/metadata.test.ts` | `apps/web/src/shared/lib/metadata.ts` | 11 | 100.0% | 100.0% | 50 / 0 / 0 | 50 total
 | `apps/web/src/shared/lib/navigation-utils.test.ts` | `apps/web/src/shared/lib/navigation-utils.ts` | 13 | 95.5% | 95.0% | N/A (not run) | N/A
 | `apps/web/src/shared/lib/number-utils.test.ts` | `apps/web/src/shared/lib/number-utils.ts` | 1 | 100.0% | 100.0% | 9 / 3 / 0 | 12 total
-| `apps/web/src/shared/lib/onboarding-intent.test.ts` | `apps/web/src/shared/lib/onboarding-intent.ts` | 12 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/shared/lib/onboarding-intent.test.ts` | `apps/web/src/shared/lib/onboarding-intent.ts` | 14 | 100.0% | 100.0% | 58 / 1 / 0 | 59 total
 | `apps/web/src/shared/lib/pagination.test.ts` | `apps/web/src/shared/lib/pagination.ts` | 10 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/shared/lib/posthog-client.test.ts` | `apps/web/src/shared/lib/posthog-client.ts` | 9 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/shared/lib/proxy-routing.test.ts` | `apps/web/src/shared/lib/proxy-routing.ts` | 27 | 100.0% | 100.0% | 116 / 4 / 0 | 120 total
