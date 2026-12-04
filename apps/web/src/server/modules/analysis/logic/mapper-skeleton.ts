@@ -7,7 +7,6 @@ import { ProjectPolicy } from "../engine/core/project-policy";
 import { MAPPER_FILE_SCORING } from "../engine/core/scoring-constants";
 import type { RepositoryModuleFile } from "./context-manager";
 
-const MAX_FILES_IN_TREE = 1000;
 const MAX_FOLDER_ROWS = 100;
 
 type MapperFolderAgg = {
@@ -278,7 +277,7 @@ export function buildMapperSkeleton(
 
       return loc > 5;
     })
-    .slice(0, MAX_FILES_IN_TREE)
+    .slice(0, MAPPER_FILE_SCORING.maxFilesInTree)
     .map((s) => s.entry);
 
   const allPaths = normalized.map((f) => f.path);
