@@ -136,4 +136,4 @@ export const TASK_CONFIGS = {
       maxAttempts: 1,
     },
   },
-} as const satisfies Record<string, TaskInfraConfig>;
+} satisfies Record<string, TaskInfraConfig>;

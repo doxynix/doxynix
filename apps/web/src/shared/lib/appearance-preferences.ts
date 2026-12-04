@@ -76,10 +76,10 @@ export const CODE_THEMES_LIGHT = [
 export const CODE_THEMES = ["auto", ...CODE_THEMES_DARK, ...CODE_THEMES_LIGHT] as const;
 export type CodeTheme = (typeof CODE_THEMES)[number];
 
-export const AUTO_CODE_THEMES = {
+export const AUTO_CODE_THEMES: Record<"dark" | "light", Exclude<CodeTheme, "auto">> = {
   dark: "github-dark-default",
   light: "github-light-default",
-} as const;
+};
 
 export function codeThemeTone(theme: string): "light" | "dark" {
   return (CODE_THEMES_LIGHT as readonly string[]).includes(theme) ? "light" : "dark";

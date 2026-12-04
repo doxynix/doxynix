@@ -24,7 +24,7 @@ export function getPaginationMeta(params: {
   const totalPages = Math.max(1, Math.ceil(params.filteredCount / params.limit));
 
   return {
-    ...(params.capped === true ? { capped: true as const } : {}),
+    ...(params.capped === true ? { capped: true } : {}),
     currentPage: params.page,
     filteredCount: params.filteredCount,
     hasNextPage: params.page < totalPages,
