@@ -27,6 +27,7 @@ describe("ProjectPolicy", () => {
     expect(ProjectPolicy.isSensitive(".env")).toBe(true);
     expect(ProjectPolicy.isSensitive(".env.production")).toBe(true);
     expect(ProjectPolicy.isSensitive(".env.example")).toBe(false);
+    expect(ProjectPolicy.isSensitive(".env.example.bak")).toBe(true);
   });
 
   it("identifies low-signal config and lockfiles", () => {
@@ -56,14 +57,51 @@ describe("ProjectPolicy", () => {
     });
   });
 
+  describe("path classifier delegation", () => {
+    it.each([
+      [
+        "isApiPath",
+        ProjectPolicy.isApiPath,
+        "src/server/api/route.ts",
+        "src/features/auth/service.ts",
+      ],
+      ["isAssetFile", ProjectPolicy.isAssetFile, "public/logo.png", "src/server/service.ts"],
+      ["isBenchmarkFile", ProjectPolicy.isBenchmarkFile, "bench/perf.ts", "src/server/service.ts"],
+      ["isDocsFile", ProjectPolicy.isDocsFile, "docs/guide.md", "src/server/service.ts"],
+      [
+        "isFrontendComponent",
+        ProjectPolicy.isFrontendComponent,
+        "src/components/button.tsx",
+        "src/server/service.ts",
+      ],
+      ["isGeneratedFile", ProjectPolicy.isGeneratedFile, "dist/app.js", "src/server/service.ts"],
+      ["isToolingFile", ProjectPolicy.isToolingFile, "scripts/build.ts", "src/server/service.ts"],
+    ] as Array<[string, (path: string) => boolean, string, string]>)(
+      "%s delegates to path-classify",
+      (_name, predicate, positive, negative) => {
+        expect(predicate(positive)).toBe(true);
+        expect(predicate(negative)).toBe(false);
+      },
+    );
+  });
+
   describe("deriveGroupId", () => {
     it.each([
       ["/", "other"],
       ["src", "src"],
       [".github/workflows/ci.yml", ".github"],
+      ["/src/main/java/com/Foo.java", "src/main/java/com"],
       ["src/main/resources/application.yml", "src/main/resources"],
       ["src/test/resources/data.json", "src/test/resources"],
       ["src/main/java/com/foo/Foo.java", "src/main/java/com"],
+      ["src/test/java/com/Foo.java", "src/test/java/com"],
+      ["src/modules/java/com/Foo.java", "src/modules/java"],
+      ["src/modules/auth", "src/modules/auth"],
+      ["app/main/resources/app.yml", "app/main"],
+      ["modules/test/java/X.java", "modules/test"],
+      ["modules/main/java/X.java", "modules/main"],
+      ["app/foo/java/Bar.java", "app/foo"],
+      ["pages/test/java/X.java", "pages/test"],
       ["src/app.ts", "src/app.ts"],
       ["src/modules/auth/service.ts", "src/modules/auth"],
       ["packages/shared/src/index.ts", "packages/shared"],
@@ -82,6 +120,8 @@ describe("ProjectPolicy", () => {
       ["app", true],
       ["backend", true],
       ["src/random", true],
+      ["x/src/random", false],
+      ["src/random/extra", false],
       ["src/features", false],
       ["packages/shared", false],
     ])("isBroadGenericGroupPath(%s) === %s", (groupPath, expected) => {
@@ -100,6 +140,9 @@ describe("ProjectPolicy", () => {
       ["src/features/auth", "features / auth"],
       ["src/modules/user-profile", "modules / user profile"],
       ["src/main/java", "src / main / java"],
+      ["src/main/java/com", "main / java / com"],
+      ["src/test/java", "src / test / java"],
+      ["features/main/auth", "main / auth"],
       ["other", "other"],
     ])("getGroupLabel(%s) === %s", (groupId, expected) => {
       expect(ProjectPolicy.getGroupLabel(groupId)).toBe(expected);
@@ -137,6 +180,8 @@ describe("ProjectPolicy", () => {
       ["src/index.ts", ["runtime-source"]],
       ["src/infra/deploy.ts", ["infra", "runtime-source"]],
       ["secrets/private.pem", []],
+      ["foo/bar.xyz", ["runtime-source"]],
+      [".git/config", []],
     ])("getCategories(%s) === %j", (path, expected) => {
       expect(ProjectPolicy.getCategories(path)).toEqual(expected);
     });
@@ -166,8 +211,26 @@ describe("ProjectPolicy", () => {
       ["src/app/dashboard/page.tsx", ["frontend"]],
       ["src/engine/core/runner.ts", ["core"]],
       ["README.md", ["unknown"]],
+      ["src/foo.controller.ts", ["api"]],
+      ["services/api/x.ts", ["api", "backend"]],
+      ["lib/utils/x.ts", ["shared"]],
+      ["main.tf", ["infrastructure"]],
+      ["ci/build.ts", ["infrastructure"]],
+      ["go.mod.bak", ["unknown"]],
     ])("getSemanticKinds(%s) === %j", (path, expected) => {
       expect(ProjectPolicy.getSemanticKinds(path)).toEqual(expected);
+    });
+
+    it("uses the caller's API path set even when the path has no API segment", () => {
+      expect(
+        ProjectPolicy.getSemanticKinds("entities/user.ts", {
+          apiPaths: new Set(["entities/user.ts"]),
+        }),
+      ).toEqual(["api"]);
+    });
+
+    it("tolerates an options object without apiPaths", () => {
+      expect(ProjectPolicy.getSemanticKinds("README.md", {})).toEqual(["unknown"]);
     });
 
     it("prefers the most frequent semantic kind", () => {
@@ -183,6 +246,28 @@ describe("ProjectPolicy", () => {
       expect(ProjectPolicy.getPrimarySemanticKind(allSemanticKinds({ backend: 1, data: 1 }))).toBe(
         "backend",
       );
+    });
+
+    it("sorts a tie by name regardless of insertion order", () => {
+      const counts = Object.fromEntries([
+        ["backend", 1],
+        ["api", 1],
+      ]);
+
+      expect(ProjectPolicy.getPrimarySemanticKind(counts as never)).toBe("api");
+    });
+
+    it("ranks by count before name", () => {
+      const counts = Object.fromEntries([
+        ["api", 1],
+        ["backend", 5],
+      ]);
+
+      expect(ProjectPolicy.getPrimarySemanticKind(counts as never)).toBe("backend");
+    });
+
+    it("falls back to unknown when no kind was counted", () => {
+      expect(ProjectPolicy.getPrimarySemanticKind({} as never)).toBe("unknown");
     });
   });
 
@@ -215,6 +300,8 @@ describe("ProjectPolicy", () => {
       ["scripts/build.ts", false],
       ["package-lock.json", false],
       ["README.md", false],
+      ["docs/api/guide.md", false],
+      ["src/app.min.js", false],
     ])("isPrimaryEntrypoint(%s) === %s", (path, expected) => {
       expect(ProjectPolicy.isPrimaryEntrypoint(path)).toBe(expected);
     });
@@ -229,6 +316,10 @@ describe("ProjectPolicy", () => {
       ["scripts/build.ts", false],
       ["package-lock.json", false],
       ["deploy/main.tf", false],
+      ["docs/api/guide.md", false],
+      ["scripts/api/handler.ts", false],
+      ["app/api/route.ts", true],
+      ["infra/api/route.ts", true],
     ])("isPrimaryApiSurface(%s) === %s", (path, expected) => {
       expect(ProjectPolicy.isPrimaryApiSurface(path)).toBe(expected);
     });
@@ -241,6 +332,9 @@ describe("ProjectPolicy", () => {
       ["src/pages/foo/index.ts", false],
       ["src/api/users/index.ts", false],
       ["src/features/auth/service.ts", false],
+      ["server/foo/bar/index.ts", false],
+      ["features/index.ts", false],
+      ["packages/app/foo/index.ts", true],
     ])("isLikelyBarrelFile(%s) === %s", (path, expected) => {
       expect(ProjectPolicy.isLikelyBarrelFile(path)).toBe(expected);
     });
@@ -254,6 +348,7 @@ describe("ProjectPolicy", () => {
       ["public/logo.png", false],
       ["src/features/auth/index.ts", false],
       ["package-lock.json", false],
+      ["infra/main.tf", false],
     ])("isStructureCandidate(%s) === %s", (path, expected) => {
       expect(ProjectPolicy.isStructureCandidate(path)).toBe(expected);
     });
@@ -269,6 +364,11 @@ describe("ProjectPolicy", () => {
       ["scripts/build.ts", false],
       ["package-lock.json", false],
       ["src/features/auth/index.ts", false],
+      ["src/generated/api/route.ts", false],
+      ["scripts/api/handler.ts", false],
+      ["src/api/config.yml", false],
+      ["src/app.min.js", false],
+      ["infra/main.tf", false],
     ])("isUsefulComplexityCandidate(%s) === %s", (path, expected) => {
       expect(ProjectPolicy.isUsefulComplexityCandidate(path)).toBe(expected);
     });
@@ -280,8 +380,54 @@ describe("ProjectPolicy", () => {
       ["package-lock.json", false],
       ["deploy/main.tf", false],
       ["docs/guide.md", false],
+      ["docs/api/guide.md", false],
+      ["scripts/api/handler.ts", false],
+      ["infra/api/route.ts", true],
+      [".git/config", false],
     ])("isFrameworkFactSource(%s) === %s", (path, expected) => {
       expect(ProjectPolicy.isFrameworkFactSource(path)).toBe(expected);
+    });
+  });
+
+  describe("file policy exclusions", () => {
+    it.each([
+      ["secrets/private.pem", true],
+      [".git/config", true],
+      ["docs/guide.md", true],
+      ["src/generated/client.ts", true],
+      ["src/foo.test.ts", true],
+      ["assets/app.css", true],
+      ["scripts/build.ts", true],
+      ["bun.lock", true],
+      ["src/server/service.ts", false],
+    ])("isExcludedByFilePolicy(%s) === %s", (path, expected) => {
+      expect(ProjectPolicy.isExcludedByFilePolicy(path)).toBe(expected);
+    });
+
+    it.each([
+      ["assets/app.css", true],
+      ["bench/perf.ts", true],
+      ["docs/guide.md", true],
+      ["src/generated/client.ts", true],
+      ["src/foo.test.ts", true],
+      ["src/server/service.ts", false],
+    ])("isPrimaryContourExcluded(%s) === %s", (path, expected) => {
+      expect(ProjectPolicy.isPrimaryContourExcluded(path)).toBe(expected);
+    });
+
+    it.each([
+      ["src/assets/app.css", false],
+      ["src/package.json", false],
+      ["src/bench/perf.ts", false],
+      ["src/docs/guide.md", false],
+      ["src/generated/client.ts", false],
+      ["src/foo.test.ts", false],
+      ["src/scripts/build.ts", false],
+      ["foo/bar.xyz", false],
+      ["src/server/service.ts", true],
+      ["api/handler.ts", true],
+    ])("isRuntimeSource(%s) === %s", (path, expected) => {
+      expect(ProjectPolicy.isRuntimeSource(path)).toBe(expected);
     });
   });
 
@@ -291,6 +437,8 @@ describe("ProjectPolicy", () => {
       ["package.json", true],
       ["docs/guide.md", false],
       ["bun.lock", false],
+      ["infra/main.tf", false],
+      ["bench/perf.ts", false],
     ])("isGraphPreviewCandidate(%s) === %s", (path, expected) => {
       expect(ProjectPolicy.isGraphPreviewCandidate(path)).toBe(expected);
     });
@@ -330,6 +478,21 @@ describe("ProjectPolicy", () => {
 
       expect(ProjectPolicy.filterPrimaryEntrypointPaths(paths)).toEqual([
         "src/features/auth/index.ts",
+      ]);
+    });
+
+    it("drops paths that are not entrypoints", () => {
+      expect(
+        ProjectPolicy.filterPrimaryEntrypointPaths(["src/main.ts", "public/logo.png"]),
+      ).toEqual(["src/main.ts"]);
+    });
+
+    it("applies a limit after preferring non-barrels", () => {
+      const paths = ["src/main.ts", "src/app.ts", "index.ts"];
+
+      expect(ProjectPolicy.filterPrimaryEntrypointPaths(paths, 2)).toEqual([
+        "src/main.ts",
+        "src/app.ts",
       ]);
     });
   });

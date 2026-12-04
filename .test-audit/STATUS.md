@@ -814,27 +814,25 @@ Decision recorded: stay on **jsdom**. A happy-dom migration was evaluated and re
 savings, high churn in the hand-stubbed observers/media/canvas/location behaviour); browser truth stays
 with Playwright, not a different unit environment.
 
-## Where we are — 2026-12-03 (end of wave)
+## Where we are — 2026-12-04
 
-Unit **452 files / 6047 tests**, coverage **93.62 / 90.05**, integration **41 / 245**, `validate` **7/7**,
-ledger **218 rows** (+ the instrumenter note).
+Unit **452 files / 6129 tests**, coverage **93.62 / 90.08**, integration **41 / 245**, `validate` **7/7**,
+ledger **219 rows**.
 
-**Second real bug fixed.** `resolveRelativeImport` normalized the specifier before testing for `"."`, so
-`pathe.normalize("./utils")` became `"utils"` and the dominant `./sibling` import style never resolved —
-only `../` did. Every consumer of the dependency graph (structure, cycles, entrypoints, artifacts) was
-affected. Fixed by checking the trimmed specifier first; red test added.
+**`as const` sweep.** Eight files under the mutate globs lost an assertion that hid their literals from
+the instrumenter: `REDIS_CONFIG`, `TASK_CONFIGS`, the 15-theme `mermaidThemes` palette (135 leaves),
+`SYSTEM_FALLBACKS`, `AUTO_CODE_THEMES`, `INTENT_BY_LOWER`, plus two single literals. Everything else was
+kept with a reason (union-source arrays, `Map`/`Object.fromEntries` tuples, Prisma `SortOrder`/`QueryMode`,
+DOM literals). `type-check` clean after each removal; 261 targeted tests green.
 
-**Instrumenter caveat.** `@stryker-mutator/instrumenter@10.1.1` treats `TSAsExpression` as a type node and
-skips the operand, so `} as const;` hides an entire object literal from mutation testing:
-`project-policy.ts` instrumented 17 mutants instead of 594. Removing the assertion (type-safe, `type-check`
-clean) turned the campaign real: **75.55% MSI over 594 mutants**, with 138 survivors in the predicate
-chains as the next triage target. Blast radius recorded in the ledger: 21 files with `as const` and ~25
-with `as` casts under the mutate globs have understated MSIs.
+**`project-policy` triage** closed: MSI 75.55 → **92.58** over the real 594 mutants (209 cases). Pins the
+group-id derivation, every OR-chain in the exclusion predicates, the API/entrypoint/barrel boundaries and
+the seven delegation wrappers. Survivors are implied guards and unreachable `src`-root branches.
 
-**Triage results:** `task-init` 68.16 → **95.02**, `writer-orchestrator` 80.00 → **91.23**,
-`graph` 62.44 → **87.38** (re-run after the fix), `call-graph` 76.38 → **85.83**.
+**Also decided:** `MAPPER_FILE_SCORING.maxFilesInTree` is now 1000 and the mapper reads it instead of a
+local duplicate.
 
 Next:
-1. Triage the 138 `project-policy` survivors (predicate chains).
-2. Sweep `as const` under the mutate globs and re-run the affected campaigns.
-3. e2e/visual once Doppler is available.
+1. Re-run the campaigns unlocked by the sweep (`utils/redis`, `task-config`, `mermaid-themes`,
+   `onboarding-intent`, `client-shiki`) and triage them.
+2. e2e/visual once Doppler is available (the CLI is blocked by this session's policy).
