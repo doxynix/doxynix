@@ -1,7 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
+import { appLogger } from "@/server/core/app-logger";
 import { MAX_PARSE_BYTES } from "@/server/core/tree-sitter";
 
+import { javaQuerySpec } from "../extractors/queries/java";
+import { pythonQuerySpec } from "../extractors/queries/python";
+import { rustQuerySpec } from "../extractors/queries/rust";
 import { typescriptQuerySpec } from "../extractors/queries/typescript";
 import { extractCallSites, resolveCallSites } from "./call-graph";
 import type { ModuleRef } from "./discovery.types";
@@ -186,6 +190,99 @@ describe("extractCallSites", () => {
     expect(sites.find((site) => site.calleeName === "g")).toEqual(
       expect.objectContaining({ calleeName: "g", callerName: null }),
     );
+  });
+
+  it("attributes a call inside an arrow function to its declarator", async () => {
+    const sites = await extractCallSites(
+      { content: "function outer() { const inner = () => { h(); }; }", path: "src/arrow.ts" },
+      ".ts",
+      typescriptQuerySpec,
+    );
+
+    expect(sites).toEqual([
+      expect.objectContaining({ calleeName: "h", callerName: "inner", line: 1 }),
+    ]);
+  });
+
+  it("captures a constructor call by its class name", async () => {
+    const sites = await extractCallSites(
+      { content: "function make() { return new Widget(); }", path: "src/new.ts" },
+      ".ts",
+      typescriptQuerySpec,
+    );
+
+    expect(sites).toEqual([expect.objectContaining({ calleeName: "Widget", callerName: "make" })]);
+  });
+
+  it("keeps the valid call sites when another match has no expression", async () => {
+    const sites = await extractCallSites(
+      {
+        content: "function a() { b(); }\nconst mark = 1;",
+        path: "src/mixed.ts",
+      },
+      ".ts",
+      {
+        ...typescriptQuerySpec,
+        calls: [
+          "(call_expression (identifier) @call.name (arguments) @call.expression)",
+          "(identifier) @call.name",
+        ].join("\n"),
+      },
+    );
+
+    expect(sites).toEqual([expect.objectContaining({ calleeName: "b", callerName: "a" })]);
+  });
+
+  it("keeps the valid call sites when another match has no callee", async () => {
+    const sites = await extractCallSites(
+      { content: "function a() { b(); }", path: "src/no-callee.ts" },
+      ".ts",
+      {
+        ...typescriptQuerySpec,
+        calls: [
+          "(call_expression function: (identifier) @call.name) @call.expression",
+          "(function_declaration) @call.expression",
+        ].join("\n"),
+      },
+    );
+
+    expect(sites).toEqual([expect.objectContaining({ calleeName: "b", callerName: "a" })]);
+  });
+
+  it.each([
+    { ext: ".py", source: "def outer():\n    inner()\n", spec: pythonQuerySpec },
+    { ext: ".rs", source: "fn outer() { inner(); }", spec: rustQuerySpec },
+    { ext: ".java", source: "class A { void outer() { inner(); } }", spec: javaQuerySpec },
+  ])(
+    "attributes a call inside a $ext function to its declaration",
+    async ({ ext, spec, source }) => {
+      const sites = await extractCallSites({ content: source, path: `src/file${ext}` }, ext, spec);
+
+      expect(sites).toEqual([
+        expect.objectContaining({ calleeName: "inner", callerName: "outer" }),
+      ]);
+    },
+  );
+
+  it("logs a debug entry when call-site extraction fails", async () => {
+    const debug = vi.spyOn(appLogger, "debug").mockImplementation(() => undefined);
+
+    try {
+      await extractCallSites({ content: "function a() {}", path: "src/broken.ts" }, ".ts", {
+        ...typescriptQuerySpec,
+        calls: "(not_a_node) @call.name",
+      });
+
+      expect(debug).toHaveBeenCalledWith(
+        expect.objectContaining({
+          ext: ".ts",
+          msg: "Tree-sitter call-site extraction failed",
+          path: "src/broken.ts",
+        }),
+      );
+    } finally {
+      debug.mockRestore();
+    }
   });
 });
 
