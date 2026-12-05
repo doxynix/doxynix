@@ -353,6 +353,67 @@ const absent = false;
     );
   });
 
+  it("ignores a file block whose path is blank after trimming", async () => {
+    mocks.callWithFallback.mockResolvedValue(`<file path=" ">
+<<<<<<< SEARCH
+const token = "secret";
+=======
+const token = "safe";
+>>>>>>> REPLACE
+</file>`);
+    const service = new FixService();
+
+    await expect(
+      service.createFixFromAnalysis({
+        fileContents,
+        findings: [findings[0]!],
+        repoContext: { language: "English" },
+        repoId: "repo-1",
+      }),
+    ).rejects.toThrow("AI failed to generate any fixed file content");
+  });
+
+  it("ignores a file block for a path outside fileContents", async () => {
+    mocks.callWithFallback.mockResolvedValue(`<file path="src/missing.ts">
+<<<<<<< SEARCH
+const token = "secret";
+=======
+const token = "safe";
+>>>>>>> REPLACE
+</file>`);
+    const service = new FixService();
+
+    await expect(
+      service.createFixFromAnalysis({
+        fileContents,
+        findings: [findings[0]!],
+        repoContext: { language: "English" },
+        repoId: "repo-1",
+      }),
+    ).rejects.toThrow("AI failed to generate any fixed file content");
+  });
+
+  it("logs a non-Error model failure as a string and rethrows it", async () => {
+    mocks.callWithFallback.mockRejectedValue("all models exhausted");
+    const service = new FixService();
+
+    await expect(
+      service.createFixFromAnalysis({
+        fileContents,
+        findings: [findings[0]!],
+        repoContext: { language: "English" },
+        repoId: "repo-1",
+      }),
+    ).rejects.toBe("all models exhausted");
+    expect(mocks.appLogger.error).toHaveBeenCalledWith(
+      expect.objectContaining({
+        error: "all models exhausted",
+        msg: "fix_generation_failed",
+        repoId: "repo-1",
+      }),
+    );
+  });
+
   it("rejects before calling the model when there are no findings to group", async () => {
     const service = new FixService();
 
@@ -466,6 +527,18 @@ describe("FixService.applyFix", () => {
     await expect(
       service.applyFix({ createPullRequest } as unknown as OctokitInstance, input),
     ).rejects.toBe(failure);
+    expect(mocks.appLogger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ error: "permission denied", msg: "fix_apply_failed" }),
+    );
+  });
+
+  it("logs a non-Error GitHub failure as a string and rethrows it", async () => {
+    const createPullRequest = vi.fn().mockRejectedValue("permission denied");
+    const service = new FixService();
+
+    await expect(
+      service.applyFix({ createPullRequest } as unknown as OctokitInstance, input),
+    ).rejects.toBe("permission denied");
     expect(mocks.appLogger.error).toHaveBeenCalledWith(
       expect.objectContaining({ error: "permission denied", msg: "fix_apply_failed" }),
     );

@@ -37,6 +37,23 @@ const makeGroupEntry = (
   return Object.assign(entry, overrides);
 };
 
+const counts = (overrides: Partial<StructureGroupEntry["semanticCounts"]> = {}) => ({
+  ...createEmptyGroupEntry().semanticCounts,
+  ...overrides,
+});
+
+const makeDocInput = (
+  body: { main?: Record<string, unknown>; onboarding?: Record<string, unknown> } = {},
+) =>
+  ({
+    api: { publicSurfacePaths: [] },
+    architecture: { dependencyCycles: [] },
+    sections: {
+      onboarding: { body: body.onboarding ?? {} },
+      overview: { body: body.main ?? {} },
+    },
+  }) as unknown as StructureContext["docInput"];
+
 const makeMetrics = (overrides: Partial<RepoMetrics> = {}): RepoMetrics =>
   ({
     configInventory: [],
@@ -256,6 +273,218 @@ describe("buildStructureNodePayloadFromContext (group)", () => {
     const payload = buildStructureNodePayloadFromContext(makeContext(), null, "group:void");
 
     expect(payload).toBeNull();
+  });
+});
+
+describe("buildStructureMapPayloadFromContext (graph edges)", () => {
+  it("orders neighbors by weight, falls back to the group label, and caps usedBy at five", () => {
+    const context = makeContext({
+      groupMap: new Map([
+        ["src", makeGroupEntry(["src/a.ts"])],
+        ["api", makeGroupEntry(["api/v1/users.ts"])],
+      ]),
+      rawTopLevelEdges: [
+        { id: "o1", relation: "api", source: "src", target: "api", weight: 1 },
+        { id: "o2", relation: "config", source: "src", target: "ghost", weight: 9 },
+        { id: "i1", relation: "entrypoint", source: "api", target: "src", weight: 1 },
+        { id: "i2", relation: "config", source: "ghost-a", target: "src", weight: 6 },
+        { id: "i3", relation: "config", source: "ghost-b", target: "src", weight: 2 },
+        { id: "i4", relation: "config", source: "ghost-c", target: "src", weight: 3 },
+        { id: "i5", relation: "config", source: "ghost-d", target: "src", weight: 4 },
+        { id: "i6", relation: "config", source: "ghost-e", target: "src", weight: 5 },
+      ],
+    });
+
+    const src = buildStructureMapPayloadFromContext(context, null).inspect.byNodeId["group:src"];
+
+    expect(src?.dependsOn).toEqual(["ghost", "api"]);
+    expect(src?.usedBy).toEqual(["ghost a", "ghost e", "ghost d", "ghost c", "ghost b"]);
+  });
+
+  it("derives client, shared and server filter lists from semantic counts", () => {
+    const context = makeContext({
+      groupMap: new Map([
+        ["web", makeGroupEntry(["web/app.tsx"], { semanticCounts: counts({ frontend: 1 }) })],
+        ["common", makeGroupEntry(["common/util.ts"], { semanticCounts: counts({ shared: 1 }) })],
+        ["data", makeGroupEntry(["data/repo.ts"], { semanticCounts: counts({ data: 1 }) })],
+      ]),
+    });
+
+    const payload = buildStructureMapPayloadFromContext(context, null);
+
+    expect(payload.filters.client).toEqual(["group:web"]);
+    expect(payload.filters.shared).toEqual(["group:common"]);
+    expect(payload.filters.server).toEqual(["group:data"]);
+    expect(payload.filters.api).toEqual([]);
+    expect(payload.filters.entrypoints).toEqual([]);
+  });
+});
+
+describe("selectDefaultTopLevelNode scoring", () => {
+  const makeTieGroupMap = () =>
+    new Map([
+      ["alpha", makeGroupEntry(["alpha/a.ts"])],
+      ["zeta", makeGroupEntry(["zeta/a.ts"])],
+    ]);
+
+  it.each<[string, Partial<StructureContext>]>([
+    ["primaryModules", { docInput: makeDocInput({ main: { primaryModules: ["zeta/a.ts"] } }) }],
+    ["meaningfulEntrypoints", { meaningfulEntrypoints: ["zeta/a.ts"] }],
+    [
+      "routeInventory",
+      {
+        metrics: makeMetrics({
+          routeInventory: {
+            sourceFiles: ["zeta/a.ts"],
+          } as unknown as RepoMetrics["routeInventory"],
+        }),
+      },
+    ],
+    ["riskPaths", { docInput: makeDocInput({ onboarding: { riskPaths: ["zeta/a.ts"] } }) }],
+  ])("boosts the default node for %s evidence", (_label, overrides) => {
+    const payload = buildStructureMapPayloadFromContext(
+      makeContext({ groupMap: makeTieGroupMap(), ...overrides }),
+      null,
+    );
+
+    expect(payload.selection.defaultNodeId).toBe("group:zeta");
+  });
+
+  it.each<[string, Partial<StructureGroupEntry["semanticCounts"]>]>([
+    ["frontend", { frontend: 1 }],
+    ["data", { data: 1 }],
+  ])("prefers the %s kind over an equally ranked config group", (_kind, semanticCounts) => {
+    const payload = buildStructureMapPayloadFromContext(
+      makeContext({
+        groupMap: new Map([
+          ["alpha", makeGroupEntry(["alpha/a.ts"], { semanticCounts: counts({ config: 1 }) })],
+          ["zeta", makeGroupEntry(["zeta/a.ts"], { semanticCounts: counts(semanticCounts) })],
+        ]),
+      }),
+      null,
+    );
+
+    expect(payload.selection.defaultNodeId).toBe("group:zeta");
+  });
+
+  it("penalizes a config group so a higher-ranked plain group stays the default", () => {
+    const payload = buildStructureMapPayloadFromContext(
+      makeContext({
+        groupMap: new Map([
+          [
+            "alpha",
+            makeGroupEntry(["alpha/a.ts", "alpha/b.ts", "alpha/c.ts"], {
+              semanticCounts: counts({ ml: 1 }),
+            }),
+          ],
+          [
+            "zeta",
+            makeGroupEntry(["zeta/a.ts"], {
+              configPaths: ["zeta/x.ts", "zeta/y.ts", "zeta/z.ts", "zeta/w.ts"],
+              semanticCounts: counts({ config: 1 }),
+            }),
+          ],
+        ]),
+      }),
+      null,
+    );
+
+    expect(payload.selection.defaultNodeId).toBe("group:alpha");
+  });
+
+  it("penalizes a shared group so a wider plain group stays the default", () => {
+    const alphaPaths = Array.from({ length: 12 }, (_, index) => `alpha/f${index}.ts`);
+    const payload = buildStructureMapPayloadFromContext(
+      makeContext({
+        groupMap: new Map([
+          ["alpha", makeGroupEntry(alphaPaths, { semanticCounts: counts({ ml: 1 }) })],
+          [
+            "zeta",
+            makeGroupEntry(["zeta/a.ts", "zeta/b.ts", "zeta/c.ts"], {
+              semanticCounts: counts({ shared: 1 }),
+            }),
+          ],
+        ]),
+      }),
+      null,
+    );
+
+    expect(payload.selection.defaultNodeId).toBe("group:alpha");
+  });
+});
+
+describe("buildStructureNodePayloadFromContext (scope edge cases)", () => {
+  it("ignores a path equal to the group scope when collecting children", () => {
+    const context = makeContext({
+      allInterestingPaths: ["src", "src/app.ts", "src/features/x.ts"],
+    });
+
+    const payload = buildStructureNodePayloadFromContext(context, null, "group:src");
+
+    expect(payload).not.toBeNull();
+    expect(payload?.children.map((child) => child.path)).not.toContain("src");
+    expect(payload?.children.map((child) => child.id)).toEqual(
+      expect.arrayContaining(["file:src/app.ts", "group:src/features"]),
+    );
+  });
+});
+
+describe("buildStructureNodeSummary stats", () => {
+  it("counts unique paths per evidence category", () => {
+    const entry = makeGroupEntry(["stats/a.ts"], {
+      apiPaths: ["stats/api.ts", "stats/api.ts"],
+      changeCoupling: [
+        { commits: 2, fromPath: "stats/a.ts", toPath: "stats/b.ts" },
+        { commits: 1, fromPath: "stats/b.ts", toPath: "stats/c.ts" },
+      ],
+      churnHotspots: [
+        { churnScore: 4, commitsInWindow: 3, path: "stats/a.ts" },
+        { churnScore: 2, commitsInWindow: 1, path: "stats/a.ts" },
+      ],
+      configPaths: ["stats/config.ts"],
+      dependencyHotspots: [{ exports: 1, inbound: 2, outbound: 3, path: "stats/dep.ts" }],
+      entrypointDetails: [
+        { confidence: 90, kind: "runtime", path: "stats/main.ts", reason: "seed" },
+      ],
+      frameworkNames: ["React", "React"],
+      graphUnresolvedSamples: [
+        { fromPath: "stats/unknown.ts", specifier: "./a" },
+        { fromPath: "stats/unknown.ts", specifier: "./b" },
+      ],
+      hotspotSignals: [
+        {
+          categories: [],
+          churnScore: 5,
+          complexity: 2,
+          confidence: 80,
+          inbound: 1,
+          outbound: 1,
+          path: "stats/hot.ts",
+          score: 7,
+          source: "risk-model",
+        },
+      ],
+      orphanPaths: ["stats/orphan.ts", "stats/orphan.ts"],
+      riskTitles: ["Risk"],
+      semanticCounts: counts({ backend: 1 }),
+    });
+
+    const node = buildTopLevelNodes(makeContext({ groupMap: new Map([["stats", entry]]) }))[0];
+
+    expect(node?.stats).toEqual({
+      apiCount: 1,
+      changeCouplingCount: 3,
+      churnCount: 1,
+      configCount: 1,
+      dependencyHotspotCount: 1,
+      entrypointCount: 1,
+      frameworkCount: 1,
+      graphWarningCount: 1,
+      hotspotCount: 1,
+      orphanCount: 1,
+      pathCount: 1,
+      riskCount: 1,
+    });
   });
 });
 
