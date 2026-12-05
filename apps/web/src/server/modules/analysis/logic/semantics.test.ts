@@ -56,6 +56,21 @@ type InspectNode = Parameters<typeof isMeaningfulTopLevelNode>[0];
 const makeInspectNode = (overrides: Record<string, unknown> = {}): InspectNode =>
   makeNode(overrides);
 
+const stats = (pathCount: number) => ({
+  apiCount: 0,
+  changeCouplingCount: 0,
+  churnCount: 0,
+  configCount: 0,
+  dependencyHotspotCount: 0,
+  entrypointCount: 0,
+  frameworkCount: 0,
+  graphWarningCount: 0,
+  hotspotCount: 0,
+  orphanCount: 0,
+  pathCount,
+  riskCount: 0,
+});
+
 const emptyMetrics = (): RepoMetrics =>
   ({
     dependencyHotspots: [],
@@ -66,10 +81,40 @@ describe("collectSemanticKinds", () => {
   it("passes semantic path kinds through ProjectPolicy", () => {
     const kinds = collectSemanticKinds("src/server/api/routes.ts", new Set());
 
-    expect(kinds).toEqual(expect.arrayContaining(["api", "backend"]));
+    expect(kinds).toEqual(["api", "backend"]);
     expect(collectSemanticKinds("client/components/button.tsx", new Set())).toEqual(
       expect.arrayContaining(["frontend"]),
     );
+  });
+
+  it("classifies data and config paths", () => {
+    expect(collectSemanticKinds("prisma/schema.prisma", new Set())).toEqual(["data", "config"]);
+    expect(collectSemanticKinds("src/config/app.config.ts", new Set())).toEqual(["config"]);
+  });
+
+  it("classifies core, shared and infrastructure paths", () => {
+    expect(collectSemanticKinds("src/engine/core/loop.ts", new Set())).toEqual(["core"]);
+    expect(collectSemanticKinds("src/shared/utils/string.ts", new Set())).toEqual(["shared"]);
+    expect(collectSemanticKinds("infra/terraform/main.tf", new Set())).toEqual(["infrastructure"]);
+  });
+
+  it("returns unknown when no kind matches", () => {
+    expect(collectSemanticKinds("random/file.ts", new Set())).toEqual(["unknown"]);
+  });
+
+  it("treats an explicit apiPaths entry as api", () => {
+    expect(collectSemanticKinds("weird/file.ts", new Set(["weird/file.ts"]))).toEqual(["api"]);
+  });
+
+  it("does not leak a kind into an unrelated path", () => {
+    const app = collectSemanticKinds("src/app/page.tsx", new Set());
+    expect(app).not.toContain("api");
+    expect(app).not.toContain("backend");
+    expect(app).not.toContain("data");
+
+    const api = collectSemanticKinds("src/api/routes.ts", new Set());
+    expect(api).not.toContain("frontend");
+    expect(api).not.toContain("shared");
   });
 });
 
@@ -218,6 +263,78 @@ describe("summarizeGroupImportance", () => {
 
     expect(summary).toBe("src / api: Public API and externally reachable interface paths.");
   });
+
+  it("lists every counter as a reason including orphan and graph warnings", () => {
+    const summary = summarizeGroupImportance({
+      apiCount: 1,
+      changeCouplingCount: 1,
+      churnCount: 1,
+      configCount: 1,
+      dependencyHotspotCount: 1,
+      entrypointCount: 1,
+      frameworkCount: 1,
+      graphWarningCount: 1,
+      groupId: "src/api",
+      hotspotCount: 1,
+      orphanCount: 1,
+      primaryKind: "api",
+      riskCount: 1,
+      sampleCount: 8,
+    });
+
+    expect(summary).toContain("contains likely entrypoints");
+    expect(summary).toContain("surfaces public API or route files");
+    expect(summary).toContain("appears in high-risk or hotspot evidence");
+    expect(summary).toContain("shows recent git activity concentration");
+    expect(summary).toContain("changes here tend to move with neighboring paths");
+    expect(summary).toContain("contains configuration or runtime setup");
+    expect(summary).toContain("shows framework or runtime integration signals");
+    expect(summary).toContain("contains dependency-central files");
+    expect(summary).toContain("includes isolated runtime paths worth reviewing");
+    expect(summary).toContain("has partial dependency-resolution evidence");
+  });
+
+  it("adds the hotspot reason only when there is no risk signal", () => {
+    const summary = summarizeGroupImportance({
+      apiCount: 0,
+      changeCouplingCount: 0,
+      churnCount: 0,
+      configCount: 0,
+      dependencyHotspotCount: 0,
+      entrypointCount: 0,
+      frameworkCount: 0,
+      graphWarningCount: 0,
+      groupId: "src/api",
+      hotspotCount: 1,
+      orphanCount: 0,
+      primaryKind: "api",
+      riskCount: 0,
+      sampleCount: 0,
+    });
+
+    expect(summary).toContain("concentrates hotspot candidates");
+  });
+
+  it("reports a large structural area when no counter fires", () => {
+    const summary = summarizeGroupImportance({
+      apiCount: 0,
+      changeCouplingCount: 0,
+      churnCount: 0,
+      configCount: 0,
+      dependencyHotspotCount: 0,
+      entrypointCount: 0,
+      frameworkCount: 0,
+      graphWarningCount: 0,
+      groupId: "src/api",
+      hotspotCount: 0,
+      orphanCount: 0,
+      primaryKind: "api",
+      riskCount: 0,
+      sampleCount: 8,
+    });
+
+    expect(summary).toContain("covers a large structural area");
+  });
 });
 
 describe("shouldKeepStructurePath", () => {
@@ -260,6 +377,85 @@ describe("shouldKeepStructurePath", () => {
       shouldKeepStructurePath("src/api/routes.ts", signalMap, metrics, new Set(), new Set()),
     ).toBe(true);
   });
+
+  it("discards a path that is ignored but not sensitive", () => {
+    expect(
+      shouldKeepStructurePath("dist/a.ts", new Map(), emptyMetrics(), new Set(), new Set()),
+    ).toBe(false);
+  });
+
+  it("keeps or drops a config-signalled path by its low-signal status", () => {
+    const configSignal = new Map([["tsconfig.json", new Set(["config"] as const)]]);
+    const lowSignal = new Map([["gradlew", new Set(["config"] as const)]]);
+
+    expect(
+      shouldKeepStructurePath("tsconfig.json", configSignal, emptyMetrics(), new Set(), new Set()),
+    ).toBe(true);
+    expect(
+      shouldKeepStructurePath("gradlew", lowSignal, emptyMetrics(), new Set(), new Set()),
+    ).toBe(false);
+  });
+
+  it("discards barrel, docs, test, asset and tooling paths without signals", () => {
+    for (const path of [
+      "src/features/ui/index.ts",
+      "docs/guide.md",
+      "src/a.test.ts",
+      "assets/logo.svg",
+      "scripts/x.ts",
+    ]) {
+      expect(shouldKeepStructurePath(path, new Map(), emptyMetrics(), new Set(), new Set())).toBe(
+        false,
+      );
+    }
+  });
+
+  it("keeps a path reachable through the dependency graph and penalizes a broad group", () => {
+    expect(
+      shouldKeepStructurePath(
+        "src/app.ts",
+        new Map(),
+        emptyMetrics(),
+        new Set(),
+        new Set(["src/app.ts"]),
+      ),
+    ).toBe(true);
+  });
+
+  it("adds seed weight for a public surface path", () => {
+    const metrics = {
+      ...emptyMetrics(),
+      documentationInput: { api: { publicSurfacePaths: ["src/app.ts"] } },
+    } as unknown as RepoMetrics;
+
+    expect(shouldKeepStructurePath("src/app.ts", new Map(), metrics, new Set(), new Set())).toBe(
+      true,
+    );
+  });
+
+  it("counts a config file as seed weight even when it is not architecture-relevant", () => {
+    expect(
+      shouldKeepStructurePath(
+        "prisma/schema.prisma",
+        new Map(),
+        emptyMetrics(),
+        new Set(),
+        new Set(["prisma/schema.prisma"]),
+      ),
+    ).toBe(true);
+  });
+
+  it("drops a low-signal config file used as a graph node", () => {
+    expect(
+      shouldKeepStructurePath(
+        "gradlew",
+        new Map(),
+        emptyMetrics(),
+        new Set(),
+        new Set(["gradlew"]),
+      ),
+    ).toBe(false);
+  });
 });
 
 describe("rankStructureNode", () => {
@@ -282,6 +478,56 @@ describe("rankStructureNode", () => {
     );
 
     expect(marked).toBeGreaterThan(base);
+  });
+
+  it("rewards a shared marker by three points and lifts the weak-signal penalty", () => {
+    const base = rankStructureNode(makeNode());
+    const shared = rankStructureNode(
+      makeNode({
+        markers: {
+          api: false,
+          config: false,
+          entrypoint: false,
+          risk: false,
+          server: false,
+          shared: true,
+        },
+      }),
+    );
+
+    expect(shared).toBe(base + 7);
+  });
+
+  it("penalizes a barrel file by eight points", () => {
+    const plain = rankStructureNode(makeNode({ nodeType: "file", path: "src/features/foo.ts" }));
+    const barrel = rankStructureNode(
+      makeNode({ nodeType: "file", path: "src/features/ui/index.ts" }),
+    );
+
+    expect(barrel).toBe(plain - 8);
+  });
+
+  it("rewards a config marker by four points", () => {
+    const baseMarkers = {
+      api: false,
+      config: false,
+      entrypoint: true,
+      risk: false,
+      server: false,
+      shared: false,
+    };
+    const entry = rankStructureNode(
+      makeNode({ kind: "backend", markers: baseMarkers, path: "src/features/foo.ts" }),
+    );
+    const withConfig = rankStructureNode(
+      makeNode({
+        kind: "backend",
+        markers: { ...baseMarkers, config: true },
+        path: "src/features/foo.ts",
+      }),
+    );
+
+    expect(withConfig).toBe(entry + 4);
   });
 });
 
@@ -328,6 +574,45 @@ describe("isMeaningfulTopLevelNode", () => {
     });
     expect(isMeaningfulTopLevelNode(node)).toBe(true);
   });
+
+  it("a config marker alone makes a non-generic node meaningful", () => {
+    const node = makeInspectNode({
+      markers: {
+        api: false,
+        config: true,
+        entrypoint: false,
+        risk: false,
+        server: false,
+        shared: false,
+      },
+      path: "src/features/foo.ts",
+      stats: stats(0),
+    });
+
+    expect(isMeaningfulTopLevelNode(node)).toBe(true);
+  });
+
+  it("two or more paths make an unmarked node meaningful", () => {
+    const node = makeInspectNode({ path: "src/features/foo.ts", stats: stats(2) });
+
+    expect(isMeaningfulTopLevelNode(node)).toBe(true);
+  });
+
+  it("falls back to the non-unknown kind for a single unmarked path", () => {
+    const known = makeInspectNode({
+      kind: "backend",
+      path: "src/features/foo.ts",
+      stats: stats(1),
+    });
+    const unknown = makeInspectNode({
+      kind: "unknown",
+      path: "src/features/foo.ts",
+      stats: stats(1),
+    });
+
+    expect(isMeaningfulTopLevelNode(known)).toBe(true);
+    expect(isMeaningfulTopLevelNode(unknown)).toBe(false);
+  });
 });
 
 describe("isMeaningfulChildNode", () => {
@@ -351,6 +636,33 @@ describe("isMeaningfulChildNode", () => {
         }),
       ),
     ).toBe(true);
+  });
+
+  it("a non-barrel file is meaningful only when architecture-relevant or api", () => {
+    expect(isMeaningfulChildNode(makeNode({ nodeType: "file", path: "src/features/foo.ts" }))).toBe(
+      true,
+    );
+    expect(isMeaningfulChildNode(makeNode({ nodeType: "file", path: "docs/guide.md" }))).toBe(
+      false,
+    );
+  });
+
+  it("a group child is meaningful from any marker, enough paths, or a known kind", () => {
+    const markers = {
+      api: false,
+      config: false,
+      entrypoint: true,
+      risk: false,
+      server: false,
+      shared: false,
+    };
+
+    expect(isMeaningfulChildNode(makeNode({ markers, nodeType: "group" }))).toBe(true);
+    expect(isMeaningfulChildNode(makeNode({ nodeType: "group", stats: stats(2) }))).toBe(true);
+    expect(isMeaningfulChildNode(makeNode({ kind: "frontend", nodeType: "group" }))).toBe(true);
+    expect(
+      isMeaningfulChildNode(makeNode({ kind: "unknown", nodeType: "group", stats: stats(0) })),
+    ).toBe(false);
   });
 });
 
@@ -380,6 +692,16 @@ describe("getStrongGroups", () => {
     const result = getStrongGroups(["weak", "strong"], groupMap, 1);
 
     expect(result).toEqual(["strong"]);
+  });
+
+  it("scores groups missing from the map as zero", () => {
+    const result = getStrongGroups(["ghost-a", "ghost-b"], new Map(), 5);
+
+    expect(result).toEqual(["ghost-a", "ghost-b"]);
+  });
+
+  it("returns an empty list when the group list is undefined", () => {
+    expect(getStrongGroups(undefined, new Map(), 5)).toEqual([]);
   });
 });
 

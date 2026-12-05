@@ -241,6 +241,84 @@ describe("createStructuralContextEdges", () => {
       ]),
     );
   });
+
+  it("skips a self-edge when a group is both an entrypoint and an api group", () => {
+    const groupMap = new Map<string, StructureGroupEntry>([["api", emptyGroupEntry({ api: 1 })]]);
+
+    const result = createStructuralContextEdges({
+      aiResult: {} as unknown as AIResult,
+      apiPaths: new Set(),
+      groupMap,
+      metrics: makeMetrics({ entrypoints: ["api/routes.ts"] }),
+    });
+
+    expect(result).toEqual([]);
+  });
+
+  it("accumulates the weight of a duplicate preview edge", () => {
+    const result = createStructuralContextEdges({
+      aiResult: {} as unknown as AIResult,
+      apiPaths: new Set(["src/app/a.ts"]),
+      groupMap: new Map(),
+      metrics: makeMetrics({
+        graphPreviewEdges: [
+          { fromPath: "src/app/a.ts", toPath: "api/routes.ts", weight: 2 },
+          { fromPath: "src/app/a.ts", toPath: "api/routes.ts", weight: 3 },
+        ],
+      }),
+    });
+
+    expect(result).toEqual([
+      expect.objectContaining({
+        relation: "api",
+        source: "src/app/a.ts",
+        target: "api",
+        weight: 5,
+      }),
+    ]);
+  });
+
+  it("skips a self-referencing preview edge and an ignored target", () => {
+    const result = createStructuralContextEdges({
+      aiResult: {} as unknown as AIResult,
+      apiPaths: new Set(),
+      groupMap: new Map(),
+      metrics: makeMetrics({
+        graphPreviewEdges: [
+          { fromPath: "src/app/a.ts", toPath: "src/app/a.ts", weight: 1 },
+          { fromPath: "dist/a.ts", toPath: "src/app/a.ts", weight: 1 },
+          { fromPath: "src/app/b.ts", toPath: "lib/x.ts", weight: 1 },
+        ],
+      }),
+    });
+
+    expect(result).toEqual([
+      expect.objectContaining({
+        relation: "focus",
+        source: "src/app/b.ts",
+        target: "lib/x.ts",
+      }),
+    ]);
+  });
+
+  it("classifies a preview edge that touches a config file as config", () => {
+    const result = createStructuralContextEdges({
+      aiResult: {} as unknown as AIResult,
+      apiPaths: new Set(),
+      groupMap: new Map(),
+      metrics: makeMetrics({
+        graphPreviewEdges: [{ fromPath: "package.json", toPath: "src/app/a.ts", weight: 1 }],
+      }),
+    });
+
+    expect(result).toEqual([
+      expect.objectContaining({
+        relation: "config",
+        source: "package.json",
+        target: "src/app/a.ts",
+      }),
+    ]);
+  });
 });
 
 describe("buildDrilldownEdges", () => {
@@ -321,5 +399,186 @@ describe("buildDrilldownEdges", () => {
     const result = buildDrilldownEdges({ childNodes, context, parentPath: "src" });
 
     expect(result).toEqual([]);
+  });
+
+  it("builds risk edges between sibling hotspot files", () => {
+    const context = makeContext({
+      metrics: makeMetrics({ hotspotFiles: ["src/app.ts", "src/routes.ts"] }),
+    });
+
+    const result = buildDrilldownEdges({ childNodes, context, parentPath: "src" });
+
+    expect(result).toEqual([
+      expect.objectContaining({
+        relation: "risk",
+        source: "file:src/app.ts",
+        target: "file:src/routes.ts",
+        weight: 2,
+      }),
+      expect.objectContaining({
+        relation: "risk",
+        source: "file:src/routes.ts",
+        target: "file:src/app.ts",
+        weight: 2,
+      }),
+    ]);
+  });
+
+  it("drops hotspot paths whose immediate child is outside the node set", () => {
+    const context = makeContext({
+      metrics: makeMetrics({
+        hotspotFiles: ["src/app.ts", "src/ghost.ts", "src/routes.ts"],
+      }),
+    });
+
+    const result = buildDrilldownEdges({ childNodes, context, parentPath: "src" });
+
+    expect(result.map((edge) => `${edge.source}->${edge.target}`)).toEqual([
+      "file:src/app.ts->file:src/routes.ts",
+      "file:src/routes.ts->file:src/app.ts",
+    ]);
+  });
+
+  it("skips same-scope and out-of-graph preview edges and keeps a config edge", () => {
+    const nodes = [
+      ...childNodes,
+      {
+        id: "file:src/package.json",
+        kind: "config",
+        markers: { api: false, config: true },
+        nodeType: "file" as const,
+        path: "src/package.json",
+      },
+    ];
+    const context = makeContext({
+      metrics: makeMetrics({
+        graphPreviewEdges: [
+          { fromPath: "src/features/a.ts", toPath: "src/features/b.ts", weight: 1 },
+          { fromPath: "src/app.ts", toPath: "src/unknown/deep.ts", weight: 1 },
+          { fromPath: "src/package.json", toPath: "src/app.ts", weight: 2 },
+        ],
+      }),
+    });
+
+    const result = buildDrilldownEdges({ childNodes: nodes, context, parentPath: "src" });
+
+    expect(result).toHaveLength(2);
+    expect(result).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          relation: "config",
+          source: "file:src/package.json",
+          target: "file:src/app.ts",
+          weight: 3,
+        }),
+        expect.objectContaining({
+          relation: "config",
+          source: "file:src/app.ts",
+          target: "file:src/package.json",
+          weight: 3,
+        }),
+      ]),
+    );
+  });
+
+  it("builds cycle edges from documented dependency cycles", () => {
+    const docInput = {
+      api: { publicSurfacePaths: [] },
+      architecture: { dependencyCycles: [["src/app.ts", "src/routes.ts"]] },
+      sections: {
+        onboarding: {
+          body: {
+            apiPaths: [],
+            configPaths: [],
+            firstLookPaths: [],
+            newcomerSteps: [],
+            riskPaths: [],
+          },
+        },
+        overview: { body: { primaryModules: [] } },
+      },
+    } as unknown as NonNullable<StructureContext["docInput"]>;
+    const context = makeContext({ docInput });
+
+    const result = buildDrilldownEdges({ childNodes, context, parentPath: "src" });
+
+    expect(result).toEqual([
+      expect.objectContaining({
+        relation: "cycle",
+        source: "file:src/app.ts",
+        target: "file:src/routes.ts",
+        weight: 3,
+      }),
+      expect.objectContaining({
+        relation: "cycle",
+        source: "file:src/routes.ts",
+        target: "file:src/app.ts",
+        weight: 3,
+      }),
+    ]);
+  });
+
+  it("classifies a preview edge between two plain files as focus", () => {
+    const context = makeContext({
+      metrics: makeMetrics({
+        graphPreviewEdges: [{ fromPath: "src/app.ts", toPath: "src/routes.ts", weight: 1 }],
+      }),
+    });
+
+    const result = buildDrilldownEdges({ childNodes, context, parentPath: "src" });
+
+    expect(result).toEqual([
+      expect.objectContaining({
+        relation: "focus",
+        source: "file:src/app.ts",
+        target: "file:src/routes.ts",
+        weight: 2,
+      }),
+      expect.objectContaining({
+        relation: "focus",
+        source: "file:src/routes.ts",
+        target: "file:src/app.ts",
+        weight: 2,
+      }),
+    ]);
+  });
+
+  it("builds risk and focus edges from findings and facts evidence", () => {
+    const aiResult = {
+      findings: [{ evidence: [{ path: "src/app.ts" }, { path: "src/routes.ts" }] }],
+      repository_facts: [{ evidence: [{ path: "src/app.ts" }, { path: "src/features/x.ts" }] }],
+    } as unknown as AIResult;
+    const context = makeContext({ aiResult });
+
+    const result = buildDrilldownEdges({ childNodes, context, parentPath: "src" });
+
+    expect(result).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          relation: "risk",
+          source: "file:src/app.ts",
+          target: "file:src/routes.ts",
+          weight: 2,
+        }),
+        expect.objectContaining({
+          relation: "risk",
+          source: "file:src/routes.ts",
+          target: "file:src/app.ts",
+          weight: 2,
+        }),
+        expect.objectContaining({
+          relation: "focus",
+          source: "file:src/app.ts",
+          target: "group:src/features",
+          weight: 1,
+        }),
+        expect.objectContaining({
+          relation: "focus",
+          source: "group:src/features",
+          target: "file:src/app.ts",
+          weight: 1,
+        }),
+      ]),
+    );
   });
 });
