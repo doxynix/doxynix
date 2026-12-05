@@ -61,6 +61,15 @@ const delegateFor = (client: DbClient, model: string): ModelDelegate =>
     model === "verification_tokens" ? "verification" : model
   ] as ModelDelegate;
 
+function isRecordNotFound(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error != null &&
+    "code" in error &&
+    (error as { code?: unknown }).code === "P2025"
+  );
+}
+
 export function createAdapterInstance(client: DbClient): DBAdapter {
   return {
     consumeOne: async <T>({
@@ -78,9 +87,16 @@ export function createAdapterInstance(client: DbClient): DBAdapter {
         return null;
       }
 
-      await delegate.delete({
-        where: { id: record.id },
-      });
+      try {
+        await delegate.delete({
+          where: { id: record.id },
+        });
+      } catch (error) {
+        if (isRecordNotFound(error)) {
+          return null;
+        }
+        throw error;
+      }
 
       return record as T;
     },
@@ -137,11 +153,13 @@ export function createAdapterInstance(client: DbClient): DBAdapter {
       limit,
       model,
       offset,
+      sortBy,
       where,
     }: {
       limit?: number;
       model: string;
       offset?: number;
+      sortBy?: { direction: "asc" | "desc"; field: string };
       where?: Where[];
     }): Promise<T[]> => {
       const delegate = delegateFor(client, model);
@@ -151,6 +169,7 @@ export function createAdapterInstance(client: DbClient): DBAdapter {
         where: prismaWhere,
         ...(limit !== undefined && { take: limit }),
         ...(offset !== undefined && { skip: offset }),
+        ...(sortBy != null && { orderBy: { [sortBy.field]: sortBy.direction } }),
       });
 
       return records as T[];
@@ -197,15 +216,19 @@ export function createAdapterInstance(client: DbClient): DBAdapter {
 
       const prismaSet = set ? transformPayloadData(set) : {};
 
-      const updated = await delegate.update({
+      const updated = await delegate.updateMany({
         data: {
           ...prismaIncrement,
           ...prismaSet,
         },
-        where: { id: record.id },
+        where: { AND: [{ id: record.id }, prismaWhere] },
       });
 
-      return updated as T;
+      if (updated.count === 0) {
+        return null;
+      }
+
+      return (await delegate.findFirst({ where: { id: record.id } })) as T | null;
     },
 
     transaction: async (callback) => {

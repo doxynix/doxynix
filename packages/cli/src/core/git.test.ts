@@ -56,7 +56,7 @@ describe("getCurrentGitBranch", () => {
     mkdirSync(gitDir, { recursive: true });
     writeFileSync(join(gitDir, "HEAD"), "ref: refs/heads/release/cli\n", "utf-8");
 
-    expect(getCurrentGitBranch()).toBe("cli");
+    expect(getCurrentGitBranch()).toBe("release/cli");
   });
 
   it("falls back to main when no git metadata exists", () => {

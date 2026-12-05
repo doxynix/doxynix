@@ -85,7 +85,7 @@ describe("TrendsSchema", () => {
     expect(TrendsSchema.parse(data)).toEqual(data);
   });
 
-  it("coerces string dates via z.coerce.date", () => {
+  it("keeps string dates as strings", () => {
     const raw = [
       {
         complexity: 10,
@@ -98,7 +98,7 @@ describe("TrendsSchema", () => {
       },
     ];
     const result = TrendsSchema.parse(raw);
-    expect(result).toHaveLength(1);
+    expect(result[0]?.date).toBe("2026-01-01");
   });
 });
 

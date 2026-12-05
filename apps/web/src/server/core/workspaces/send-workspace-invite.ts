@@ -45,7 +45,7 @@ export async function sendWorkspaceInviteEmail(input: Input): Promise<boolean> {
       }),
     );
 
-    await resend.emails.send({
+    const { error } = await resend.emails.send({
       from: "Doxynix <invites@doxynix.space>",
       html,
       replyTo: "support@doxynix.space",
@@ -53,6 +53,10 @@ export async function sendWorkspaceInviteEmail(input: Input): Promise<boolean> {
       tags: [{ name: "category", value: "workspace_invite" }],
       to: input.to,
     });
+
+    if (error != null) {
+      throw new Error(error.message);
+    }
 
     appLogger.info({ msg: "Workspace invite email sent", type: "workspace.invite_email_sent" });
     return true;

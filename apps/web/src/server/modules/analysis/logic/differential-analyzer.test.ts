@@ -21,10 +21,31 @@ vi.mock("../ai/prompts-refactored", () => ({
 
 vi.mock("../analysis.schemas", () => ({ PrAiReviewOutputSchema: {} }));
 
+vi.mock("./git-diff-parser", async (importOriginal) => {
+  const actual = await importOriginal<typeof gitDiffParserModule>();
+  return { ...actual, extractAddedLinesFromPatch: vi.fn(actual.extractAddedLinesFromPatch) };
+});
+
+vi.mock("./diff-node-mapper", async (importOriginal) => {
+  const actual = await importOriginal<typeof diffNodeMapperModule>();
+  return { ...actual, mapAddedLinesToNodes: vi.fn(actual.mapAddedLinesToNodes) };
+});
+
+vi.mock("../engine/extractors/security-signals", async (importOriginal) => {
+  const actual = await importOriginal<typeof securitySignalsModule>();
+  return { ...actual, collectAstSecurityFindings: vi.fn(actual.collectAstSecurityFindings) };
+});
+
 import { appLogger } from "@/server/core/app-logger";
 import { callWithFallback } from "@/server/utils/call";
 
+import type * as securitySignalsModule from "../engine/extractors/security-signals";
+import { collectAstSecurityFindings } from "../engine/extractors/security-signals";
+import type * as diffNodeMapperModule from "./diff-node-mapper";
+import { mapAddedLinesToNodes } from "./diff-node-mapper";
 import { DifferentialAnalyzer } from "./differential-analyzer";
+import type * as gitDiffParserModule from "./git-diff-parser";
+import { extractAddedLinesFromPatch } from "./git-diff-parser";
 import type { PRAnalysisConfig } from "./pr.types";
 
 const SECRET_PATCH = `--- a/src/auth.ts
@@ -584,5 +605,166 @@ ${"+a\n".repeat(301)}`;
       }),
     );
     expect(result.totalDuration).toBeGreaterThanOrEqual(0);
+  });
+
+  it.each([
+    ["an Error", new Error("diff exploded")],
+    ["a thrown string", "diff exploded"],
+  ])("logs and rethrows when the diff parser fails with %s", async (_label, thrown) => {
+    vi.mocked(extractAddedLinesFromPatch).mockImplementationOnce(() => {
+      throw thrown;
+    });
+    const analyzer = new DifferentialAnalyzer(makeConfig());
+
+    await expect(
+      analyzer.analyzePRDiff(
+        makeDiffInfo([{ filename: "src/broken.ts", patch: "@@ -1,0 +1,1 @@\n+a" }]),
+        "{}",
+        PR_METADATA,
+      ),
+    ).rejects.toBe(thrown);
+
+    expect(appLogger.error).toHaveBeenCalledWith(
+      expect.objectContaining({
+        error: thrown instanceof Error ? thrown.message : String(thrown),
+        msg: "pr_differential_analysis_failed",
+        prNumber: 42,
+      }),
+    );
+  });
+
+  it("skips non-declaration nodes and falls back when a declaration has no name", async () => {
+    vi.mocked(mapAddedLinesToNodes).mockResolvedValueOnce([
+      { line: 1, nodeType: "expression_statement", path: "src/a.ts" },
+      { line: 99, nodeType: "function_declaration", path: "src/a.ts" },
+    ]);
+
+    const result = await new DifferentialAnalyzer(makeConfig()).analyzePRDiff(
+      makeDiffInfo([
+        {
+          additions: 1,
+          deletions: 0,
+          filename: "src/a.ts",
+          patch: "@@ -1,0 +1,1 @@\n+const a = 1;",
+        },
+      ]),
+      "{}",
+      PR_METADATA,
+      new Map([["src/a.ts", "const a = 1;"]]),
+    );
+
+    const architectureFindings = result.findings.filter((f) => f.type === "ARCHITECTURE");
+    expect(architectureFindings).toHaveLength(1);
+    expect(architectureFindings[0]).toMatchObject({
+      codeSnippet: "function_declaration",
+      file: "src/a.ts",
+      line: 99,
+      message: "Changed function declaration: (anonymous)",
+    });
+  });
+
+  it.each([
+    ["an Error", new Error("ast exploded")],
+    ["a thrown string", "ast exploded"],
+  ])("warns and keeps going when the AST mapper rejects with %s", async (_label, thrown) => {
+    vi.mocked(mapAddedLinesToNodes).mockRejectedValueOnce(thrown);
+
+    const result = await new DifferentialAnalyzer(makeConfig()).analyzePRDiff(
+      makeDiffInfo([
+        {
+          additions: 1,
+          deletions: 0,
+          filename: "src/a.ts",
+          patch: "@@ -1,0 +1,1 @@\n+const a = 1;",
+        },
+      ]),
+      "{}",
+      PR_METADATA,
+      new Map([["src/a.ts", "const a = 1;"]]),
+    );
+
+    expect(result.findings).toEqual([]);
+    expect(appLogger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        error: thrown instanceof Error ? thrown.message : String(thrown),
+        msg: "pr_ast_mapping_failed",
+        path: "src/a.ts",
+      }),
+    );
+  });
+
+  it("defaults an AST finding without a line to line 1 and suppresses the duplicate regex finding", async () => {
+    vi.mocked(collectAstSecurityFindings).mockResolvedValueOnce([
+      { message: "AST sink detected: eval", path: "src/sink.ts", severity: "warning" },
+    ]);
+
+    const result = await new DifferentialAnalyzer(makeConfig()).analyzePRDiff(
+      makeDiffInfo([
+        {
+          additions: 1,
+          deletions: 0,
+          filename: "src/sink.ts",
+          patch: "@@ -0,0 +1,1 @@\n+eval(userInput);",
+        },
+      ]),
+      "{}",
+      PR_METADATA,
+      new Map([["src/sink.ts", "eval(userInput);"]]),
+    );
+
+    expect(result.findings).toHaveLength(1);
+    expect(result.findings[0]).toMatchObject({
+      file: "src/sink.ts",
+      line: 1,
+      message: "AST sink detected: eval",
+      score: 8,
+      severity: "HIGH",
+      title: "AST sink detected: eval",
+    });
+  });
+
+  it.each([
+    ["an Error", new Error("scan exploded")],
+    ["a thrown string", "scan exploded"],
+  ])(
+    "warns and keeps the regex findings when the AST scan rejects with %s",
+    async (_label, thrown) => {
+      vi.mocked(collectAstSecurityFindings).mockRejectedValueOnce(thrown);
+
+      const result = await new DifferentialAnalyzer(makeConfig()).analyzePRDiff(
+        makeDiffInfo([
+          { additions: 4, deletions: 0, filename: "src/auth.ts", patch: SECRET_PATCH },
+        ]),
+        "{}",
+        PR_METADATA,
+        new Map([["src/auth.ts", "placeholder"]]),
+      );
+
+      expect(result.findings).toHaveLength(5);
+      expect(appLogger.warn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          error: thrown instanceof Error ? thrown.message : String(thrown),
+          msg: "pr_ast_security_scan_failed",
+        }),
+      );
+    },
+  );
+
+  it("falls back locally when the AI caller rejects with a non-Error", async () => {
+    vi.mocked(callWithFallback).mockRejectedValueOnce("model string");
+
+    const result = await new DifferentialAnalyzer(makeConfig()).analyzePRDiff(
+      makeDiffInfo([{ additions: 4, deletions: 0, filename: "src/auth.ts", patch: SECRET_PATCH }]),
+      "{}",
+      PR_METADATA,
+    );
+
+    expect(result.findings).toHaveLength(5);
+    expect(appLogger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        error: "model string",
+        msg: "AI Diff Review failed, falling back to local static analysis only",
+      }),
+    );
   });
 });

@@ -1,0 +1,27 @@
+rules:
+  - id: dxnx-analytics-no-pii
+    message: >-
+      trackServerEvent receives a field named (or bound to) an error, a filesystem path, a commit
+      SHA, diff content or repository identity. Analytics payloads stay aggregate: event name,
+      counts, durations and opaque ids only. Send the detail to appLogger instead.
+    metadata:
+      category: security
+      confidence: HIGH
+      cwe:
+        - "CWE-359: Exposure of Private Personal Information to an Unauthorized Actor"
+    languages:
+      - javascript
+      - typescript
+    severity: ERROR
+    patterns:
+      - pattern-either:
+          - patterns:
+              - pattern: "trackServerEvent($EVENT, {..., $KEY: $VALUE, ...}, ...)"
+              - metavariable-regex:
+                  metavariable: $KEY
+                  regex: "(?i)^(error|error_?msg|error_?message|stack|stack_?trace|trace|temp_?clone_?path|clone_?path|current_?sha|sha|content|diff|owner|repo_?owner|repo_?name|file_?path|path)$"
+          - patterns:
+              - pattern: "trackServerEvent($EVENT, {..., $KEY: $VALUE, ...}, ...)"
+              - metavariable-regex:
+                  metavariable: $VALUE
+                  regex: "(?i)^(error|errorMessage|stack|tempClonePath|currentSha|content|diff|owner|repoName|filePath)$"

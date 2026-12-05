@@ -17,17 +17,28 @@ describe("code-metric-formulas", () => {
       );
     });
 
-    it("should calculate based on various penalties", () => {
-      const score = normalizeComplexityScore({
+    it("should apply cycle and nesting penalties", () => {
+      const base = normalizeComplexityScore({
+        cycles: 0,
+        fileCount: 10,
+        maxNesting: 0,
+        scores: [10, 20, 30, 40, 50],
+      });
+      const withCycle = normalizeComplexityScore({
         cycles: 1,
+        fileCount: 10,
+        maxNesting: 0,
+        scores: [10, 20, 30, 40, 50],
+      });
+      const withNesting = normalizeComplexityScore({
+        cycles: 0,
         fileCount: 10,
         maxNesting: 5,
         scores: [10, 20, 30, 40, 50],
       });
-      expect(score).toBeGreaterThanOrEqual(0);
-      expect(score).toBeLessThanOrEqual(100);
-      expect(score).toBeGreaterThan(0);
-      expect(score).toBeLessThan(100);
+
+      expect(withCycle).toBeLessThan(base);
+      expect(withNesting).toBeLessThan(base);
     });
 
     it("should handle threshold cases", () => {

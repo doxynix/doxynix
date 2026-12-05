@@ -69,6 +69,7 @@ lerna-debug.log*
 /packages/shared/coverage/
 
 .stryker-tmp/
+apps/web/stryker-setup-*.js
 reports/
 report/
 **/test-results/

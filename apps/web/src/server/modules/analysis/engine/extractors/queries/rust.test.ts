@@ -1,133 +1,149 @@
 import { describe, expect, it } from "vitest";
-import { Query } from "web-tree-sitter";
+import { type Node, Query, type QueryCapture } from "web-tree-sitter";
 
 import { createParser, getSpecByExt, loadLanguage } from "@/server/core/tree-sitter";
 
 import { rustQuerySpec } from "./rust";
 import { parseFixture } from "./test-utils";
 
-const FIXTURE = [
+const EXT = ".rs";
+
+const SOURCE = [
   "use std::fmt;",
+  "use crate::repo::Repo;",
   "",
-  "struct User {",
-  "    name: String,",
+  "pub struct User { name: String }",
+  "enum Role { Admin }",
+  "trait Repo { fn find(&self); }",
+  "mod inner { }",
+  "const MAX: u32 = 1;",
+  "static FLAG: bool = true;",
+  "",
+  '#[get("/users")]',
+  "pub fn handler(u: User) {",
+  "    helper();",
+  "    u.run();",
+  "    if true { }",
   "}",
   "",
-  "trait Repo {",
-  "    fn find(&self) -> Option<User> {",
-  "        None",
-  "    }",
-  "}",
-  "",
-  "fn handler(value: User) -> String {",
-  '    format!("{value:?}")',
-  "}",
-  "",
-  "fn main() {",
-  '    handler(User { name: String::from("x") });',
-  "}",
+  "fn main() { handler(User { name: String::new() }); }",
 ].join("\n");
 
-const ROUTE_FIXTURE = ['#[get("/users")]', "fn route() {}"].join("\n");
+type Capture = (querySource: string | undefined) => QueryCapture[];
 
-const SOURCE_SECTIONS = [
-  "symbols",
-  "imports",
-  "routes",
-  "entrypoints",
-  "complexity",
-  "calls",
-] as const;
-
-function rustSpec() {
-  const spec = getSpecByExt(".rs");
-  expect(spec).toBeDefined();
-  if (spec == null) {
-    throw new Error("missing grammar spec");
+async function withCaptures<T>(source: string, run: (capture: Capture) => T): Promise<T> {
+  const parser = await createParser();
+  try {
+    const grammar = getSpecByExt(EXT);
+    if (grammar == null) {
+      throw new Error(`missing grammar spec for ${EXT}`);
+    }
+    const language = await loadLanguage(EXT, grammar);
+    parser.setLanguage(language);
+    const tree = parseFixture(parser, source);
+    try {
+      return run((querySource) => {
+        if (querySource == null) {
+          throw new Error("missing query source");
+        }
+        const query = new Query(language, querySource);
+        try {
+          return query.captures(tree.rootNode);
+        } finally {
+          query.delete();
+        }
+      });
+    } finally {
+      tree.delete();
+    }
+  } finally {
+    parser.delete();
   }
-  return spec;
+}
+
+function texts(captures: QueryCapture[], selector: string | RegExp): string[] {
+  return captures
+    .filter((capture) =>
+      typeof selector === "string" ? capture.name === selector : selector.test(capture.name),
+    )
+    .map((capture) => capture.node.text);
+}
+
+function captureNode(captures: QueryCapture[], name: string): Node {
+  const found = captures.find((capture) => capture.name === name);
+  if (found == null) {
+    throw new Error(`missing capture ${name}`);
+  }
+  return found.node;
 }
 
 describe("rustQuerySpec", () => {
-  it("captures Rust declarations and imports", async () => {
-    const parser = await createParser();
-    try {
-      const language = await loadLanguage(".rs", rustSpec());
-      parser.setLanguage(language);
-      const tree = parseFixture(parser, FIXTURE);
-      try {
-        const symbolQuery = new Query(language, rustQuerySpec.symbols);
-        try {
-          const names = symbolQuery
-            .captures(tree.rootNode)
-            .filter((capture) => /^symbol\.[a-z]+\.name$/u.test(capture.name))
-            .map((capture) => capture.node.text);
-
-          expect(names).toEqual(["User", "Repo", "find", "handler", "main"]);
-        } finally {
-          symbolQuery.delete();
-        }
-
-        const importQuery = new Query(language, rustQuerySpec.imports);
-        try {
-          const sources = importQuery
-            .captures(tree.rootNode)
-            .filter((capture) => capture.name === "import.source")
-            .map((capture) => capture.node.text);
-
-          expect(sources).toEqual(["std::fmt"]);
-        } finally {
-          importQuery.delete();
-        }
-      } finally {
-        tree.delete();
-      }
-    } finally {
-      parser.delete();
-    }
+  it("captures Rust items, imports, routes and entrypoints", async () => {
+    await withCaptures(SOURCE, (capture) => {
+      expect(texts(capture(rustQuerySpec.symbols), /^symbol\.[a-z]+\.name$/u)).toEqual([
+        "User",
+        "Role",
+        "Repo",
+        "inner",
+        "MAX",
+        "FLAG",
+        "handler",
+        "main",
+      ]);
+      expect(texts(capture(rustQuerySpec.imports), "import.source")).toEqual([
+        "std::fmt",
+        "crate::repo::Repo",
+      ]);
+      expect(texts(capture(rustQuerySpec.routes), "route.method")).toEqual(["get"]);
+      expect(texts(capture(rustQuerySpec.routes), "route.path")).toEqual(['"/users"']);
+      expect(texts(capture(rustQuerySpec.entrypoints), "entrypoint.runtime")).toEqual(["main"]);
+    });
   });
 
-  it("captures Rust routes", async () => {
-    const parser = await createParser();
-    try {
-      const language = await loadLanguage(".rs", rustSpec());
-      parser.setLanguage(language);
-      const tree = parseFixture(parser, ROUTE_FIXTURE);
-      try {
-        const routeQuery = new Query(language, rustQuerySpec.routes);
-        try {
-          const paths = routeQuery
-            .captures(tree.rootNode)
-            .filter((capture) => capture.name === "route.path")
-            .map((capture) => capture.node.text.replaceAll(/^"|"$/gu, ""));
-
-          expect(paths).toEqual(["/users"]);
-        } finally {
-          routeQuery.delete();
-        }
-      } finally {
-        tree.delete();
-      }
-    } finally {
-      parser.delete();
-    }
+  it("captures Rust calls and complexity branches", async () => {
+    await withCaptures(SOURCE, (capture) => {
+      expect(texts(capture(rustQuerySpec.calls), "call.name")).toEqual(["helper", "handler"]);
+      expect(texts(capture(rustQuerySpec.calls), "call.method")).toEqual(["run"]);
+      expect(texts(capture(rustQuerySpec.calls), "call.object")).toEqual(["u"]);
+      expect(capture(rustQuerySpec.complexity)).toHaveLength(1);
+    });
   });
 
-  it("compiles every non-empty query section", async () => {
-    const parser = await createParser();
-    try {
-      const language = await loadLanguage(".rs", rustSpec());
-      for (const section of SOURCE_SECTIONS) {
-        const source = rustQuerySpec[section] ?? "";
-        expect(source.trim().length).toBeGreaterThan(0);
-        try {
-          expect(() => new Query(language, source).delete()).not.toThrow();
-        } catch (error) {
-          throw new Error(`query section "${section}" failed`, { cause: error });
-        }
+  it("treats visibility modifiers as exported", async () => {
+    await withCaptures(SOURCE, (capture) => {
+      const symbols = capture(rustQuerySpec.symbols);
+
+      expect(rustQuerySpec.isExported?.(captureNode(symbols, "symbol.struct"), "User")).toBe(true);
+      expect(
+        rustQuerySpec.isExported?.(
+          captureNode(capture(rustQuerySpec.symbols), "symbol.enum"),
+          "Role",
+        ),
+      ).toBe(false);
+    });
+  });
+
+  it("normalizes the captured route attribute to an HTTP method", async () => {
+    expect(rustQuerySpec.normalizeRouteMethod?.("get")).toBe("GET");
+    await withCaptures(SOURCE, (capture) => {
+      const rawMethod = texts(capture(rustQuerySpec.routes), "route.method")[0];
+
+      expect(rustQuerySpec.normalizeRouteMethod?.(rawMethod ?? "")).toBe("GET");
+    });
+  });
+
+  it("returns no captures for empty source", async () => {
+    await withCaptures("", (capture) => {
+      for (const querySource of [
+        rustQuerySpec.symbols,
+        rustQuerySpec.imports,
+        rustQuerySpec.routes,
+        rustQuerySpec.entrypoints,
+        rustQuerySpec.calls,
+        rustQuerySpec.complexity ?? "",
+      ]) {
+        expect(capture(querySource)).toEqual([]);
       }
-    } finally {
-      parser.delete();
-    }
+    });
   });
 });

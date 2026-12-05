@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { DocumentFilePreviewSchema } from "../analysis.schemas";
 import { runDocumentFilePreview } from "./document-file-preview";
 
 // DXNX-239. Only system boundaries are mocked; the surgical edit applier and shared heuristics run for real
@@ -13,6 +14,7 @@ const USER_ID = "0195a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5d";
 
 type CallArgs = {
   attemptMetadata?: Record<string, unknown>;
+  outputSchema?: unknown;
   prompt: string;
   system: string;
   taskType?: string;
@@ -81,6 +83,7 @@ describe("runDocumentFilePreview", () => {
       attemptMetadata: { filePath: "src/math/add.ts", operation: "document-file-preview" },
       taskType: "creative",
     });
+    expect(firstCall().outputSchema).toBe(DocumentFilePreviewSchema);
   });
 
   it("applies a proposed search-and-replace edit to the code", async () => {

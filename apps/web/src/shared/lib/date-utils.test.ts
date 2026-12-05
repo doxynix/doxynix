@@ -64,6 +64,33 @@ describe("formatRelativeTime", () => {
     expect(formatRelativeTime("not-a-date", "en", defaultValue)).toBe(defaultValue);
   });
 
+  it("uses the dash default when the caller does not supply one", () => {
+    expect(formatRelativeTime(null, "en")).toBe("—");
+    expect(formatRelativeTime("not-a-date", "en")).toBe("—");
+  });
+
+  it("formats future dates with the in- prefix", () => {
+    expect(formatRelativeTime(new Date("2026-03-01T12:00:00.000Z"), "en")).toBe("in 2 days");
+  });
+
+  it("formats years, days and hours", () => {
+    expect(formatRelativeTime(new Date("2024-02-27T12:00:00.000Z"), "en")).toBe("2 years ago");
+    expect(formatRelativeTime(new Date("2026-02-06T12:00:00.000Z"), "en")).toBe("21 days ago");
+    expect(formatRelativeTime(new Date("2026-02-27T07:00:00.000Z"), "en")).toBe("5 hours ago");
+  });
+
+  it("formats a date that is now as a minute", () => {
+    expect(formatRelativeTime(new Date("2026-02-27T12:00:00.000Z"), "en")).toBe("1 minute ago");
+  });
+
+  it("formats months", () => {
+    expect(formatRelativeTime(new Date("2025-12-27T12:00:00.000Z"), "en")).toBe("2 months ago");
+  });
+
+  it("formats minutes when there are no hours", () => {
+    expect(formatRelativeTime(new Date("2026-02-27T11:30:00.000Z"), "en")).toBe("30 minutes ago");
+  });
+
   it.each(LOCALES)("formats yesterday for %s", (locale) => {
     const yesterday = new Date("2026-02-26T12:00:00.000Z");
     expect(formatRelativeTime(yesterday, locale)).toBe(RELATIVE_YESTERDAY[locale]);
@@ -83,15 +110,17 @@ describe("formatFullDate", () => {
   it("returns dash fallback for invalid dates", () => {
     expect(formatFullDate("invalid-date", "en")).toBe("—");
   });
+
+  it("formats the time on a 24-hour clock", () => {
+    expect(formatFullDate("2026-01-02T03:04:00.000Z", "en")).not.toMatch(/\b(?:AM|PM)\b/u);
+  });
 });
 
 describe("formatShortDate", () => {
   it("includes the day, the month and the year", () => {
     const formatted = formatShortDate("2026-01-02T03:04:00.000Z", "en");
 
-    expect(formatted).toContain("2");
-    expect(formatted).toContain("Jan");
-    expect(formatted).toContain("2026");
+    expect(formatted).toBe("Jan 2, 2026");
   });
 
   it("uses the locale's month name", () => {

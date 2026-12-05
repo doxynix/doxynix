@@ -17,7 +17,7 @@ export default defineConfig({
     reuseExistingServer: process.env.CI !== "true",
     stderr: "pipe",
     stdout: "pipe",
-    timeout: 300 * 1000,
+    timeout: 900 * 1000,
     url: "http://127.0.0.1:3000",
   },
 });

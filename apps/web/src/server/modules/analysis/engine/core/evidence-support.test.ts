@@ -161,7 +161,7 @@ describe("resolveImportEdges", () => {
   });
 });
 
-it("prefers importDetails over the legacy import list", () => {
+it("resolves the relative import and leaves the legacy literal unresolved", () => {
   const tracking = createDependencyTracking();
   resolveImportEdges(
     "src/a.ts",
@@ -174,7 +174,14 @@ it("prefers importDetails over the legacy import list", () => {
     tracking,
   );
 
-  expect(tracking.edges.map((edge) => edge.specifier)).toContain("./b");
+  expect(tracking.edges.find((edge) => edge.specifier === "./b")).toMatchObject({
+    resolved: true,
+    toPath: "src/b.ts",
+  });
+  expect(tracking.edges.find((edge) => edge.specifier === "legacy-only")).toMatchObject({
+    resolved: false,
+  });
+  expect(tracking.resolvedEdges).toBe(1);
 });
 
 it("deduplicates route inventory by method and path", () => {

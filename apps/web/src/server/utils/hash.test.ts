@@ -118,6 +118,13 @@ describe("Cryptographic Hash & API Key Utilities", () => {
       expect(getApiKeyHash(payload)).toBe(hash);
     });
 
+    it("computes a peppered HMAC-SHA256 of the payload", () => {
+      // hmac-sha256("payload_A", "test_api_key_pepper_secret_value_2026"), via openssl dgst.
+      expect(getApiKeyHash("payload_A")).toBe(
+        "5eddc755150b85356a64e3e8acbd5b124be48f944264c2253c5caacf182819d3",
+      );
+    });
+
     it("should generate different hashes for different payloads", () => {
       const hash1 = getApiKeyHash("payload_A");
       const hash2 = getApiKeyHash("payload_B");
@@ -136,6 +143,13 @@ describe("Cryptographic Hash & API Key Utilities", () => {
       expect(hash).toBe(getRawHash(val));
     });
 
+    it("computes sha256(value + salt) without normalizing the value", () => {
+      // sha256("Hello_World" + "test_prisma_field_salt_value_2026"), via `printf ... | sha256sum`.
+      expect(getRawHash("Hello_World")).toBe(
+        "c40f010fed985d89f77730b257802601ba00bc7ccb4630558d63ca9eb7d10b4b",
+      );
+    });
+
     it("should trim and lower-case strings before hashing", () => {
       const rawInput1 = "   User@DOMAIN.com   ";
       const rawInput2 = "user@domain.com";
@@ -148,6 +162,13 @@ describe("Cryptographic Hash & API Key Utilities", () => {
       expect(hash1).toBe(hash2);
       expect(hash1).toBe(expectedHash);
       expect(hash1).toMatch(/^[\da-f]{64}$/);
+    });
+
+    it("hashes the trimmed, lower-cased value with the field salt", () => {
+      // sha256("user@domain.com" + "test_prisma_field_salt_value_2026"), via `printf ... | sha256sum`.
+      expect(getNormalizedHash("   User@DOMAIN.com   ")).toBe(
+        "376bd71789ed9eccb47f6be81c3dbde705821cc2eb8d91760e08df90e594ea6b",
+      );
     });
 
     it("does not NFC-normalize, matching the stored field-encryption hash", () => {

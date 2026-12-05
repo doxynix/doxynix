@@ -13,19 +13,30 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
  */
 export const MEMORY_REDIS_PORT = 18_777;
 
-type Entry = { expiresAt: null | number; value: string };
-
-const STRINGS = new Map<string, Entry>();
+const STRINGS = new Map<string, string>();
 const HASHES = new Map<string, Map<string, string>>();
+// One expiry per key, shared by both types, the way Redis stores it.
+const EXPIRY = new Map<string, number>();
 
-function alive(entry: Entry | undefined): Entry | undefined {
-  if (entry == null) {
-    return undefined;
+function drop(key: string): number {
+  // Both maps are cleared unconditionally: `||` would short-circuit on the string and leave a
+  // same-named hash behind, which real Redis cannot represent.
+  const removedString = STRINGS.delete(key);
+  const removedHash = HASHES.delete(key);
+  EXPIRY.delete(key);
+  return removedString || removedHash ? 1 : 0;
+}
+
+function purge(key: string): void {
+  const expiresAt = EXPIRY.get(key);
+  if (expiresAt != null && expiresAt <= Date.now()) {
+    drop(key);
   }
-  if (entry.expiresAt != null && entry.expiresAt <= Date.now()) {
-    return undefined;
-  }
-  return entry;
+}
+
+function exists(key: string): boolean {
+  purge(key);
+  return STRINGS.has(key) || HASHES.has(key);
 }
 
 function toNumber(value: unknown): number {
@@ -45,8 +56,8 @@ function run(command: unknown[]): unknown {
       let removed = 0;
       for (const candidate of args) {
         const target = asString(candidate);
-        if (STRINGS.delete(target) || HASHES.delete(target)) {
-          removed += 1;
+        if (exists(target)) {
+          removed += drop(target);
         }
       }
       return removed;
@@ -62,22 +73,29 @@ function run(command: unknown[]): unknown {
       throw new Error("NOSCRIPT No matching script. Please use EVAL.");
     }
     case "expire": {
-      const entry = alive(STRINGS.get(key));
-      if (entry == null) {
+      if (!exists(key)) {
         return 0;
       }
-      entry.expiresAt = Date.now() + toNumber(args[1]) * 1000;
+      const seconds = toNumber(args[1]);
+      if (seconds <= 0) {
+        return drop(key);
+      }
+      EXPIRY.set(key, Date.now() + seconds * 1000);
       return 1;
     }
     case "get": {
-      return alive(STRINGS.get(key))?.value ?? null;
+      purge(key);
+      return STRINGS.get(key) ?? null;
     }
     case "getdel": {
-      const entry = alive(STRINGS.get(key));
+      purge(key);
+      const value = STRINGS.get(key) ?? null;
       STRINGS.delete(key);
-      return entry?.value ?? null;
+      EXPIRY.delete(key);
+      return value;
     }
     case "hdel": {
+      purge(key);
       const hash = HASHES.get(key);
       if (hash == null) {
         return 0;
@@ -91,13 +109,19 @@ function run(command: unknown[]): unknown {
       return removed;
     }
     case "hgetall": {
+      purge(key);
       const hash = HASHES.get(key);
-      return hash == null ? {} : Object.fromEntries(hash);
+      // The REST API returns a flat `[field, value, ...]` array; the client pairs it into an object.
+      return hash == null ? [] : Array.from(hash.entries()).flat();
     }
     case "hlen": {
+      purge(key);
       return HASHES.get(key)?.size ?? 0;
     }
     case "hset": {
+      purge(key);
+      // Last write wins: HSET over a string key replaces it, so the string must not survive.
+      STRINGS.delete(key);
       const hash = HASHES.get(key) ?? new Map<string, string>();
       HASHES.set(key, hash);
       const rest = args.slice(1);
@@ -113,11 +137,10 @@ function run(command: unknown[]): unknown {
       return hash.size;
     }
     case "incr": {
-      const next = Number(alive(STRINGS.get(key))?.value ?? 0) + 1;
-      STRINGS.set(key, {
-        expiresAt: alive(STRINGS.get(key))?.expiresAt ?? null,
-        value: String(next),
-      });
+      purge(key);
+      const next = Number(STRINGS.get(key) ?? 0) + 1;
+      HASHES.delete(key);
+      STRINGS.set(key, String(next));
       return next;
     }
     case "ping": {
@@ -126,11 +149,11 @@ function run(command: unknown[]): unknown {
     case "set": {
       const value = asString(args[1]);
       const options = args.slice(2).map((option) => String(option).toLowerCase());
-      const exists = alive(STRINGS.get(key)) != null;
-      if (options.includes("nx") && exists) {
+      const present = exists(key);
+      if (options.includes("nx") && present) {
         return null;
       }
-      if (options.includes("xx") && !exists) {
+      if (options.includes("xx") && !present) {
         return null;
       }
 
@@ -143,9 +166,22 @@ function run(command: unknown[]): unknown {
         expiresAt = Date.now() + toNumber(args[2 + ex + 1]) * 1000;
       }
 
-      const previous = alive(STRINGS.get(key))?.value ?? null;
-      STRINGS.set(key, { expiresAt, value });
+      const previous = STRINGS.get(key) ?? null;
+      HASHES.delete(key);
+      STRINGS.set(key, value);
+      if (expiresAt == null) {
+        EXPIRY.delete(key);
+      } else {
+        EXPIRY.set(key, expiresAt);
+      }
       return options.includes("get") ? previous : "OK";
+    }
+    case "ttl": {
+      if (!exists(key)) {
+        return -2;
+      }
+      const expiresAt = EXPIRY.get(key);
+      return expiresAt == null ? -1 : Math.ceil((expiresAt - Date.now()) / 1000);
     }
     default: {
       // nosemgrep: javascript.lang.security.audit.unsafe-formatstring.unsafe-formatstring — test double, command name comes from the app under test

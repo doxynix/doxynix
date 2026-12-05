@@ -72,6 +72,12 @@ const STATUS_CASES: Array<StatusCase> = [
     remote: { graceEndsAt: PAST, status: "past_due" },
   },
   {
+    current: "GRACE",
+    expected: "SUSPENDED",
+    name: "past_due with grace ending exactly now",
+    remote: { graceEndsAt: NOW, status: "past_due" },
+  },
+  {
     current: "PENDING",
     expected: "SUSPENDED",
     name: "past_due before any activation",

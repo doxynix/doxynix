@@ -1,6 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "ignore": [".agents/**", ".opencode/**"],
+  "ignore": [".agents/**", ".opencode/**", ".semgrep/rules/**"],
   "ignoreBinaries": ["dot", "doppler", "podman", "semgrep", "with-doppler"],
   "ignoreDependencies": [
     "@secretlint/secretlint-rule-preset-recommend",

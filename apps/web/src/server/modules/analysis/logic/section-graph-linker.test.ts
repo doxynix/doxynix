@@ -111,4 +111,96 @@ describe("DocumentFormatter.withGraphLinks", () => {
 
     expect(result.sections[0]?.graphNodeIds).toEqual([]);
   });
+
+  it("links each section only to the nodes it mentions or resembles", () => {
+    const graph = {
+      nodes: [
+        { id: "user-node", label: "UserService" },
+        { id: "db-node", label: "DatabaseLayer" },
+        { id: "ghost-node", label: "UnreferencedThing" },
+      ],
+    };
+    const document = [
+      "# Authentication",
+      "The component named UserService validates tokens.",
+      "# Storage",
+      "The module DatabaseLayer owns migrations.",
+    ].join("\n");
+
+    const sections = DocumentFormatter.withGraphLinks(document, graph, "README", "1").sections;
+
+    expect(sections[0]?.graphNodeIds).toEqual(["user-node"]);
+    expect(sections[1]?.graphNodeIds).toEqual(["db-node"]);
+    expect(sections.flatMap((section) => section.graphNodeIds)).not.toContain("ghost-node");
+  });
+
+  it("orders links by graph order and emits each node once per section", () => {
+    const graph = {
+      nodes: [
+        { id: "zeta-node", label: "Zeta" },
+        { id: "alpha-node", label: "Alpha" },
+      ],
+    };
+
+    const sections = DocumentFormatter.withGraphLinks(
+      "# Features\nThe module Alpha and the module Zeta and the module Alpha again.",
+      graph,
+      "README",
+      "1",
+    ).sections;
+
+    expect(sections[0]?.graphNodeIds).toEqual(["zeta-node", "alpha-node"]);
+  });
+
+  it("leaves a section unlinked when it mentions a component absent from the graph", () => {
+    const graph = { nodes: [{ id: "known", label: "KnownService" }] };
+
+    const sections = DocumentFormatter.withGraphLinks(
+      "# Features\nThe component MissingService is documented but the graph only has KnownService.",
+      graph,
+      "README",
+      "1",
+    ).sections;
+
+    expect(sections[0]?.graphNodeIds).toEqual([]);
+  });
+
+  it("ignores nodes whose name is too short to compare", () => {
+    const graph = { nodes: [{ id: "short", label: "x" }] };
+
+    const sections = DocumentFormatter.withGraphLinks(
+      "# X\nSome text",
+      graph,
+      "README",
+      "1",
+    ).sections;
+
+    expect(sections[0]?.graphNodeIds).toEqual([]);
+  });
+
+  it("links a node when its name is a fragment of a title word", () => {
+    const graph = { nodes: [{ id: "auth-node", label: "Auth" }] };
+
+    const sections = DocumentFormatter.withGraphLinks(
+      "# Authentication flow\nDetails",
+      graph,
+      "README",
+      "1",
+    ).sections;
+
+    expect(sections[0]?.graphNodeIds).toEqual(["auth-node"]);
+  });
+
+  it("ignores nodes that have neither a label nor a name", () => {
+    const graph = { nodes: [{ id: "bare-node" }] };
+
+    const sections = DocumentFormatter.withGraphLinks(
+      "# Overview\nText",
+      graph,
+      "README",
+      "1",
+    ).sections;
+
+    expect(sections[0]?.graphNodeIds).toEqual([]);
+  });
 });

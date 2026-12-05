@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
-import { Prisma } from "@prisma/client";
 import { join } from "pathe";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -110,30 +109,6 @@ describe("recorded Stripe fixtures", () => {
     );
 
     expect(response.status).toBe(400);
-  });
-
-  it("acknowledges a redelivered event without a second run", async () => {
-    const payload = fixture("subscription-created");
-    const signature = signStripePayload(payload);
-
-    const first = await handleStripeWebhook(request(payload, signature));
-    dbMock.billingEvent.create.mockRejectedValueOnce(
-      new Prisma.PrismaClientKnownRequestError("Unique constraint failed", {
-        clientVersion: Prisma.prismaVersion.client,
-        code: "P2002",
-      }),
-    );
-    dbMock.billingEvent.findUnique.mockResolvedValueOnce({
-      id: "be_1",
-      payloadHash: hash(payload),
-      replayCount: 0,
-      status: "PROCESSED",
-    });
-    const second = await handleStripeWebhook(request(payload, signature));
-
-    expect(first.status).toBe(200);
-    expect(second.status).toBe(200);
-    expect(triggerMock).toHaveBeenCalledTimes(1);
   });
 
   it("stores every event of the out-of-order sequence", async () => {

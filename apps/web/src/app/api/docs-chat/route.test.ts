@@ -1,0 +1,371 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+type StreamTextOptions = {
+  abortSignal: AbortSignal;
+  instructions: string;
+  maxOutputTokens: number;
+  messages: unknown[];
+  model: unknown;
+  stopWhen: (args: { steps: unknown[] }) => boolean;
+  temperature: number;
+  timeout: { chunkMs: number; stepMs: number; toolMs: number };
+  tools: unknown;
+};
+
+type UIMessageStreamOptions = {
+  onError: (error: unknown) => string;
+  stream: unknown;
+};
+
+const MODEL_MESSAGES = [{ content: "How do I install the CLI?", role: "user" }];
+const UNAVAILABLE = "The assistant is temporarily unavailable.";
+const STREAM_FAILURE = "The assistant is temporarily unavailable. Please try again later.";
+const DOCS_PAGES = [
+  {
+    data: { description: "Install the CLI and run your first analysis.", title: "Quickstart" },
+    url: "/docs/quickstart",
+  },
+  { data: { title: "Billing" }, url: "/docs/billing" },
+];
+
+const mocks = vi.hoisted(() => {
+  const docsChatTools = { search: { description: "Search the Doxynix documentation." } };
+  const modelStream = { chunks: [] as unknown[] };
+
+  return {
+    appLogger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
+    convertToModelMessages: vi.fn(),
+    docsChatGlobalLimit: vi.fn(),
+    docsChatLimit: vi.fn(),
+    docsChatTools,
+    getActiveModels: vi.fn(),
+    getPages: vi.fn(),
+    google: vi.fn(),
+    modelStream,
+    streamText: vi.fn(),
+    toUIMessageStream: vi.fn(),
+  };
+});
+
+vi.mock("ai", async (importOriginal) => ({
+  ...(await importOriginal()),
+  convertToModelMessages: mocks.convertToModelMessages,
+  streamText: mocks.streamText,
+  toUIMessageStream: mocks.toUIMessageStream,
+}));
+
+vi.mock("@/server/core/ai/ai-constants", () => ({ getActiveModels: mocks.getActiveModels }));
+vi.mock("@/server/core/ai/docs-chat.tool", () => ({ docsChatTools: mocks.docsChatTools }));
+vi.mock("@/server/core/ai/google", () => ({ google: mocks.google }));
+vi.mock("@/server/core/app-logger", () => ({ appLogger: mocks.appLogger }));
+vi.mock("@/server/core/ratelimit", () => ({
+  docsChatGlobalLimiter: { limit: mocks.docsChatGlobalLimit },
+  docsChatLimiter: { limit: mocks.docsChatLimit },
+}));
+vi.mock("@/shared/lib/docs-source", () => ({ docsSource: { getPages: mocks.getPages } }));
+
+import { POST } from "./route";
+
+function answerStream(text: string): ReadableStream<unknown> {
+  return new ReadableStream({
+    start(controller) {
+      controller.enqueue({ id: "answer", type: "text-start" });
+      controller.enqueue({ delta: text, id: "answer", type: "text-delta" });
+      controller.enqueue({ id: "answer", type: "text-end" });
+      controller.close();
+    },
+  });
+}
+
+function userSaid(text: string) {
+  return [{ id: "msg-1", parts: [{ text, type: "text" }], role: "user" }];
+}
+
+function requestWith(body: unknown, headers?: HeadersInit) {
+  return POST(
+    new Request("http://localhost/api/docs-chat", {
+      body: JSON.stringify(body),
+      headers,
+      method: "POST",
+    }),
+  );
+}
+
+function streamOptions(): StreamTextOptions {
+  const options = mocks.streamText.mock.calls.at(-1)?.[0];
+
+  if (options == null) {
+    throw new Error("streamText was not called");
+  }
+
+  return options;
+}
+
+function uiStreamOptions(): UIMessageStreamOptions {
+  const options = mocks.toUIMessageStream.mock.calls.at(-1)?.[0];
+
+  if (options == null) {
+    throw new Error("toUIMessageStream was not called");
+  }
+
+  return options;
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+
+  mocks.convertToModelMessages.mockResolvedValue(MODEL_MESSAGES);
+  mocks.docsChatGlobalLimit.mockResolvedValue({ success: true });
+  mocks.docsChatLimit.mockResolvedValue({ success: true });
+  mocks.getActiveModels.mockResolvedValue({ AGENT: ["gemini-docs"], SENTINEL: ["gemini-docs"] });
+  mocks.getPages.mockReturnValue(DOCS_PAGES);
+  mocks.google.mockImplementation((modelId: string) => ({ modelId, provider: "google" }));
+  mocks.streamText.mockReturnValue({ stream: mocks.modelStream });
+  mocks.toUIMessageStream.mockImplementation(() => answerStream("Install with `dxnx setup`."));
+});
+
+describe("POST /api/docs-chat", () => {
+  describe("request body", () => {
+    it("answers 400 when the body is not JSON, before spending the rate limit", async () => {
+      const res = await POST(
+        new Request("http://localhost/api/docs-chat", { body: "{ not json", method: "POST" }),
+      );
+
+      expect(res.status).toBe(400);
+      await expect(res.json()).resolves.toMatchObject({
+        error: {
+          code: "BAD_REQUEST",
+          message: "Invalid JSON body",
+          messageCode: "REQUEST_BODY_INVALID",
+        },
+      });
+      expect(mocks.docsChatLimit).not.toHaveBeenCalled();
+      expect(mocks.streamText).not.toHaveBeenCalled();
+    });
+
+    it.each<{ body: unknown; label: string }>([
+      { body: {}, label: "missing messages" },
+      { body: { messages: [] }, label: "empty messages" },
+      { body: { messages: "hello" }, label: "messages that are not an array" },
+      {
+        body: {
+          messages: Array.from({ length: 21 }, () => ({
+            parts: [{ text: "How do I install the CLI?", type: "text" }],
+            role: "user",
+          })),
+        },
+        label: "more than 20 messages",
+      },
+    ])("answers 400 for $label", async ({ body }) => {
+      const res = await requestWith(body);
+
+      expect(res.status).toBe(400);
+      await expect(res.json()).resolves.toMatchObject({
+        error: { code: "BAD_REQUEST", message: "Invalid messages", messageCode: "REQUEST_INVALID" },
+      });
+      expect(mocks.docsChatLimit).not.toHaveBeenCalled();
+      expect(mocks.streamText).not.toHaveBeenCalled();
+    });
+
+    it("accepts the 20th message", async () => {
+      const messages = Array.from({ length: 20 }, () => ({
+        parts: [{ text: "How do I install the CLI?", type: "text" }],
+        role: "user",
+      }));
+
+      const res = await requestWith({ messages });
+
+      expect(res.status).toBe(200);
+      expect(mocks.streamText).toHaveBeenCalledTimes(1);
+    });
+
+    it("rejects a request whose only text belongs to the assistant", async () => {
+      const res = await requestWith({
+        messages: [
+          { parts: [{ text: "Sure, here are the steps.", type: "text" }], role: "assistant" },
+        ],
+      });
+
+      expect(res.status).toBe(400);
+      await expect(res.json()).resolves.toMatchObject({
+        error: { code: "BAD_REQUEST", message: "Invalid question" },
+      });
+      expect(mocks.streamText).not.toHaveBeenCalled();
+    });
+
+    it("rejects a whitespace-only question", async () => {
+      const res = await requestWith({ messages: userSaid("   \n  ") });
+
+      expect(res.status).toBe(400);
+      await expect(res.json()).resolves.toMatchObject({
+        error: { code: "BAD_REQUEST", message: "Invalid question" },
+      });
+    });
+
+    it("accepts exactly 2000 characters and rejects 2001", async () => {
+      const atLimit = await requestWith({ messages: userSaid("a".repeat(2000)) });
+      const overLimit = await requestWith({ messages: userSaid("a".repeat(2001)) });
+
+      expect(atLimit.status).toBe(200);
+      expect(overLimit.status).toBe(400);
+      await expect(overLimit.json()).resolves.toMatchObject({
+        error: { code: "BAD_REQUEST", message: "Invalid question" },
+      });
+    });
+
+    it("reads the question from the last user message, joined across its text parts", async () => {
+      const messages = [
+        ...userSaid("Hello there"),
+        {
+          parts: [
+            { text: "How do I install ", type: "text" },
+            { text: "the CLI?", type: "text" },
+          ],
+          role: "user",
+        },
+        { parts: [{ text: "Here is how.", type: "text" }], role: "assistant" },
+      ];
+
+      const res = await requestWith({ messages });
+
+      expect(res.status).toBe(200);
+      expect(mocks.convertToModelMessages).toHaveBeenCalledWith(messages);
+    });
+  });
+
+  describe("rate limit", () => {
+    it("keys the per-IP limiter by the forwarded address and the shared limiter globally", async () => {
+      const res = await requestWith(
+        { messages: userSaid("How do I install the CLI?") },
+        { "x-forwarded-for": "203.0.113.7" },
+      );
+
+      expect(res.status).toBe(200);
+      expect(mocks.docsChatLimit).toHaveBeenCalledWith("ip:203.0.113.7");
+      expect(mocks.docsChatGlobalLimit).toHaveBeenCalledWith("global");
+    });
+
+    it("answers 429 when the per-IP bucket is exhausted", async () => {
+      mocks.docsChatLimit.mockResolvedValue({ success: false });
+
+      const res = await requestWith({ messages: userSaid("How do I install the CLI?") });
+
+      expect(res.status).toBe(429);
+      await expect(res.json()).resolves.toMatchObject({
+        error: {
+          code: "TOO_MANY_REQUESTS",
+          message: "Too many questions. Please try again later.",
+          messageCode: "AGENT_TOO_MANY_QUESTIONS",
+        },
+      });
+      expect(mocks.streamText).not.toHaveBeenCalled();
+      expect(mocks.getActiveModels).not.toHaveBeenCalled();
+    });
+
+    it("answers 429 when the shared daily bucket is exhausted", async () => {
+      mocks.docsChatGlobalLimit.mockResolvedValue({ success: false });
+
+      const res = await requestWith({ messages: userSaid("How do I install the CLI?") });
+
+      expect(res.status).toBe(429);
+      expect(mocks.streamText).not.toHaveBeenCalled();
+    });
+
+    it("answers 500 with the public unavailable message when the limiter itself fails", async () => {
+      mocks.docsChatLimit.mockRejectedValue(new Error("redis connection reset"));
+
+      const res = await requestWith({ messages: userSaid("How do I install the CLI?") });
+
+      expect(res.status).toBe(500);
+      await expect(res.json()).resolves.toMatchObject({
+        error: {
+          code: "INTERNAL_SERVER_ERROR",
+          message: UNAVAILABLE,
+          messageCode: null,
+        },
+      });
+      expect(mocks.streamText).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("model", () => {
+    it("answers 500 without streaming when no AGENT model is configured", async () => {
+      mocks.getActiveModels.mockResolvedValue({ AGENT: [] });
+
+      const res = await requestWith({ messages: userSaid("How do I install the CLI?") });
+
+      expect(res.status).toBe(500);
+      await expect(res.json()).resolves.toMatchObject({
+        error: { code: "INTERNAL_SERVER_ERROR", message: UNAVAILABLE },
+      });
+      expect(mocks.streamText).not.toHaveBeenCalled();
+    });
+
+    it("sends the configured model, tools, messages and docs index to streamText", async () => {
+      const request = new Request("http://localhost/api/docs-chat", {
+        body: JSON.stringify({ messages: userSaid("How do I install the CLI?") }),
+        method: "POST",
+      });
+
+      await POST(request);
+
+      const options = streamOptions();
+
+      expect(mocks.google).toHaveBeenCalledWith("gemini-docs");
+      expect(options.model).toEqual({ modelId: "gemini-docs", provider: "google" });
+      expect(options.messages).toBe(MODEL_MESSAGES);
+      expect(options.tools).toBe(mocks.docsChatTools);
+      expect(options.temperature).toBe(0.2);
+      expect(options.maxOutputTokens).toBe(900);
+      expect(options.timeout).toEqual({ chunkMs: 15_000, stepMs: 30_000, toolMs: 10_000 });
+      expect(options.abortSignal).toBe(request.signal);
+      expect(options.instructions).toContain(
+        "- /docs/quickstart — Quickstart: Install the CLI and run your first analysis.",
+      );
+      expect(options.instructions).toContain("- /docs/billing — Billing");
+      expect(mocks.getPages).toHaveBeenCalledTimes(1);
+    });
+
+    it("stops the tool loop after four steps", async () => {
+      await requestWith({ messages: userSaid("How do I install the CLI?") });
+
+      const { stopWhen } = streamOptions();
+
+      expect(stopWhen({ steps: [{}, {}, {}, {}] })).toBe(true);
+      expect(stopWhen({ steps: [{}, {}, {}] })).toBe(false);
+    });
+  });
+
+  describe("streaming response", () => {
+    it("streams the answer as an SSE UI message stream", async () => {
+      const res = await requestWith({ messages: userSaid("How do I install the CLI?") });
+
+      expect(res.status).toBe(200);
+      expect(res.headers.get("content-type")).toBe("text/event-stream");
+      expect(res.headers.get("x-vercel-ai-ui-message-stream")).toBe("v1");
+
+      const body = await res.text();
+
+      expect(body).toContain('"delta":"Install with `dxnx setup`."');
+      expect(body.endsWith("data: [DONE]\n\n")).toBe(true);
+      expect(uiStreamOptions().stream).toBe(mocks.modelStream);
+    });
+
+    it("masks a mid-stream provider failure with the public message and leaks no detail", async () => {
+      const providerFailure = new Error("provider quota exceeded for project 42");
+
+      mocks.toUIMessageStream.mockImplementation((options: UIMessageStreamOptions) =>
+        answerStream(options.onError(providerFailure)),
+      );
+
+      const res = await requestWith({ messages: userSaid("How do I install the CLI?") });
+
+      expect(uiStreamOptions().onError(providerFailure)).toBe(STREAM_FAILURE);
+
+      const body = await res.text();
+
+      expect(body).toContain(STREAM_FAILURE);
+      expect(body).not.toContain("provider quota exceeded for project 42");
+    });
+  });
+});

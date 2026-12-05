@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DbClient } from "@/server/core/db";
 
 import { listBillingIssues, replayBillingEvent, resolveBillingIssue } from "./billing.admin";
+import { billingRouter } from "./billing.router";
 
 const EVENT_ID = "0195a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5d";
 const ISSUE_ID = "0195a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5e";
@@ -341,12 +342,64 @@ describe("listBillingIssues", () => {
 });
 
 describe("admin exposure and log hygiene", () => {
-  it("exposes the admin procedures only through adminProcedure", () => {
-    const source = readFileSync(join(import.meta.dirname, "billing.router.ts"), "utf8");
+  const ADMIN_PROCEDURES = ["listIssues", "replayEvent", "resolveIssue"];
 
-    expect(source).toContain("listIssues: adminProcedure");
-    expect(source).toContain("replayEvent: adminProcedure");
-    expect(source).toContain("resolveIssue: adminProcedure");
+  function callerWithSession(session: unknown) {
+    return billingRouter.createCaller({
+      db: {},
+      prisma: {},
+      redis: {},
+      req: { headers: new Headers() } as never,
+      requestInfo: { requestId: "req-test" },
+      session,
+    } as never);
+  }
+
+  function invoke(caller: ReturnType<typeof callerWithSession>, name: string) {
+    const procedure = (caller as unknown as Record<string, (input: unknown) => Promise<unknown>>)[
+      name
+    ];
+
+    if (procedure == null) {
+      throw new Error(`No procedure named ${name}`);
+    }
+
+    return procedure({});
+  }
+
+  it("requires an authenticated caller for every exposed procedure", async () => {
+    const names = Object.keys(billingRouter._def.procedures).sort();
+
+    expect(names).toStrictEqual([
+      "createCheckout",
+      "createPortalSession",
+      "getState",
+      "listIssues",
+      "replayEvent",
+      "resolveIssue",
+    ]);
+
+    // A procedure moved to `publicProcedure` would reach its resolver with an anonymous ctx instead
+    // of failing the auth middleware, so the code here is the contract, not the source text.
+    for (const name of names) {
+      await expect(invoke(callerWithSession(null), name)).rejects.toMatchObject({
+        code: "UNAUTHORIZED",
+      });
+    }
+  });
+
+  it("keeps the admin procedures on adminProcedure, not merely on protectedProcedure", async () => {
+    const caller = callerWithSession({
+      session: { id: "session-1" },
+      user: { banned: false, id: "user-1", role: "USER" },
+    });
+
+    for (const name of ADMIN_PROCEDURES) {
+      await expect(invoke(caller, name)).rejects.toMatchObject({
+        code: "FORBIDDEN",
+        message: "Admin rights required",
+      });
+    }
   });
 
   it("never puts payloads or amounts into metric labels", () => {

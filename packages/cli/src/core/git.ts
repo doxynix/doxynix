@@ -39,7 +39,14 @@ export function getCurrentGitBranch(): string {
     const headContent = readFileSync(join(gitDirPath, "HEAD"), "utf-8").trim();
 
     if (headContent.startsWith("ref:")) {
-      return headContent.split("/").pop() || "main";
+      const ref = headContent.slice("ref:".length).trim();
+      // `refs/heads/release/cli` is the branch `release/cli`; taking the last segment would
+      // silently rename every slash-separated branch.
+      const branch = ref.startsWith("refs/heads/")
+        ? ref.slice("refs/heads/".length)
+        : ref.split("/").pop();
+
+      return branch || "main";
     }
 
     return "main";

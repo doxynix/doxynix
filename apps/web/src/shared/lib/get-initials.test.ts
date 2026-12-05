@@ -53,8 +53,22 @@ describe("getInitials", () => {
     expect(getInitials(undefined, "alice@example.com")).toBe("A");
   });
 
+  it("trims the email before taking its first character", () => {
+    expect(getInitials(null, "   bob@example.com   ")).toBe("B");
+  });
+
+  it("falls back to the email when the name is empty or whitespace", () => {
+    expect(getInitials("", "alice@example.com")).toBe("A");
+    expect(getInitials("   ", "alice@example.com")).toBe("A");
+  });
+
   it("returns U when both name and email are missing", () => {
     expect(getInitials(null, null)).toBe("U");
     expect(getInitials(undefined, undefined)).toBe("U");
+  });
+
+  it("returns U when the email is empty or whitespace", () => {
+    expect(getInitials(null, "")).toBe("U");
+    expect(getInitials(undefined, "   ")).toBe("U");
   });
 });

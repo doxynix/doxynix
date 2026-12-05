@@ -12,6 +12,21 @@ export async function executeSentinelPhase(
   let sentinelStatus: "SAFE" | "UNSAFE" = "SAFE";
 
   if (instructions != null && instructions.length > 5) {
+    let sentinelPrompt: string;
+
+    try {
+      sentinelPrompt = buildSentinelUserPrompt(instructions);
+    } catch (error) {
+      // The sanitizer rejects the exact patterns this phase exists to classify, so fail closed.
+      appLogger.warn({
+        analysisId,
+        error,
+        msg: "Sentinel sanitizer rejected the instructions; treating them as unsafe",
+      });
+
+      return "UNSAFE";
+    }
+
     try {
       const activeModels = await getActiveModels();
 
@@ -19,7 +34,7 @@ export async function executeSentinelPhase(
         attemptMetadata: { analysisId, phase: "sentinel" },
         models: activeModels.SENTINEL,
         outputSchema: sentinelSchema,
-        prompt: buildSentinelUserPrompt(instructions),
+        prompt: sentinelPrompt,
         providerOptions: { google: { safetySettings: SAFETY_SETTINGS } },
         system: buildSentinelSystemPrompt(),
         taskType: "classification",

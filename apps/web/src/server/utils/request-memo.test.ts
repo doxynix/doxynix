@@ -62,6 +62,18 @@ describe("memoizeOnce", () => {
     expect(load).toHaveBeenCalledTimes(2);
   });
 
+  // breaks when: the key joins fields with "" instead of the NUL separator — numbers are the only
+  // stringified part that is not quoted, so `12|3` and `1|23` collide and share one load.
+  it("should not let adjacent numeric key parts collide", async () => {
+    const store = newStore();
+    const load = vi.fn().mockResolvedValue(null);
+
+    await memoizeOnce(store, "workspace", [12, 3], load);
+    await memoizeOnce(store, "workspace", [1, 23], load);
+
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
   it("should memoize a rejected load instead of retrying it", async () => {
     const store = newStore();
     const load = vi.fn().mockRejectedValue(new Error("boom"));

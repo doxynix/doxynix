@@ -26,6 +26,13 @@ describe("workspace entitlement reader", () => {
     await cleanupDatabase();
   });
 
+  it("allows a workspace that has not spent its analysis quota", async () => {
+    const alice = await createTestUser("Alice");
+    const entitlement = await getWorkspaceEntitlement(prisma, alice.workspace.id);
+
+    expect(analysisGate(entitlement)).toEqual({ allowed: true, reason: null });
+  });
+
   it("reads the projection and the used counters from the database", async () => {
     const alice = await createTestUser("Alice");
 

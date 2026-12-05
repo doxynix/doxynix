@@ -65,16 +65,23 @@ async function handler(req: Request) {
   }
 
   const wh = new Webhook(RESEND_WEBHOOK_SECRET);
-  let rawEvt: unknown;
 
   try {
-    rawEvt = wh.verify(payload, {
+    wh.verify(payload, {
       "svix-id": svix_id,
       "svix-signature": svix_signature,
       "svix-timestamp": svix_timestamp,
     });
   } catch {
     throw new AppError({ code: "BAD_REQUEST", publicMessage: "Verify failed" });
+  }
+
+  // svix 2.x verifies but returns nothing, so the signed raw body is parsed here.
+  let rawEvt: unknown;
+  try {
+    rawEvt = JSON.parse(payload);
+  } catch {
+    throw new AppError({ code: "BAD_REQUEST", publicMessage: "Invalid payload structure" });
   }
 
   const parseResult = resendWebhookSchema.safeParse(rawEvt);

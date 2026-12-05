@@ -39,12 +39,13 @@ tasks.middleware("prisma-connection-manager", async ({ ctx, next }) => {
   await next();
 });
 
+// The pool is shared by every run in the worker, so a pause must not release the connections of the
+// runs that are still executing; `onResume` reconnects only what was actually dropped.
 tasks.onWait("prisma-connection-manager", async ({ ctx }) => {
   appLogger.debug({
-    msg: "[Prisma Middleware] Task paused. Releasing database connection (onWait)...",
+    msg: "[Prisma Middleware] Task paused. Keeping the shared database pool open (onWait)...",
     runId: ctx.run.id,
   });
-  await prisma.$disconnect();
 });
 
 tasks.onResume("prisma-connection-manager", async ({ ctx }) => {
@@ -66,9 +67,15 @@ tasks.onStartAttempt(({ ctx }) => {
 
 type PlatformFailureTrigger = "manual_cancel" | "platform_failure" | "task_timeout";
 
-function readAnalysisId(payload: unknown): string | undefined {
-  const value = (payload as Record<string, unknown> | null)?.analysisId;
-  return value == null ? undefined : String(value);
+function failureRefs(payload: unknown): { analysisId?: string; fixId?: string } {
+  const value = payload as Record<string, unknown> | null;
+  const analysisId = value?.analysisId ?? value?.prAnalysisId;
+  const fixId = value?.fixId;
+
+  return {
+    analysisId: analysisId == null ? undefined : String(analysisId),
+    fixId: fixId == null ? undefined : String(fixId),
+  };
 }
 
 async function emitPlatformFailure(input: {
@@ -93,7 +100,15 @@ async function emitPlatformFailure(input: {
   );
 }
 
-async function cleanupFailsafeDatabaseState(taskName: string, payload: unknown, errorMsg: string) {
+// Returns false when another lifecycle hook already recorded this failure: `onFailure` and `onCancel`
+// fire before `onComplete`, so the status transition doubles as the idempotency guard.
+type CleanupResult = { distinctId?: string; handled: boolean };
+
+async function cleanupFailsafeDatabaseState(
+  taskName: string,
+  payload: unknown,
+  errorMsg: string,
+): Promise<CleanupResult> {
   const safePayload = payload as null | Record<string, unknown>;
 
   try {
@@ -109,79 +124,87 @@ async function cleanupFailsafeDatabaseState(taskName: string, payload: unknown, 
     if (taskName === "analyze-repo" && safePayload?.analysisId != null) {
       const analysisId = String(safePayload.analysisId);
 
-      const updated = await db.analysis.update({
-        data: {
-          error: errorMsg,
-          status: Status.FAILED,
-        },
-        include: {
-          repo: {
-            select: { createdByUserId: true },
-          },
-        },
+      const transition = await db.analysis.updateMany({
+        data: { error: errorMsg, status: Status.FAILED },
+        where: { id: analysisId, status: { not: Status.FAILED } },
+      });
+
+      if (transition.count === 0) {
+        return { handled: false };
+      }
+
+      const analysis = await db.analysis.findUnique({
+        select: { repo: { select: { createdByUserId: true } } },
         where: { id: analysisId },
       });
 
+      if (analysis == null) {
+        return { handled: true };
+      }
+
       await realtimeService
-        .user(updated.repo.createdByUserId)
+        .user(analysis.repo.createdByUserId)
         .publish(REALTIME_CONFIG.events.user.analysisProgress, {
           analysisId,
           message: `Task aborted on platform: ${errorMsg.slice(0, 80)}...`,
           progress: 100,
           status: "FAILED",
         });
+
+      return { distinctId: analysis.repo.createdByUserId, handled: true };
     }
 
     if (taskName === "analyze-pr" && safePayload?.prAnalysisId != null) {
-      const prAnalysisId = String(safePayload.prAnalysisId);
-
-      const prAnalysis = await db.pullRequestAnalysis.update({
-        data: {
-          error: errorMsg,
-          status: PRAnalysisStatus.FAILED,
-        },
-        include: { repo: { select: { createdByUserId: true } } },
-        where: { id: prAnalysisId },
+      const transition = await db.pullRequestAnalysis.updateMany({
+        data: { error: errorMsg, status: PRAnalysisStatus.FAILED },
+        where: { id: String(safePayload.prAnalysisId), status: { not: PRAnalysisStatus.FAILED } },
       });
 
-      await emitPlatformFailure({
-        analysisId: prAnalysisId,
-        distinctId: prAnalysis.repo.createdByUserId,
-        fixId: undefined,
-        stage: "analyze_pr",
-        trigger: "platform_failure",
+      if (transition.count === 0) {
+        return { handled: false };
+      }
+
+      const prAnalysis = await db.pullRequestAnalysis.findUnique({
+        select: { repo: { select: { createdByUserId: true } } },
+        where: { id: String(safePayload.prAnalysisId) },
       });
+
+      return { distinctId: prAnalysis?.repo.createdByUserId, handled: true };
     }
 
     if (taskName === "generate-fix" && safePayload?.fixId != null) {
       const fixId = String(safePayload.fixId);
-
-      const fix = await db.generatedFix.update({
-        data: {
-          status: "FAILED" as FixStatus,
-        },
-        include: { repo: { select: { createdByUserId: true } } },
-        where: { id: fixId },
+      const transition = await db.generatedFix.updateMany({
+        data: { status: "FAILED" as FixStatus },
+        where: { id: fixId, status: { not: "FAILED" as FixStatus } },
       });
 
-      await emitPlatformFailure({
-        analysisId: undefined,
-        distinctId: fix.repo.createdByUserId,
-        fixId,
-        stage: "generate_fix",
-        trigger: "platform_failure",
+      if (transition.count === 0) {
+        return { handled: false };
+      }
+
+      const fix = await db.generatedFix.findUnique({
+        select: { repo: { select: { createdByUserId: true } } },
+        where: { id: fixId },
       });
 
       appLogger.info({
         fixId,
         msg: "[Failsafe Cleanup] Reset cancelled/failed AI Fix status to FAILED",
       });
+
+      return { distinctId: fix?.repo.createdByUserId, handled: true };
     }
+
+    return { handled: true };
   } catch (dbError) {
     appLogger.error({
       dbError: dbError instanceof Error ? dbError.message : String(dbError),
       msg: `[Failsafe Cleanup Failed] Could not reset database status for task ${taskName}`,
     });
+
+    // The DB write is what failed, not the run: the platform event must still be recorded.
+    return { handled: true };
   }
 }
 
@@ -195,10 +218,15 @@ tasks.onComplete(async ({ ctx, payload, result }) => {
     "Uncaught execution failure / Timeout on Trigger.dev",
   );
 
-  await cleanupFailsafeDatabaseState(ctx.task.id, payload, errorMsg);
+  const cleanup = await cleanupFailsafeDatabaseState(ctx.task.id, payload, errorMsg);
+
+  if (!cleanup.handled) {
+    return;
+  }
 
   await emitPlatformFailure({
-    analysisId: readAnalysisId(payload),
+    ...failureRefs(payload),
+    distinctId: cleanup.distinctId,
     stage: String(ctx.task.id),
     trigger: "task_timeout",
   });
@@ -206,10 +234,16 @@ tasks.onComplete(async ({ ctx, payload, result }) => {
 
 tasks.onCancel(async ({ ctx, payload }) => {
   const cancelReason = "Task execution manually cancelled on Trigger.dev Dashboard.";
-  await cleanupFailsafeDatabaseState(ctx.task.id, payload, cancelReason);
+
+  const cleanup = await cleanupFailsafeDatabaseState(ctx.task.id, payload, cancelReason);
+
+  if (!cleanup.handled) {
+    return;
+  }
 
   await emitPlatformFailure({
-    analysisId: readAnalysisId(payload),
+    ...failureRefs(payload),
+    distinctId: cleanup.distinctId,
     stage: String(ctx.task.id),
     trigger: "manual_cancel",
   });
@@ -217,10 +251,16 @@ tasks.onCancel(async ({ ctx, payload }) => {
 
 tasks.onFailure(async ({ ctx, error, payload }) => {
   const errorMsg = formatTaskError(error, "Something unexpected happened");
-  await cleanupFailsafeDatabaseState(ctx.task.id, payload, errorMsg);
+
+  const cleanup = await cleanupFailsafeDatabaseState(ctx.task.id, payload, errorMsg);
+
+  if (!cleanup.handled) {
+    return;
+  }
 
   await emitPlatformFailure({
-    analysisId: readAnalysisId(payload),
+    ...failureRefs(payload),
+    distinctId: cleanup.distinctId,
     stage: String(ctx.task.id),
     trigger: "platform_failure",
   });

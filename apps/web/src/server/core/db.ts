@@ -44,27 +44,25 @@ async function getNextAfterApi() {
   return cachedAfterFn;
 }
 
-// Prefers Next.js `after()` and falls back to a direct await elsewhere; the import is dynamic so Trigger.dev tasks and builds, which have no Next.js request context, still work.
+// Prefers Next.js `after()`, which keeps the work alive past the response; without a request lifecycle
+// (Trigger.dev tasks, builds, bare route handlers) the work is awaited, because nothing else would.
 export async function runAsBackgroundTask(task: () => Promise<void>): Promise<void> {
   const afterFn = await getNextAfterApi();
-  // A missing `after` or a rejected call is the only signal that separates a task/worker (and a bare
-  // route handler) from a Next request: both have no request store, so the store proves nothing.
-  let isTaskContext = afterFn == null;
 
   if (afterFn) {
     try {
       afterFn(task);
       return;
     } catch (error) {
+      // A rejected call means there is no request store to defer to, so execution falls through; only
+      // an unrelated failure is worth a warning.
       const isContextError =
         error instanceof Error &&
         (error.message.includes("request scope") ||
           error.message.includes("request context") ||
           error.message.includes("lifecycle"));
 
-      if (isContextError) {
-        isTaskContext = true;
-      } else {
+      if (!isContextError) {
         appLogger.warn({ error, msg: "afterFn failed unexpectedly, falling back to execution" });
       }
     }
@@ -77,15 +75,9 @@ export async function runAsBackgroundTask(task: () => Promise<void>): Promise<vo
     return;
   }
 
-  const auditWrite = task().catch((error) => {
+  await task().catch((error) => {
     appLogger.error({ error, msg: "Background task failed in production fallback mode" });
   });
-
-  if (isTaskContext) {
-    return;
-  }
-
-  await auditWrite;
 }
 
 // Held here so the slow-query log can read queue depth off the pool Prisma actually uses.

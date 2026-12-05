@@ -25,6 +25,7 @@ const TOOL_KEYS_BY_PROFILE: Record<RepositoryToolProfile, readonly string[]> = {
   file_action: ["readFile", "readMultipleFiles", "searchCode"],
   fixer: ["readFile", "readMultipleFiles"],
   github_agent: [
+    "getBranches",
     "listFiles",
     "readFile",
     "readMultipleFiles",

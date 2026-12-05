@@ -48,7 +48,14 @@ export function useSignInSubmission({ form, newUserTarget, target }: Options) {
         },
         newUserCallbackURL: newUserTarget,
       })
-      .then(() => {
+      .then((result) => {
+        if (result.error != null) {
+          toast.error(t("sent_toast_error"));
+          turnstileRef.current?.reset();
+          setTurnstileToken(null);
+          return;
+        }
+
         setSentEmail(values.email);
         setIsSent(true);
         toast.success(t("sent_toast_success"));
@@ -96,6 +103,11 @@ export function useSignInSubmission({ form, newUserTarget, target }: Options) {
         loginHint: currentEmail || undefined,
         newUserCallbackURL: newUserTarget,
         provider,
+      })
+      .then((result) => {
+        if (result.error != null) {
+          toast.error(t("error_social_signin_failed"));
+        }
       })
       .catch(() => {
         toast.error(t("error_social_signin_failed"));

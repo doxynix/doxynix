@@ -272,9 +272,11 @@ export function buildStructureContext(repo: RepoSnapshot): null | StructureConte
     const groupId = ProjectPolicy.deriveGroupId(normalizedEntrypointPath);
     const current = groupMap.get(groupId) ?? createEmptyGroupEntry();
     current.entrypointDetails.push(entrypoint);
-    current.paths.push(normalizedEntrypointPath);
-    for (const semanticKind of collectSemanticKinds(normalizedEntrypointPath, apiPaths)) {
-      current.semanticCounts[semanticKind] += 1;
+    if (!current.paths.includes(normalizedEntrypointPath)) {
+      current.paths.push(normalizedEntrypointPath);
+      for (const semanticKind of collectSemanticKinds(normalizedEntrypointPath, apiPaths)) {
+        current.semanticCounts[semanticKind] += 1;
+      }
     }
     groupMap.set(groupId, current);
   }

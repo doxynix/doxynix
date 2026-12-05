@@ -163,6 +163,40 @@ describe("billing schema", () => {
     ).rejects.toThrow(/unique/i);
   });
 
+  // breaks when: BillingReconciliationRun.scheduledForDate loses @unique, or the column stops
+  // being @db.Date — the second same-day insert then stops raising P2002.
+  it("allows one reconciliation run per scheduled date", async () => {
+    await prisma.billingReconciliationRun.create({
+      data: {
+        scheduledForDate: new Date("2026-10-29T04:00:00.000Z"),
+        startedAt: new Date("2026-10-29T04:17:00.000Z"),
+        status: "RUNNING",
+      },
+    });
+
+    await expect(
+      prisma.billingReconciliationRun.create({
+        data: {
+          scheduledForDate: new Date("2026-10-29T16:00:00.000Z"),
+          startedAt: new Date("2026-10-29T16:05:00.000Z"),
+          status: "RUNNING",
+        },
+      }),
+    ).rejects.toMatchObject({ code: "P2002" });
+
+    await expect(prisma.billingReconciliationRun.count()).resolves.toBe(1);
+
+    await prisma.billingReconciliationRun.create({
+      data: {
+        scheduledForDate: new Date("2026-10-30T04:00:00.000Z"),
+        startedAt: new Date("2026-10-30T04:17:00.000Z"),
+        status: "RUNNING",
+      },
+    });
+
+    await expect(prisma.billingReconciliationRun.count()).resolves.toBe(2);
+  });
+
   it("denies ledger writes and lets the owner read its workspace ledger", async () => {
     const alice = await createTestUser("Alice");
     const entry = await prisma.billingLedgerEntry.create({

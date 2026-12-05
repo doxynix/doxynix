@@ -11,6 +11,23 @@ import { COMPAT_FIXTURE } from "./compat-fixture";
 
 const RAW_KEY = Buffer.from("0123456789abcdef0123456789abcdef", "utf8");
 
+const envelopeWith = (
+  overrides: Partial<
+    Record<"algorithm" | "ciphertext" | "fingerprint" | "iv" | "version", string>
+  > = {},
+): string => {
+  const parts = {
+    algorithm: "aesgcm256",
+    ciphertext: "A".repeat(22),
+    fingerprint: "deadbeef",
+    iv: "AAAAAAAAAAAAAAAA",
+    version: "v1",
+    ...overrides,
+  };
+
+  return [parts.version, parts.algorithm, parts.fingerprint, parts.iv, parts.ciphertext].join(".");
+};
+
 describe("field-encryption cipher", () => {
   it("decrypts a ciphertext produced by prisma-field-encryption 1.6.0", () => {
     const parsed = parseEncryptedString(COMPAT_FIXTURE.ciphertext);
@@ -94,5 +111,59 @@ describe("field-encryption cipher", () => {
     const plaintext = "é".repeat(20_000);
 
     expect(decryptString(encryptString(plaintext, RAW_KEY, "deadbeef"), RAW_KEY)).toBe(plaintext);
+  });
+
+  it("rejects anything that is not a string", () => {
+    for (const value of [null, undefined, 42, {}, []]) {
+      expect(parseEncryptedString(value as string)).toBe(false);
+    }
+  });
+
+  it("rejects an envelope written for another version or algorithm", () => {
+    expect(parseEncryptedString(envelopeWith({ version: "v2" }))).toBe(false);
+    expect(parseEncryptedString(envelopeWith({ algorithm: "aesgcm128" }))).toBe(false);
+  });
+
+  it("rejects a fingerprint that is not eight hex characters", () => {
+    expect(parseEncryptedString(envelopeWith({ fingerprint: "deadbee" }))).toBe(false);
+    expect(parseEncryptedString(envelopeWith({ fingerprint: "zzzzzzzz" }))).toBe(false);
+  });
+
+  it("rejects an iv outside the base64url alphabet or of the wrong length", () => {
+    expect(parseEncryptedString(envelopeWith({ iv: "AAAA!AAAAAAAAAAA" }))).toBe(false);
+    expect(parseEncryptedString(envelopeWith({ iv: "AAAAAAAAAAAAAAA" }))).toBe(false);
+  });
+
+  it("rejects a ciphertext outside the base64url alphabet or shorter than an auth tag", () => {
+    expect(parseEncryptedString(envelopeWith({ ciphertext: "A".repeat(21) }))).toBe(false);
+    expect(parseEncryptedString(envelopeWith({ ciphertext: `${"A".repeat(21)}!` }))).toBe(false);
+  });
+
+  it("throws a format error for a value it cannot parse", () => {
+    expect(() => decryptString("not-an-envelope", RAW_KEY)).toThrow(/Unknown message format/);
+  });
+
+  it("throws a dedicated error when the ciphertext is shorter than the auth tag", () => {
+    const envelope = envelopeWith({ ciphertext: `${"A".repeat(20)}==` });
+
+    expect(parseEncryptedString(envelope)).not.toBe(false);
+    expect(() => decryptString(envelope, RAW_KEY)).toThrow(/shorter than the auth tag/);
+  });
+
+  it("rejects a key that is not 32 bytes", () => {
+    expect(() => encryptString("x", Buffer.alloc(31), "deadbeef")).toThrow(
+      /Key must be 32 bytes, received 31/,
+    );
+    expect(() => decryptString(encryptString("x", RAW_KEY, "deadbeef"), Buffer.alloc(33))).toThrow(
+      /Key must be 32 bytes, received 33/,
+    );
+  });
+
+  it("fails authentication when the key does not match the one that encrypted", () => {
+    const otherKey = Buffer.from("fedcba9876543210fedcba9876543210", "utf8");
+
+    expect(() => decryptString(encryptString("secret", RAW_KEY, "deadbeef"), otherKey)).toThrow(
+      /unable to authenticate/,
+    );
   });
 });

@@ -66,5 +66,12 @@ describe("report-helpers", () => {
     });
 
     expect(references).toEqual(["src/index.ts", "src/server.ts"]);
+
+    const fallback = buildReferenceEvidencePaths({
+      modules: [{ apiSurface: 3, exports: 2, path: "src/legacy.ts", routeCount: 1, symbols: [] }],
+      primaryEntrypoints: [],
+    });
+
+    expect(fallback).toEqual(["src/legacy.ts"]);
   });
 });

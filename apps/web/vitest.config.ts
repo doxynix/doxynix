@@ -17,6 +17,7 @@ export default defineConfig({
         "**/types.ts",
         "**/*.test.ts",
         "**/*.test.tsx",
+        "**/*.spec.ts",
         "src/tests/**/*",
 
         "src/shared/ui/**",

@@ -42,11 +42,40 @@ describe("poolQueueSnapshot", () => {
     });
   });
 
-  it("always returns a snapshot, since a cold start never queues", () => {
+  it("reports the full snapshot on a cold start, since a cold start never queues", () => {
     globalForPool.pgPoolConnects = 1;
 
-    expect(
-      poolQueueSnapshot({ idleCount: 3, totalCount: 10, waitingCount: 0 }),
-    ).not.toBeUndefined();
+    expect(poolQueueSnapshot({ idleCount: 3, totalCount: 10, waitingCount: 0 })).toEqual({
+      poolConnects: 1,
+      poolIdle: 3,
+      poolTotal: 10,
+      poolWaiting: 0,
+    });
+  });
+
+  it("counts a pool connect event so the cold-start cost is observable", () => {
+    globalForPool.pgPoolConnects = 0;
+    const pool = (globalThis as { pgPool?: { emit(event: string): boolean } }).pgPool;
+    expect(pool).toBeDefined();
+
+    pool?.emit("connect");
+
+    expect(poolQueueSnapshot({ idleCount: 0, totalCount: 1, waitingCount: 0 }).poolConnects).toBe(
+      1,
+    );
+  });
+
+  // breaks when: the increment reads the counter through `&&`, freezing it at one after the first connect.
+  it("counts every connect, so the cold-start metric stays cumulative", () => {
+    globalForPool.pgPoolConnects = 0;
+    const pool = (globalThis as { pgPool?: { emit(event: string): boolean } }).pgPool;
+    expect(pool).toBeDefined();
+
+    pool?.emit("connect");
+    pool?.emit("connect");
+
+    expect(poolQueueSnapshot({ idleCount: 0, totalCount: 2, waitingCount: 0 }).poolConnects).toBe(
+      2,
+    );
   });
 });

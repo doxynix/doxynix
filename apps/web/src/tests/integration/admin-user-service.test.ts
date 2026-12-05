@@ -161,7 +161,7 @@ describe("adminUserService against ZenStack policies", () => {
     expect(demoted.user.role).toBe("USER");
   });
 
-  it("refuses to demote or ban the last active admin", async () => {
+  it("refuses demoting the last active admin and denies a non-admin ban", async () => {
     await resetUsers();
 
     const admin = await createTestUser("Admin", "ADMIN");

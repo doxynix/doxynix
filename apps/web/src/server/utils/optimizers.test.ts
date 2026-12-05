@@ -20,9 +20,7 @@ describe("CodeOptimizer", () => {
 
     const result = CodeOptimizer.redactSecrets(input);
 
-    expect(result).toContain("<REDACTED_EMAIL>");
-    expect(result).toContain("<REDACTED_IP>");
-    expect(result).toContain("<REDACTED_JWT>");
+    expect(result).toBe('Email: <REDACTED_EMAIL> IP: <REDACTED_IP> Token: "<REDACTED_JWT>"');
   });
 
   it("should remove leading license header", () => {
@@ -69,12 +67,33 @@ describe("CodeOptimizer", () => {
     expect(result).toContain("<REDACTED_EMAIL>");
     expect(result.startsWith("Email")).toBe(true);
   });
+
+  it("replaces a long function body while keeping the signature", async () => {
+    const body = Array.from({ length: 12 }, (_, index) => `  const value${index} = ${index};`).join(
+      "\n",
+    );
+    const source = `export function compute(input: number) {\n${body}\n  return input + value11;\n}`;
+
+    const result = await CodeOptimizer.optimize(source, "file.ts");
+
+    expect(result).toContain("export function compute(input: number)");
+    expect(result).toContain("{ /* ... implementation hidden ... */ }");
+    expect(result).not.toContain("value11");
+  });
+
+  it("leaves a short non-source document untouched", async () => {
+    const body = `{ ${"x".repeat(150)} }`;
+    const result = await CodeOptimizer.optimize(`# Notes\n\n${body}`, "notes.md");
+
+    expect(result).toContain(body);
+    expect(result).not.toContain("/* ... implementation hidden ... */");
+  });
 });
 
 describe("unwrapAiText", () => {
   it("should return empty string for nullish values", () => {
     expect(unwrapAiText(null)).toBe("");
-    expect(unwrapAiText(null)).toBe("");
+    expect(unwrapAiText(undefined)).toBe("");
   });
 
   it("should return string as is", () => {

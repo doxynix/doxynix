@@ -45,11 +45,17 @@ function useShikiResult<T>(
 
     let cancelled = false;
     const timer = setTimeout(() => {
-      void loader(code, lang, theme).then((html) => {
-        if (!cancelled) {
-          setResult({ html, key });
-        }
-      });
+      void loader(code, lang, theme)
+        .then((html) => {
+          if (!cancelled) {
+            setResult({ html, key });
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setResult({ html: null, key });
+          }
+        });
     }, delay);
 
     return () => {

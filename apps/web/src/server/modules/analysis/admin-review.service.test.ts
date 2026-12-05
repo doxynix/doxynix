@@ -42,7 +42,20 @@ describe("adminReviewService.getAll", () => {
     expect(findMany).toHaveBeenCalledWith({
       cursor: undefined,
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      select: expect.objectContaining({ id: true }),
+      select: {
+        _count: { select: { generatedFixes: true } },
+        baseSha: true,
+        createdAt: true,
+        error: true,
+        headSha: true,
+        id: true,
+        owner: true,
+        prNumber: true,
+        repoName: true,
+        riskScore: true,
+        status: true,
+        updatedAt: true,
+      },
       take: 21,
       where: {},
     });
@@ -66,7 +79,17 @@ describe("adminReviewService.getAll", () => {
     const result = await adminReviewService.getAll(db, { limit: 1 });
 
     expect(result.items).toHaveLength(1);
-    expect(result.items[0]?.fixCount).toBe(7);
+    expect(result.items[0]).toStrictEqual({
+      createdAt: REVIEW.createdAt,
+      fixCount: 7,
+      id: REVIEW.id,
+      owner: REVIEW.owner,
+      prNumber: REVIEW.prNumber,
+      repoName: REVIEW.repoName,
+      riskScore: REVIEW.riskScore,
+      status: REVIEW.status,
+      updatedAt: REVIEW.updatedAt,
+    });
     expect(result.meta).toEqual({ hasNextPage: true, nextCursor: "probe" });
   });
 
@@ -121,17 +144,47 @@ describe("adminReviewService.getDetail", () => {
     expect(AdminReviewDetailSchema.safeParse(detail).success).toBe(true);
   });
 
-  it("does not pass the @omit'd column straight through", () => {
+  it("does not pass the @omit'd column straight through", async () => {
     // Regression guard: selecting `repoId` directly is a no-op under `@omit`, so the select must
     // reach for the relation instead.
-    const source = REVIEW;
-    expect(source).not.toHaveProperty("repoId");
+    const { db, findUnique } = createDb({
+      ...REVIEW,
+      generatedFixes: [],
+      repo: { id: "0192f0c1-0000-7000-8000-0000000000aa" },
+    });
+
+    await adminReviewService.getDetail(db, REVIEW_ID);
+
+    const args = findUnique.mock.calls[0]?.[0] as { select: Record<string, unknown> };
+    expect(args.select.repo).toEqual({ select: { id: true } });
+    expect(args.select).not.toHaveProperty("repoId");
   });
 
   it("raises NOT_FOUND for a missing review", async () => {
-    const { db } = createDb(null);
+    const { db, findUnique } = createDb(null);
 
-    await expect(adminReviewService.getDetail(db, "missing")).rejects.toThrow(/not found/i);
+    await expect(adminReviewService.getDetail(db, "missing")).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      publicMessage: "Review not found",
+    });
+    expect(findUnique).toHaveBeenCalledWith({
+      select: {
+        _count: { select: { generatedFixes: true } },
+        baseSha: true,
+        createdAt: true,
+        error: true,
+        headSha: true,
+        id: true,
+        owner: true,
+        prNumber: true,
+        repo: { select: { id: true } },
+        repoName: true,
+        riskScore: true,
+        status: true,
+        updatedAt: true,
+      },
+      where: { id: "missing" },
+    });
   });
 
   it("does not load the fixes into the detail, but keeps the counted fixCount", async () => {
@@ -178,7 +231,16 @@ describe("adminReviewService.listFixes", () => {
     expect(findMany).toHaveBeenCalledWith({
       cursor: undefined,
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      select: expect.objectContaining({ id: true, title: true }),
+      select: {
+        branch: true,
+        createdAt: true,
+        estimatedImpact: true,
+        githubPrNumber: true,
+        githubPrUrl: true,
+        id: true,
+        status: true,
+        title: true,
+      },
       take: 2,
       where: { prAnalysisId: REVIEW_ID },
     });
@@ -195,5 +257,47 @@ describe("adminReviewService.listFixes", () => {
     await adminReviewService.listFixes(db, REVIEW_ID, { cursor: FIX.id, limit: 20 });
 
     expect(findMany).toHaveBeenCalledWith(expect.objectContaining({ cursor: { id: FIX.id } }));
+  });
+});
+
+describe("adminReviewService.buildWhereClause", () => {
+  it("returns an empty clause when no filter is set", () => {
+    expect(adminReviewService.buildWhereClause({})).toStrictEqual({});
+  });
+
+  it("keeps a zero minRiskScore rather than treating it as absent", () => {
+    expect(adminReviewService.buildWhereClause({ minRiskScore: 0 })).toStrictEqual({
+      riskScore: { gte: 0 },
+    });
+  });
+
+  it("filters by the status of a nested fix", () => {
+    expect(adminReviewService.buildWhereClause({ fixStatus: "PR_OPENED" })).toStrictEqual({
+      generatedFixes: { some: { status: "PR_OPENED" } },
+    });
+  });
+
+  it("matches a numeric search on the PR number as a number", () => {
+    expect(adminReviewService.buildWhereClause({ search: " 42 " })).toStrictEqual({
+      OR: [
+        { owner: { contains: "42", mode: "insensitive" } },
+        { repoName: { contains: "42", mode: "insensitive" } },
+        { prNumber: 42 },
+      ],
+    });
+  });
+
+  it("uses the impossible PR number for a free-text search", () => {
+    expect(adminReviewService.buildWhereClause({ search: "acme" })).toStrictEqual({
+      OR: [
+        { owner: { contains: "acme", mode: "insensitive" } },
+        { repoName: { contains: "acme", mode: "insensitive" } },
+        { prNumber: -1 },
+      ],
+    });
+  });
+
+  it("ignores a blank search", () => {
+    expect(adminReviewService.buildWhereClause({ search: "   " })).toStrictEqual({});
   });
 });

@@ -59,7 +59,7 @@ export const githubAppService = {
         isConnected: false,
         items: [],
         manageUrl: null,
-        oauthStatus: "missing" as const,
+        oauthStatus: "missing",
       };
     }
 

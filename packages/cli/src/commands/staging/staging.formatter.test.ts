@@ -11,7 +11,7 @@ describe("staging formatter", () => {
     } as any);
 
     expect(output).toContain("src/app.ts");
-    expect(output).toContain("B");
+    expect(output).toContain("25 B");
     expect(output).toContain("2 lines");
   });
 

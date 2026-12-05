@@ -73,6 +73,23 @@ describe("analysis realtime handlers", () => {
 
     expect(setQueriesDataMock).toHaveBeenCalledTimes(1);
     expect(setQueriesDataMock.mock.calls[0]?.[0]).toBe(filters.dashboardStats);
+
+    const updater = setQueriesDataMock.mock.calls[0]?.[1] as (current: unknown) => unknown;
+    const current = {
+      recentActivity: [
+        { id: "analysis-1", progress: 10, status: "PENDING" },
+        { id: "analysis-2", progress: 20, status: "PENDING" },
+      ],
+    };
+
+    // A no-op updater keeps the old cache object and passes every assertion above, so the patch
+    // itself has to be read back from the callback `setQueriesData` would invoke.
+    expect(updater(current)).toStrictEqual({
+      recentActivity: [
+        { id: "analysis-1", progress: 50, status: "PENDING" },
+        { id: "analysis-2", progress: 20, status: "PENDING" },
+      ],
+    });
     expect(invalidateMock).not.toHaveBeenCalled();
   });
 

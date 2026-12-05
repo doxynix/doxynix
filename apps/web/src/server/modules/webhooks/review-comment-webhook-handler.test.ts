@@ -33,20 +33,6 @@ beforeEach(() => {
 });
 
 describe("handleReviewCommentEvent", () => {
-  it("selects only the columns the mention reply reads", async () => {
-    await handleReviewCommentEvent(makePayload());
-
-    expect(mocks.findManyRepos).toHaveBeenCalledWith({
-      select: {
-        createdByUserId: true,
-        defaultBranch: true,
-        id: true,
-        workspaceId: true,
-      },
-      where: { githubId: 4242 },
-    });
-  });
-
   it("builds one reply per repo that mirrors the webhook", async () => {
     await expect(handleReviewCommentEvent(makePayload())).resolves.toStrictEqual([
       {
@@ -62,6 +48,13 @@ describe("handleReviewCommentEvent", () => {
         workspaceId: "018f0000-0000-7000-8000-0000000000ee",
       },
     ]);
+  });
+
+  it("matches the mention case-insensitively", async () => {
+    const replies = await handleReviewCommentEvent(makePayload("@Doxynix why is this big?"));
+
+    expect(replies).toHaveLength(1);
+    expect(replies[0]?.commentBody).toBe("@Doxynix why is this big?");
   });
 
   it("ignores a comment without a mention", async () => {

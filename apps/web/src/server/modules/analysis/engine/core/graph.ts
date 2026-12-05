@@ -31,12 +31,15 @@ export function resolveRelativeImport(
   importPath: string,
   fileSet: Set<string>,
 ): null | string {
-  const normalizedImport = normalize(importPath);
-  if (!normalizedImport.startsWith(".")) {
+  // Checked before normalization: `pathe.normalize("./utils")` is `"utils"`, so normalizing first
+  // makes every single-dot import look like a bare package name.
+  const trimmedImport = importPath.trim();
+
+  if (!trimmedImport.startsWith(".")) {
     return null;
   }
 
-  const basePath = normalize(join(dirname(fromPath), normalizedImport));
+  const basePath = normalize(join(dirname(fromPath), trimmedImport));
 
   for (const suffix of RELATIVE_IMPORT_SUFFIXES) {
     const candidate = `${basePath}${suffix}`;

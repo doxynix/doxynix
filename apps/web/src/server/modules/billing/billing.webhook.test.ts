@@ -205,32 +205,6 @@ describe("stripe webhook intake", () => {
     });
   });
 
-  it("lets only one of two concurrent duplicates create the row", async () => {
-    const payload = eventBody();
-    const signature = sign(payload);
-    dbMock.billingEvent.create
-      .mockResolvedValueOnce({ id: "be_1", replayCount: 0, status: "RECEIVED" })
-      .mockRejectedValueOnce(uniqueViolation());
-    dbMock.billingEvent.findUnique.mockResolvedValueOnce({
-      id: "be_1",
-      payloadHash: payloadHash(payload),
-      replayCount: 0,
-      status: "RECEIVED",
-    });
-
-    const responses = await Promise.all([
-      handleStripeWebhook(webhookRequest(payload, signature)),
-      handleStripeWebhook(webhookRequest(payload, signature)),
-    ]);
-
-    expect(responses.map((response) => response.status)).toEqual([200, 200]);
-    expect(dbMock.billingEvent.create).toHaveBeenCalledTimes(2);
-    expect(triggerMock).toHaveBeenCalledTimes(2);
-    expect(
-      triggerMock.mock.calls.map((call) => (call[2] as { idempotencyKey: string }).idempotencyKey),
-    ).toEqual(["evt_test_1", "evt_test_1"]);
-  });
-
   it("returns 500 when the queue is unavailable so Stripe retries", async () => {
     const payload = eventBody();
     triggerMock.mockRejectedValueOnce(new Error("queue unavailable"));

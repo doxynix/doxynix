@@ -289,6 +289,35 @@ describe("Workspace service and router", () => {
     await expect(prisma.workspaceMember.count({ where: { workspaceId } })).resolves.toBe(1);
   });
 
+  // breaks when: both guards against the zero-OWNER race are removed — the Serializable
+  // transaction and the `ownerCount <= 1` check. Either one alone is masked by the other:
+  // Serializable aborts one side, the guard catches a non-overlapping pair.
+  it("never leaves zero OWNERs when two owners remove each other at once", async () => {
+    const alice = await createTestUser("Alice");
+    const bob = await createTestUser("Bob");
+    const workspaceId = await createPersonalWorkspace(alice.user.id, alice.user.name);
+
+    await prisma.workspaceMember.create({
+      data: { role: "OWNER", userId: bob.user.id, workspaceId },
+    });
+
+    // Both removals are legal on their own: each leaves the other OWNER in place.
+    const results = await Promise.allSettled([
+      callerFor(alice.user, workspaceId).workspace.removeMember({ userId: bob.user.id }),
+      callerFor(bob.user, workspaceId).workspace.removeMember({ userId: alice.user.id }),
+    ]);
+
+    expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+    expect(results.filter((result) => result.status === "rejected")).toHaveLength(1);
+
+    // The loser's code is not pinned: a write conflict reaches the caller as CONFLICT when Prisma
+    // maps it to P2034 and as INTERNAL_SERVER_ERROR when the driver adapter reports it, while a
+    // non-overlapping pair falls through to the last-OWNER guard (PRECONDITION_FAILED).
+    await expect(
+      prisma.workspaceMember.count({ where: { role: "OWNER", workspaceId } }),
+    ).resolves.toBe(1);
+  });
+
   it("lets a member read the workspace, its members and its entitlement, and denies everyone else", async () => {
     const alice = await createTestUser("Alice");
     const bob = await createTestUser("Bob");

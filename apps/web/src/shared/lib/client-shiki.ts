@@ -22,7 +22,7 @@ const THEME_GETTERS = bundledThemes as Record<string, unknown>;
 const SYSTEM_FALLBACKS = {
   dark: "github-dark",
   light: "github-light",
-} as const;
+};
 
 const THEME_ALIASES = {
   dark: "github-dark",

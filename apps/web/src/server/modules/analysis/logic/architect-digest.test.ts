@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ProjectMap } from "../engine/core/analysis-result.schemas";
-import type { RepositoryFact } from "../engine/core/discovery.types";
+import type { RepositoryFact, RepositoryFinding } from "../engine/core/discovery.types";
 import type { DocumentationInputModel } from "../engine/core/documentation.types";
 import type { RepoMetrics } from "../engine/core/metrics.types";
 import {
@@ -269,10 +269,32 @@ describe("buildArchitectDigest", () => {
         title: `Fact ${index}`,
       }),
     );
+    const findings = Array.from(
+      { length: 35 },
+      (_, index): RepositoryFinding => ({
+        category: "architecture",
+        confidence: 80,
+        evidence: [{ path: `src/f${index}.ts` }],
+        id: `finding-${index}`,
+        score: 50,
+        severity: "HIGH",
+        suggestedNextChange: "n",
+        summary: "s",
+        title: `Finding ${index}`,
+        whyItMatters: "w",
+      }),
+    );
 
-    const digest = buildArchitectDigest(makeDocInput(), makeMetrics(), makeProjectMap(), facts, []);
+    const digest = buildArchitectDigest(
+      makeDocInput(),
+      makeMetrics(),
+      makeProjectMap(),
+      facts,
+      findings,
+    );
 
     expect(digest.facts).toHaveLength(30);
+    expect(digest.findings).toHaveLength(30);
   });
 
   it("includes real upstream callers from resolved call edges", () => {

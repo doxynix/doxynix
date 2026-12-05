@@ -164,6 +164,12 @@ describe("Business Logic & Integrity Constraints", () => {
       },
     });
 
+    await expect(
+      alice.db.session.findUniqueOrThrow({ where: { id: session.id } }),
+    ).resolves.toMatchObject({ id: session.id });
+
+    // The positive control is what makes the denial below meaningful: an always-deny policy would
+    // otherwise pass both assertions.
     await expectDenied(bob.db.session.findUniqueOrThrow({ where: { id: session.id } }));
 
     const stolenSession = await bob.db.session.findUnique({

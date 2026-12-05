@@ -4,12 +4,15 @@ const mocks = vi.hoisted(() => ({
   createComment: vi.fn().mockResolvedValue({}),
   createFix: vi.fn(),
   getStore: vi.fn((): unknown => ({})),
+  log: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
   markdownToHtml: vi.fn(async (input: { content: string }) => `<p>${input.content}</p>`),
   revalidateTag: vi.fn(),
   unstable_cache: vi.fn((fn: () => unknown, _key?: unknown[], _options?: unknown) => fn),
 }));
 
 const FIX_ID = "018f0000-0000-7000-8000-0000000000f1";
+
+vi.mock("@/server/core/app-logger", () => ({ appLogger: mocks.log }));
 
 vi.mock("next/cache", () => ({
   revalidateTag: mocks.revalidateTag,
@@ -30,7 +33,11 @@ vi.mock("@/server/utils/request-context", () => ({
 
 import type { DbClient } from "@/server/core/db";
 
-import { MAX_FIXABLE_COMMENTS, prCommentsService } from "./pr-comments.service";
+import {
+  MAX_FIXABLE_COMMENTS,
+  PostCommentToPROutput,
+  prCommentsService,
+} from "./pr-comments.service";
 
 const ANALYSIS_ID = "018f0000-0000-7000-8000-0000000000aa";
 const REPO_ID = "018f0000-0000-7000-8000-0000000000cc";
@@ -312,6 +319,7 @@ describe("prCommentsService.fixAllComments", () => {
       WORKSPACE_ID,
     );
     expect(result).toStrictEqual({ fixId: FIX_ID, status: "PENDING", success: true });
+    expect(mocks.log.warn).not.toHaveBeenCalled();
   });
 
   it("reads the whole analysis under the workspace-scoped analysis row", async () => {
@@ -319,10 +327,34 @@ describe("prCommentsService.fixAllComments", () => {
 
     await prCommentsService.fixAllComments(db, "user-1", ANALYSIS_ID, WORKSPACE_ID);
 
-    expect(findFirst.mock.calls[0]?.[0]).toMatchObject({
+    expect(findFirst).toHaveBeenCalledWith({
+      select: { repo: { select: { id: true } } },
       where: { id: ANALYSIS_ID, repo: { workspaceId: WORKSPACE_ID } },
     });
-    expect(findMany.mock.calls[0]?.[0]?.take).toBe(MAX_FIXABLE_COMMENTS);
+    expect(findMany).toHaveBeenCalledWith({
+      orderBy: [{ filePath: "asc" }, { line: "asc" }, { id: "asc" }],
+      select: { body: true, filePath: true, findingType: true, line: true },
+      take: MAX_FIXABLE_COMMENTS,
+      where: { analysis: { id: ANALYSIS_ID, repo: { workspaceId: WORKSPACE_ID } } },
+    });
+  });
+
+  it("warns when the cap is reached instead of truncating silently", async () => {
+    const rows = Array.from({ length: MAX_FIXABLE_COMMENTS }, (_, index) => ({
+      body: `body ${index}`,
+      filePath: "src/a.ts",
+      findingType: "BUG",
+      line: index + 1,
+    }));
+    const { db } = stubFixDb(rows);
+
+    await prCommentsService.fixAllComments(db, "user-1", ANALYSIS_ID, WORKSPACE_ID);
+
+    expect(mocks.log.warn).toHaveBeenCalledWith({
+      cap: MAX_FIXABLE_COMMENTS,
+      msg: "pr_comment_fix_cap_hit",
+      prAnalysisId: ANALYSIS_ID,
+    });
   });
 
   it("refuses an analysis outside the workspace before creating anything", async () => {
@@ -330,7 +362,7 @@ describe("prCommentsService.fixAllComments", () => {
 
     await expect(
       prCommentsService.fixAllComments(db, "user-1", ANALYSIS_ID, WORKSPACE_ID),
-    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    ).rejects.toMatchObject({ code: "NOT_FOUND", publicMessage: "Analysis not found" });
     expect(mocks.createFix).not.toHaveBeenCalled();
   });
 
@@ -353,6 +385,33 @@ describe("prCommentsService.postCommentToPR", () => {
     const result = await prCommentsService.postCommentToPR(db, input, "ws-1");
 
     expect(create).toHaveBeenCalledTimes(1);
+    expect(db.repo.findUnique).toHaveBeenCalledWith({
+      where: { id: REPO_ID, workspaceId: "ws-1" },
+    });
+    expect(db.githubInstallation.findFirst).toHaveBeenCalledWith({
+      where: { accountLogin: "ivan", isSuspended: false, workspaceId: "ws-1" },
+    });
+    expect(mocks.createComment).toHaveBeenCalledWith({
+      body: "hello",
+      issue_number: 7,
+      owner: "ivan",
+      repo: "doxynix",
+    });
+    expect(db.pullRequestAnalysis.findFirst).toHaveBeenCalledWith({
+      orderBy: { createdAt: "desc" },
+      select: { id: true },
+      where: { prNumber: 7, repo: { id: REPO_ID, workspaceId: "ws-1" } },
+    });
+    expect(create).toHaveBeenCalledWith({
+      data: {
+        analysis: { connect: { id: ANALYSIS_ID } },
+        body: "hello",
+        filePath: "PR_DISCUSSION",
+        findingType: "USER_COMMENT",
+        line: 0,
+        riskLevel: 0,
+      },
+    });
     expect(mocks.revalidateTag).toHaveBeenCalledTimes(1);
     expect(mocks.revalidateTag).toHaveBeenCalledWith(ANALYSIS_ID, { expire: 0 });
     expect(result).toStrictEqual({
@@ -368,5 +427,82 @@ describe("prCommentsService.postCommentToPR", () => {
     await prCommentsService.postCommentToPR(db, input, "ws-1");
 
     expect(mocks.revalidateTag).not.toHaveBeenCalled();
+  });
+
+  it("answers REPO_NOT_FOUND for a repo outside the workspace", async () => {
+    const { db } = stubMutationDb();
+    vi.mocked(db.repo.findUnique).mockResolvedValue(null);
+
+    await expect(prCommentsService.postCommentToPR(db, input, "ws-1")).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      publicMessage: "Repository not found",
+    });
+    expect(mocks.createComment).not.toHaveBeenCalled();
+  });
+
+  it("requires the GitHub App installation for the repo owner", async () => {
+    const { db } = stubMutationDb();
+    vi.mocked(db.githubInstallation.findFirst).mockResolvedValue(null);
+
+    await expect(prCommentsService.postCommentToPR(db, input, "ws-1")).rejects.toMatchObject({
+      code: "PRECONDITION_FAILED",
+      publicMessage: "GitHub App is not installed for this repository.",
+    });
+    expect(mocks.createComment).not.toHaveBeenCalled();
+  });
+
+  it("answers PR_ANALYSIS_NOT_FOUND when the PR has no stored analysis", async () => {
+    const { db } = stubMutationDb();
+    vi.mocked(db.pullRequestAnalysis.findFirst).mockResolvedValue(null);
+
+    await expect(prCommentsService.postCommentToPR(db, input, "ws-1")).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      publicMessage: "PR analysis record not found for this repository and PR number",
+    });
+    expect(mocks.createComment).toHaveBeenCalledTimes(1);
+  });
+
+  it("parses the documented response without stripping its fields", () => {
+    const parsed = PostCommentToPROutput.parse({
+      commentId: "018f0000-0000-7000-8000-0000000000d1",
+      success: true,
+    });
+
+    expect(parsed).toStrictEqual({
+      commentId: "018f0000-0000-7000-8000-0000000000d1",
+      success: true,
+    });
+  });
+});
+
+describe("prCommentsService.getComments request shape", () => {
+  it("selects the render columns and counts on the same scoped where", async () => {
+    const { count, db, findMany } = stubDb([]);
+
+    await prCommentsService.getComments(db, ANALYSIS_ID, "ws-1", { limit: 10 });
+
+    expect(findMany).toHaveBeenCalledWith({
+      cursor: undefined,
+      orderBy: [{ filePath: "asc" }, { line: "asc" }, { id: "asc" }],
+      select: {
+        analysis: {
+          select: {
+            repo: { select: { name: true, owner: true } },
+            updatedAt: true,
+          },
+        },
+        body: true,
+        filePath: true,
+        findingType: true,
+        id: true,
+        line: true,
+        riskLevel: true,
+      },
+      take: 11,
+      where: { analysis: { id: ANALYSIS_ID, repo: { workspaceId: "ws-1" } } },
+    });
+    expect(count).toHaveBeenCalledWith({
+      where: { analysis: { id: ANALYSIS_ID, repo: { workspaceId: "ws-1" } } },
+    });
   });
 });
