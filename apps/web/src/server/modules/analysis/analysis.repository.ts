@@ -658,7 +658,9 @@ export const analysisRepo = {
   ) {
     return db.pullRequestAnalysis.update({
       data: {
-        error: data?.error,
+        // A retry that moves the run past FAILED must not keep the previous attempt's error: the PR
+        // impact endpoint surfaces any stored error as "this analysis failed".
+        error: status === PRAnalysisStatus.FAILED ? (data?.error ?? null) : null,
         riskScore: data?.riskScore,
         status,
         // `Prisma.InputJsonValue` excludes `undefined`, which is what `data?.findingsJson` is when `data` is omitted.
