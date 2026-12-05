@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
     optimize: vi.fn(async (c: string) => "optimized:" + c),
   },
   githubBrowseService: {
+    getBranches: vi.fn(),
     getFileContent: vi.fn(),
     getRepoFiles: vi.fn(),
   },
@@ -39,6 +40,7 @@ beforeEach(() => {
   mocks.appLogger.error.mockReset();
   mocks.appLogger.info.mockReset();
   mocks.appLogger.warn.mockReset();
+  mocks.githubBrowseService.getBranches.mockReset();
   mocks.githubBrowseService.getFileContent.mockReset();
   mocks.githubBrowseService.getRepoFiles.mockReset();
   mocks.prisma.document.findFirst.mockReset();
@@ -65,6 +67,7 @@ describe("ai-tools profile composition", () => {
     file_action: ["readFile", "readMultipleFiles", "searchCode"],
     fixer: ["readFile", "readMultipleFiles"],
     github_agent: [
+      "getBranches",
       "getLatestAnalysis",
       "listFiles",
       "readFile",
@@ -148,6 +151,51 @@ describe("ai-tools input schemas", () => {
 });
 
 describe("ai-tools execution logic", () => {
+  describe("getBranches", () => {
+    it("lists the branches of the configured repository", async () => {
+      mocks.prisma.repo.findUnique.mockResolvedValue({ name: "doxynix", owner: "ivan" });
+      mocks.githubBrowseService.getBranches.mockResolvedValue(["main", "dev"]);
+
+      const result = await getTool(buildTools("github_agent"), "getBranches").execute({});
+
+      expect(mocks.prisma.repo.findUnique).toHaveBeenCalledWith({ where: { id: "repo-uuid" } });
+      expect(mocks.githubBrowseService.getBranches).toHaveBeenCalledWith(
+        mocks.prisma,
+        USER_ID,
+        "ivan",
+        "doxynix",
+      );
+      expect(result).toEqual(["main", "dev"]);
+    });
+
+    it("reports a missing repository instead of calling GitHub", async () => {
+      mocks.prisma.repo.findUnique.mockResolvedValue(null);
+
+      const result = await getTool(buildTools("github_agent"), "getBranches").execute({});
+
+      expect(result).toBe("Error: Repository not found.");
+      expect(mocks.githubBrowseService.getBranches).not.toHaveBeenCalled();
+    });
+
+    it("returns a readable error string when GitHub fails", async () => {
+      mocks.prisma.repo.findUnique.mockResolvedValue({ name: "doxynix", owner: "ivan" });
+      mocks.githubBrowseService.getBranches.mockRejectedValue(new Error("403"));
+
+      const result = await getTool(buildTools("github_agent"), "getBranches").execute({});
+
+      expect(result).toBe("Error fetching repository branches.");
+      expect(mocks.appLogger.error).toHaveBeenCalledWith(
+        expect.objectContaining({ msg: "AI Tool Failed: getBranches" }),
+      );
+    });
+
+    it("takes no input", () => {
+      const schema = getTool(buildTools("github_agent"), "getBranches").inputSchema;
+
+      expect(schema.safeParse({}).success).toBe(true);
+    });
+  });
+
   describe("readFile & readMultipleFiles", () => {
     it("returns skeletonized code by default and raw code when skeletonize is false", async () => {
       mocks.githubBrowseService.getFileContent.mockResolvedValue({ content: "const x = 1;" });
