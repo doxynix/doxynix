@@ -133,6 +133,57 @@ describe("getWorkspaceEntitlement", () => {
 
     await expect(getWorkspaceEntitlement(db, WORKSPACE_ID, NOW)).resolves.toBeNull();
   });
+
+  it("bypasses the request memo when fresh is requested", async () => {
+    const db = createDb(entitlementRow());
+    const store = buildRequestStore({
+      method: "POST",
+      path: "/api/trpc",
+      req: new Request("http://localhost/api/trpc"),
+    });
+
+    await requestContext.run(store, async () => {
+      await getWorkspaceEntitlement(db, WORKSPACE_ID, NOW, { fresh: true });
+      await getWorkspaceEntitlement(db, WORKSPACE_ID, NOW, { fresh: true });
+    });
+
+    expect(db.workspaceEntitlement.findUnique).toHaveBeenCalledTimes(2);
+  });
+
+  it("normalizes an unknown access state to REVIEW and denies access", async () => {
+    const db = createDb(entitlementRow({ accessState: "WAT" as AccessState }));
+
+    const result = await getWorkspaceEntitlement(db, WORKSPACE_ID, NOW);
+
+    expect(result?.accessState).toBe("REVIEW");
+    expect(result?.hasAccess).toBe(false);
+  });
+
+  it("grants access only while a GRACE period is live", async () => {
+    const live = await getWorkspaceEntitlement(
+      createDb(
+        entitlementRow({ accessState: "GRACE", graceEndsAt: new Date("2026-11-05T00:00:00.000Z") }),
+      ),
+      WORKSPACE_ID,
+      NOW,
+    );
+    const noDeadline = await getWorkspaceEntitlement(
+      createDb(entitlementRow({ accessState: "GRACE", graceEndsAt: null })),
+      WORKSPACE_ID,
+      NOW,
+    );
+    const expired = await getWorkspaceEntitlement(
+      createDb(
+        entitlementRow({ accessState: "GRACE", graceEndsAt: new Date("2026-10-01T00:00:00.000Z") }),
+      ),
+      WORKSPACE_ID,
+      NOW,
+    );
+
+    expect(live?.hasAccess).toBe(true);
+    expect(noDeadline?.hasAccess).toBe(false);
+    expect(expired?.hasAccess).toBe(false);
+  });
 });
 
 describe("analysisGate", () => {
@@ -234,5 +285,17 @@ describe("plan features", () => {
 
   it("passes for an included feature", () => {
     expect(thrownBy(() => assertPlanFeature(view(), "autoResync"))).toBeNull();
+  });
+
+  it("denies every feature when the subscription has no access", () => {
+    expect(hasPlanFeature(view({ hasAccess: false }), "autoResync")).toBe(false);
+    expect(
+      thrownBy(() => assertPlanFeature(view({ hasAccess: false }), "autoResync")),
+    ).toMatchObject({ publicMessage: "FEATURE_NOT_IN_PLAN" });
+  });
+
+  it("reports a feature the plan does not carry", () => {
+    expect(hasPlanFeature(view({ prReviews: false }), "prReviews")).toBe(false);
+    expect(hasPlanFeature(view(), "prReviews")).toBe(true);
   });
 });

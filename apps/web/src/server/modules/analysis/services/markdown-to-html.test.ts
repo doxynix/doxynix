@@ -67,4 +67,46 @@ describe("markdown-to-html", () => {
     expect(html).toContain('class="note"');
     expect(html).not.toContain("style=");
   });
+
+  it("marks mermaid fences as raw so the client can render them", async () => {
+    const html = await markdownToHtml({
+      content: "```mermaid\ngraph TD; A-->B\n```",
+    });
+
+    expect(html).toContain("language-mermaid-raw");
+  });
+
+  it("drops raw HTML the sanitizer does not allow", async () => {
+    const html = await markdownToHtml({
+      content: [
+        '<iframe src="https://evil.test"></iframe>',
+        '<a href="javascript:alert(1)">click</a>',
+        "<pre>plain text</pre>",
+        "<pre><code></code></pre>",
+      ].join("\n"),
+    });
+
+    expect(html).not.toContain("<iframe");
+    expect(html).not.toContain("javascript:");
+    expect(html).toContain("plain text");
+  });
+
+  it("builds a repo-relative wiki link when owner and name are known", async () => {
+    const html = await markdownToHtml({
+      content: "[[Getting Started]]",
+      name: "demo-repo",
+      owner: "demo-owner",
+    });
+
+    expect(html).toContain("/dashboard/repo/demo-owner/demo-repo/code");
+    expect(html).toContain("group:Getting%20Started");
+    expect(html).toContain("path=Getting%20Started");
+  });
+
+  it("builds a bare wiki link when owner or name is missing", async () => {
+    const html = await markdownToHtml({ content: "[[Getting Started]]" });
+
+    expect(html).toContain("code?node=group:Getting%20Started");
+    expect(html).not.toContain("/dashboard/repo/");
+  });
 });

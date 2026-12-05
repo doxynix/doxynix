@@ -10,7 +10,9 @@ import {
   isNextControlFlowError,
   normalizeError,
   statusForCode,
+  toErrorResponse,
 } from "@/server/core/api-error";
+import { buildRequestStore, requestContext } from "@/server/utils/request-context";
 
 type KnownErrorOptions = {
   clientVersion: string;
@@ -62,6 +64,10 @@ describe("statusForCode", () => {
     expect(statusForCode("PAYLOAD_TOO_LARGE")).toBe(413);
     expect(statusForCode("PRECONDITION_REQUIRED")).toBe(428);
     expect(statusForCode("SERVICE_UNAVAILABLE")).toBe(503);
+  });
+
+  it("maps billing's 402, which tRPC's table does not carry", () => {
+    expect(statusForCode("PAYMENT_REQUIRED")).toBe(402);
   });
 });
 
@@ -138,6 +144,13 @@ describe("AppError", () => {
     expect(result.messageCode).toBe("GITHUB_APP_NOT_INSTALLED_OWNER");
     expect(result.params).toEqual({ owner: "acme" });
   });
+
+  it("falls back to the generic message when no public message is given", () => {
+    const error = new AppError({ code: "CONFLICT" });
+
+    expect(error.message).toBe("An unexpected error occurred, please try again later.");
+    expect(error.publicMessage).toBe("An unexpected error occurred, please try again later.");
+  });
 });
 
 describe("normalizeError", () => {
@@ -210,6 +223,60 @@ describe("normalizeError", () => {
     });
 
     expect(result.publicMessage).toBe("Already added");
+  });
+
+  it("falls back to defaultConflict when no per-column copy is supplied at all", () => {
+    const withDefault = normalizeError(prismaError("P2002", { target: ["githubId"] }), {
+      defaultConflict: "Already added",
+    });
+    const withoutDefault = normalizeError(prismaError("P2002", { target: ["githubId"] }));
+
+    expect(withDefault.publicMessage).toBe("Already added");
+    expect(withoutDefault.publicMessage).toBe("Record with this data already exists");
+  });
+
+  it("accepts Prisma's string form of a unique-constraint target", () => {
+    const result = normalizeError(prismaError("P2002", { target: "githubId" }), {
+      uniqueConstraint: { githubId: "This repository is already added" },
+    });
+
+    expect(result.publicMessage).toBe("This repository is already added");
+  });
+
+  it("uses the default conflict copy when no target matches and no default is set", () => {
+    const result = normalizeError(prismaError("P2002", { target: ["url"] }), {
+      uniqueConstraint: { githubId: "This repository is already added" },
+    });
+
+    expect(result.publicMessage).toBe("Record with this data already exists");
+  });
+
+  it("uses defaultConflict when the caller supplies a map with no per-column entry", () => {
+    const result = normalizeError(prismaError("P2002"), { notFound: "unrelated" });
+
+    expect(result.code).toBe("CONFLICT");
+    expect(result.publicMessage).toBe("Record with this data already exists");
+  });
+
+  it("treats a missing or non-array target as no column", () => {
+    const missing = normalizeError(prismaError("P2002"), {
+      uniqueConstraint: { githubId: "This repository is already added" },
+    });
+    const numeric = normalizeError(prismaError("P2002", { target: 123 as unknown as string }), {
+      uniqueConstraint: { githubId: "This repository is already added" },
+    });
+
+    expect(missing.publicMessage).toBe("Record with this data already exists");
+    expect(numeric.publicMessage).toBe("Record with this data already exists");
+  });
+
+  it("applies a custom copy keyed by the Prisma code's mapKey", () => {
+    const overridden = normalizeError(prismaError("P2034"), { custom: "Retry the transaction" });
+    const empty = normalizeError(prismaError("P2034"), { custom: "" });
+
+    expect(overridden.code).toBe("BAD_REQUEST");
+    expect(overridden.publicMessage).toBe("Retry the transaction");
+    expect(empty.publicMessage).toBe("Conflicting concurrent update, please retry");
   });
 
   it("does not leak a notFound copy onto an unrelated code", () => {
@@ -309,5 +376,77 @@ describe("isNextControlFlowError", () => {
     expect(isNextControlFlowError({ digest: "SOMETHING_ELSE;1" })).toBe(false);
     expect(isNextControlFlowError(null)).toBe(false);
     expect(isNextControlFlowError("NEXT_REDIRECT")).toBe(false);
+  });
+});
+
+type ErrorBody = {
+  error: {
+    code: string;
+    message: string;
+    messageCode: null | string;
+    params: null | Record<string, string>;
+    requestId: string;
+  };
+};
+
+function storeWithRequest() {
+  return buildRequestStore({
+    method: "GET",
+    path: "/api/example",
+    req: new Request("http://localhost/api/example"),
+  });
+}
+
+describe("toErrorResponse", () => {
+  it("keeps messageCode and params for a public code and stamps the request id", async () => {
+    const store = storeWithRequest();
+    const error = new AppError({
+      code: "NOT_FOUND",
+      messageCode: "REPO_NOT_FOUND",
+      params: { name: "acme" },
+      publicMessage: "Repository not found",
+    });
+
+    const response = await requestContext.run(store, async () => toErrorResponse(error));
+    const body = (await response.json()) as ErrorBody;
+
+    expect(response.status).toBe(404);
+    expect(body.error).toEqual({
+      code: "NOT_FOUND",
+      message: "Repository not found",
+      messageCode: "REPO_NOT_FOUND",
+      params: { name: "acme" },
+      requestId: store.requestId,
+    });
+  });
+
+  it("nulls the machine fields for a private code but keeps the request id", async () => {
+    const store = storeWithRequest();
+    const error = new AppError({
+      code: "INTERNAL_SERVER_ERROR",
+      messageCode: "REPO_NOT_FOUND",
+      params: { name: "acme" },
+      publicMessage: "relation does not exist",
+    });
+
+    const response = await requestContext.run(store, async () => toErrorResponse(error));
+    const body = (await response.json()) as ErrorBody;
+
+    expect(response.status).toBe(500);
+    expect(body.error.message).toBe("relation does not exist");
+    expect(body.error.messageCode).toBeNull();
+    expect(body.error.params).toBeNull();
+    expect(body.error.requestId).toBe(store.requestId);
+  });
+
+  it("falls back to null machine fields and an unknown request id outside a request", async () => {
+    const error = new AppError({ code: "FORBIDDEN", publicMessage: "nope" });
+
+    const response = toErrorResponse(error);
+    const body = (await response.json()) as ErrorBody;
+
+    expect(body.error.messageCode).toBeNull();
+    expect(body.error.params).toBeNull();
+    expect(body.error.requestId).toBe("unknown");
   });
 });

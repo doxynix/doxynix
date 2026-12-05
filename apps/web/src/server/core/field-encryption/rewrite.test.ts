@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { describe, expect, it, vi } from "vitest";
 
-import { encryptString, parseEncryptedString } from "./cipher";
+import { decryptString, encryptString, parseEncryptedString } from "./cipher";
 import { hashValue } from "./config";
 import { parseKey } from "./key-internal";
 import { findKeyForMessage, makeKeychain } from "./keyring";
@@ -193,6 +193,77 @@ describe("encryptOnWrite", () => {
     expect(some.email).toBeUndefined();
     expect(some.emailHash).toBe(hashValue("acct@example.com", ["lowercase", "trim"]));
   });
+
+  it("encrypts a Prisma `set` wrapper and keeps the hash sibling in sync", () => {
+    const out = encryptOnWrite({ data: { email: { set: "user@example.com" } } }, "User", parsedKey);
+    const data = out.data as Record<string, unknown>;
+
+    expect(parseEncryptedString(data.email as string)).not.toBe(false);
+    expect(data.emailHash).toBe(hashValue("user@example.com", ["lowercase", "trim"]));
+
+    const read: { email: string } = { email: data.email as string };
+    decryptOnRead(read, "User", true, makeKeychain([KEY]), () => {});
+
+    expect(read.email).toBe("user@example.com");
+  });
+
+  it("ignores a set wrapper whose value is not a string", () => {
+    const args = { data: { email: { set: 42 } } };
+
+    expect(encryptOnWrite(args, "User", parsedKey)).toEqual(args);
+  });
+
+  it("does not treat a filter wrapper outside a where/connect/cursor clause as a filter", () => {
+    const args = { data: { email: { equals: "user@example.com" } } };
+
+    expect(encryptOnWrite(args, "User", parsedKey)).toEqual(args);
+  });
+
+  it("leaves a non-plain object on an encrypted field alone", () => {
+    const value = new Date(0);
+    const out = encryptOnWrite({ data: { email: value } }, "User", parsedKey) as {
+      data: Record<string, unknown>;
+    };
+
+    expect(out.data.email).toBe(value);
+  });
+
+  it("clones an array that references itself without recursing forever", () => {
+    const data: Record<string, unknown> = {};
+    const list: unknown[] = [data];
+    data.list = list;
+    list.push(list);
+
+    const out = encryptOnWrite({ data }, "User", parsedKey) as { data: Record<string, unknown> };
+    const cloned = out.data.list as unknown[];
+
+    expect(cloned[0]).toBe(out.data);
+    expect(cloned[1]).toBe(cloned);
+  });
+
+  it("encrypts every element of a nested createMany array", () => {
+    const out = encryptOnWrite(
+      {
+        data: {
+          documents: { createMany: { data: [{ content: "one" }, { content: "two" }] } },
+        },
+      },
+      "Analysis",
+      parsedKey,
+    );
+    const documents = at(out, "data", "documents", "createMany", "data") as unknown as Array<
+      Record<string, unknown>
+    >;
+
+    for (const document of documents) {
+      expect(parseEncryptedString(document.content as string)).not.toBe(false);
+    }
+
+    const read = { documents: documents.map((doc) => ({ content: doc.content as string })) };
+    decryptOnRead(read, "Analysis", true, makeKeychain([KEY]), () => {});
+
+    expect(read.documents.map((doc) => doc.content)).toEqual(["one", "two"]);
+  });
 });
 
 describe("encryptOnWrite hashed filters", () => {
@@ -300,6 +371,140 @@ describe("encryptOnWrite hashed filters", () => {
 
     expect(encryptOnWrite(args, "Account", parsedKey)).toEqual(args);
   });
+
+  it("leaves equals: null on an encrypted column alone", () => {
+    const args = { where: { email: { equals: null } } };
+
+    expect(encryptOnWrite(args, "User", parsedKey)).toEqual(args);
+  });
+
+  it("rejects equals that is not a string", () => {
+    expect(() => encryptOnWrite({ where: { email: { equals: 42 } } }, "User", parsedKey)).toThrow(
+      /User\.email\.equals must be a string/,
+    );
+  });
+
+  it("rejects a not filter that is neither a string nor a plain object", () => {
+    expect(() => encryptOnWrite({ where: { email: { not: 42 } } }, "User", parsedKey)).toThrow(
+      /User\.email\.not must be a string or a nested filter object/,
+    );
+    expect(() => encryptOnWrite({ where: { email: { not: [] } } }, "User", parsedKey)).toThrow(
+      /User\.email\.not must be a string or a nested filter object/,
+    );
+  });
+
+  it("recognizes a null-prototype filter wrapper as a plain record", () => {
+    const wrapper = Object.assign(Object.create(null) as Record<string, unknown>, {
+      equals: "user@example.com",
+    });
+
+    const out = encryptOnWrite({ where: { email: wrapper } }, "User", parsedKey);
+
+    expect(out.where).toEqual({
+      emailHash: { equals: hashOf("user@example.com") },
+    });
+  });
+
+  it("ignores an unrecognized filter operator instead of corrupting the query", () => {
+    const args = { where: { email: { unlikelyOperator: "x" } } };
+
+    expect(encryptOnWrite(args, "User", parsedKey)).toEqual(args);
+  });
+
+  it("leaves in: null on an encrypted column alone", () => {
+    const args = { where: { email: { in: null } } };
+
+    expect(encryptOnWrite(args, "User", parsedKey)).toEqual(args);
+  });
+
+  it("rejects in and notIn values that are not arrays of strings", () => {
+    expect(() => encryptOnWrite({ where: { email: { in: [1, 2] } } }, "User", parsedKey)).toThrow(
+      /User\.email\.in must be an array of strings/,
+    );
+    expect(() =>
+      encryptOnWrite({ where: { email: { notIn: ["a", 2] } } }, "User", parsedKey),
+    ).toThrow(/User\.email\.notIn must be an array of strings/);
+  });
+
+  it("leaves an empty not object alone", () => {
+    const args = { where: { email: { not: {} } } };
+
+    expect(encryptOnWrite(args, "User", parsedKey)).toEqual(args);
+  });
+
+  it("rejects a not object that carries more than one operator", () => {
+    expect(() =>
+      encryptOnWrite(
+        { where: { email: { not: { equals: "a@example.com", in: ["b@example.com"] } } } },
+        "User",
+        parsedKey,
+      ),
+    ).toThrow(/User\.email\.not must contain exactly one operator/);
+  });
+
+  it("leaves a nested not operator whose value is null alone", () => {
+    const args = { where: { email: { not: { equals: null } } } };
+
+    expect(encryptOnWrite(args, "User", parsedKey)).toEqual(args);
+  });
+
+  it("rejects the wrong value type inside a nested not filter", () => {
+    expect(() =>
+      encryptOnWrite({ where: { email: { not: { equals: 42 } } } }, "User", parsedKey),
+    ).toThrow(/User\.email\.not\.equals must be a string/);
+    expect(() =>
+      encryptOnWrite({ where: { email: { not: { in: "a@example.com" } } } }, "User", parsedKey),
+    ).toThrow(/User\.email\.not\.in must be an array of strings/);
+    expect(() =>
+      encryptOnWrite({ where: { email: { not: { notIn: "a@example.com" } } } }, "User", parsedKey),
+    ).toThrow(/User\.email\.not\.notIn must be an array of strings/);
+  });
+
+  it("rejects a doubly nested not filter", () => {
+    expect(() =>
+      encryptOnWrite({ where: { email: { not: { not: "a@example.com" } } } }, "User", parsedKey),
+    ).toThrow(/not\.not is not supported/);
+  });
+
+  it("rejects an unsupported operator inside a nested not filter", () => {
+    expect(() =>
+      encryptOnWrite({ where: { email: { not: { contains: "a" } } } }, "User", parsedKey),
+    ).toThrow(/Unsupported filter operator "contains"/);
+  });
+
+  it("rejects an operator a nested not filter cannot carry", () => {
+    expect(() =>
+      encryptOnWrite({ where: { email: { not: { mode: "insensitive" } } } }, "User", parsedKey),
+    ).toThrow(/not has unsupported operator "mode"/);
+  });
+
+  it("treats mode: default and mode: null as no mode", () => {
+    const withDefault = encryptOnWrite(
+      { where: { email: { equals: "USER@example.com", mode: "default" } } },
+      "User",
+      parsedKey,
+    );
+    const withNull = encryptOnWrite(
+      { where: { email: { equals: "USER@example.com", mode: null } } },
+      "User",
+      parsedKey,
+    );
+
+    expect(withDefault.where).toEqual({ emailHash: { equals: hashOf("USER@example.com") } });
+    expect(withNull.where).toEqual({ emailHash: { equals: hashOf("USER@example.com") } });
+  });
+
+  it("rejects an unknown mode", () => {
+    expect(() =>
+      encryptOnWrite({ where: { email: { mode: "bogus" } } }, "User", parsedKey),
+    ).toThrow(/mode must be "insensitive" or "default"/);
+  });
+
+  it("refuses to treat a set wrapper under where as a filter", () => {
+    expect(() =>
+      encryptOnWrite({ where: { email: { set: "user@example.com" } } }, "User", parsedKey),
+    ).toThrow(/set is not a filter operator/);
+  });
 });
 
 describe("decryptOnRead", () => {
@@ -373,5 +578,52 @@ describe("decryptOnRead", () => {
     expect(findKeyForMessage(oldParsed.fingerprint, rotated).fingerprint).toBe(
       oldParsed.fingerprint,
     );
+  });
+
+  it("decrypts a relation included from a model with no encrypted fields of its own", () => {
+    const content = encryptString("body", parsedKey.raw, parsedKey.fingerprint);
+    const result = { documents: [{ content }] };
+
+    decryptOnRead(result, "Analysis", true, keychain, () => {});
+
+    expect(result.documents[0]?.content).toBe("body");
+  });
+
+  it("leaves nested ciphertext untouched when the caller selected nothing", () => {
+    const content = encryptString("body", parsedKey.raw, parsedKey.fingerprint);
+    const result = { documents: [{ content }] };
+
+    decryptOnRead(result, "Analysis", false, keychain, () => {});
+
+    expect(result.documents[0]?.content).toBe(content);
+  });
+});
+
+describe("key rotation", () => {
+  const OLD_KEY = `k1.aesgcm256.${Buffer.from("11111111111111111111111111111111").toString("base64url")}`;
+  const oldParsed = parseKey(OLD_KEY);
+
+  it("reads under the old key and re-encrypts under the new one", () => {
+    const legacy = encryptString("legacy@example.com", oldParsed.raw, oldParsed.fingerprint);
+    const read = { email: legacy };
+
+    decryptOnRead(read, "User", true, makeKeychain([KEY, OLD_KEY]), () => {});
+
+    expect(read.email).toBe("legacy@example.com");
+
+    const rewritten = encryptOnWrite({ data: { email: read.email } }, "User", parsedKey) as {
+      data: Record<string, unknown>;
+    };
+    const envelope = rewritten.data.email as string;
+    const parsed = parseEncryptedString(envelope);
+
+    expect(parsed).not.toBe(false);
+    if (parsed === false) {
+      return;
+    }
+
+    expect(parsed.fingerprint).toBe(parsedKey.fingerprint);
+    expect(decryptString(envelope, parsedKey.raw)).toBe("legacy@example.com");
+    expect(() => decryptString(envelope, oldParsed.raw)).toThrow(/unable to authenticate/);
   });
 });
