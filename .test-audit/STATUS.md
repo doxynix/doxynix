@@ -814,25 +814,24 @@ Decision recorded: stay on **jsdom**. A happy-dom migration was evaluated and re
 savings, high churn in the hand-stubbed observers/media/canvas/location behaviour); browser truth stays
 with Playwright, not a different unit environment.
 
-## Where we are — 2026-12-05 (client hooks)
+## Where we are — 2026-12-05 (docs, routes, remaining manifest)
 
-Unit **466 files / 6562 tests**, coverage **95.98 / 93.26**, integration **41 / 245**, `validate` **7/7**,
-ledger **242 rows**.
+Unit **473 files / 6612 tests**, coverage **96.26 / 93.71**, integration **41 / 245**, `validate` **7/7**,
+ledger **251 rows**.
 
-**Client hooks that were at 0%** now have tests and campaigns: `use-repo-actions` **100%** (34 mutants),
-`use-repo-branch` **100%**, `use-repo-tree-data` **100%**, `use-repo-params` **100%**, `use-node-context`
-**100%**, `use-map-commands` 96.88%, `use-appearance-sync` 95.35%, the two hotkey hooks 90.91 / 90.00.
-Five survivors, three verdicts: the map selection mutant is covered (probe turns two tests red); the
-appearance `clearTimeout` cleanup is equivalent (changing `preferences` re-runs the effect, whose cleanup
-clears the timer — probed green); the two `enableOnFormTags: false` mutants are option passing consumed by
-react-hotkeys-hook, so a jsdom test would be testing the dependency.
+Coverage added: `differential-analyzer` **100/100** (28 cases), `graph-navigator` 99.4/93.8,
+`fix-generator` 95.2/89.8, `docs-source` 100, `docs-llms` 100, both `llms.txt` routes (body, content type,
+cache header, empty source, missing file), `repo.fetchers` 100 (the `notFound()` path and `cache()`
+memoisation), `webhooks/stripe` (raw body, signature header, 400 on a bad signature) plus a runtime pin.
 
-**`rewrite` survivors probed** (the caveat from the previous wave is closed): `isPlainRecord`'s guards are
-unreachable from both call sites (one requires `node.type === "object"`, the other returns on `raw == null`
-first), arrays are rejected by the prototype check either way, the string value check is implied by the
-node type, and disabling the `orderBy` guard turns the suite red. No unencrypted write path exists.
+Campaigns: `docs-source` **100%**, `docs-llms` **100%**, `repo-fetchers` **100%**, `differential-analyzer`
+84.67, `fix-generator` 72.81, `graph-navigator` **59.78**, llms routes 80 each (the survivor is
+`dynamic = "force-static"`, a build-time config), stripe route 33.33 (runtime pinned; the `scope` option is
+consumed inside `withApiHandler` and not observable from the route).
 
-**Process:** subagents kept dying with ECONNRESET after writing files but before `type-check`; the work
-survived, the typed fixtures and lint had to be fixed by hand. Three of my own attempts at new cases were
-wrong (the map contract focuses the whole map when nothing is selected; the hotkey form-tag test fought
-the provider wiring) and were dropped rather than kept as decoration.
+**Not a bug:** the llms routes have no try/catch, so a generator failure does not produce the shared error
+shape — but both declare `force-static`, so the failure is a build error, which is the right signal.
+
+Next: an ordering pass on `graph-navigator`'s scoring table (the 15-mutant cluster at line 234) and the
+`fix-generator`/`differential-analyzer` weight survivors, then the remaining never-campaigned manifest
+modules (`project-result-overview`, `section-graph-linker`, `surgical-edit`, `patch-healer`).

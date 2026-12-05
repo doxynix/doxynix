@@ -38,6 +38,10 @@ Generated 2026-12-05 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/app/api/webhooks/github/action/route.test.ts` | `apps/web/src/app/api/webhooks/github/action/route.ts` | 16 | 100.0% | 93.8% | 74 / 3 / 1 | 78 total
 | `apps/web/src/app/api/webhooks/github/route.test.ts` | `apps/web/src/app/api/webhooks/github/route.ts` | 19 | 100.0% | 100.0% | 124 / 2 / 0 | 126 total
 | `apps/web/src/app/api/webhooks/resend/route.test.ts` | `apps/web/src/app/api/webhooks/resend/route.ts` | 21 | 98.3% | 96.0% | 140 / 18 / 3 | 161 total
+| `apps/web/src/app/api/webhooks/stripe/route.test.ts` | `apps/web/src/app/api/webhooks/stripe/route.ts` | 3 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/app/api/webhooks/stripe/route.wiring.test.ts` | — | 1 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/app/llms-full.txt/route.test.ts` | `apps/web/src/app/llms-full.txt/route.ts` | 3 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/app/llms.txt/route.test.ts` | `apps/web/src/app/llms.txt/route.ts` | 3 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/entities/api-key/model/api-keys.utils.test.ts` | `apps/web/src/entities/api-key/model/api-keys.utils.ts` | 3 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/entities/notification/model/notification-filters.utils.test.ts` | `apps/web/src/entities/notification/model/notification-filters.utils.ts` | 5 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/entities/repo/model/editor-extensions.test.ts` | `apps/web/src/entities/repo/model/editor-extensions.ts` | 2 | N/A | N/A | N/A (not run) | N/A
@@ -261,15 +265,15 @@ Generated 2026-12-05 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/modules/analysis/logic/comment-poster.test.ts` | `apps/web/src/server/modules/analysis/logic/comment-poster.ts` | 29 | 100.0% | 94.0% | 221 / 18 / 0 | 239 total
 | `apps/web/src/server/modules/analysis/logic/context-manager.test.ts` | `apps/web/src/server/modules/analysis/logic/context-manager.ts` | 20 | 99.2% | 99.2% | 296 / 9 / 2 | 307 total
 | `apps/web/src/server/modules/analysis/logic/diff-node-mapper.test.ts` | `apps/web/src/server/modules/analysis/logic/diff-node-mapper.ts` | 2 | 87.9% | 66.7% | N/A (not run) | N/A
-| `apps/web/src/server/modules/analysis/logic/differential-analyzer.test.ts` | `apps/web/src/server/modules/analysis/logic/differential-analyzer.ts` | 19 | 95.3% | 79.3% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/logic/differential-analyzer.test.ts` | `apps/web/src/server/modules/analysis/logic/differential-analyzer.ts` | 25 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/doc-priority.test.ts` | `apps/web/src/server/modules/analysis/logic/doc-priority.ts` | 7 | 100.0% | 75.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/doc-section-matcher.test.ts` | `apps/web/src/server/modules/analysis/logic/doc-section-matcher.ts` | 15 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/document-file-preview.test.ts` | `apps/web/src/server/modules/analysis/logic/document-file-preview.ts` | 12 | 100.0% | 91.7% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/document-surgical-edit.test.ts` | `apps/web/src/server/modules/analysis/logic/document-surgical-edit.ts` | 5 | 85.7% | 75.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/edge-builder.test.ts` | `apps/web/src/server/modules/analysis/logic/edge-builder.ts` | 29 | 96.4% | 95.3% | N/A (not run) | N/A
-| `apps/web/src/server/modules/analysis/logic/fix-generator.test.ts` | `apps/web/src/server/modules/analysis/logic/fix-generator.ts` | 20 | 94.8% | 81.6% | 161 / 58 / 7 | 228 total
+| `apps/web/src/server/modules/analysis/logic/fix-generator.test.ts` | `apps/web/src/server/modules/analysis/logic/fix-generator.ts` | 24 | 94.8% | 89.8% | 161 / 58 / 7 | 228 total
 | `apps/web/src/server/modules/analysis/logic/git-diff-parser.test.ts` | `apps/web/src/server/modules/analysis/logic/git-diff-parser.ts` | 3 | N/A | N/A | N/A (not run) | N/A
-| `apps/web/src/server/modules/analysis/logic/graph-navigator.test.ts` | `apps/web/src/server/modules/analysis/logic/graph-navigator.ts` | 13 | 91.5% | 78.6% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/logic/graph-navigator.test.ts` | `apps/web/src/server/modules/analysis/logic/graph-navigator.ts` | 19 | 99.3% | 93.8% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/impact-file-mapper.test.ts` | `apps/web/src/server/modules/analysis/logic/impact-file-mapper.ts` | 19 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/inspect.test.ts` | `apps/web/src/server/modules/analysis/logic/inspect.ts` | 4 | 95.0% | 96.4% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/mapper-skeleton.test.ts` | `apps/web/src/server/modules/analysis/logic/mapper-skeleton.ts` | 45 | 100.0% | 100.0% | N/A (not run) | N/A
@@ -355,6 +359,7 @@ Generated 2026-12-05 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/modules/notifications/notifications.service.test.ts` | `apps/web/src/server/modules/notifications/notifications.service.ts` | 42 | 100.0% | 100.0% | 190 / 7 / 0 | 197 total
 | `apps/web/src/server/modules/repos/github-app.service.test.ts` | `apps/web/src/server/modules/repos/github-app.service.ts` | 37 | 100.0% | 100.0% | 273 / 1 / 0 | 274 total
 | `apps/web/src/server/modules/repos/github-setup-redirect.test.ts` | `apps/web/src/server/modules/repos/github-setup-redirect.ts` | 5 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/repos/repo.fetchers.test.ts` | `apps/web/src/server/modules/repos/repo.fetchers.ts` | 6 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/repos/repo.mapper.test.ts` | `apps/web/src/server/modules/repos/repo.mapper.ts` | 14 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/repos/repo.service.test.ts` | `apps/web/src/server/modules/repos/repo.service.ts` | 77 | 100.0% | 100.0% | 204 / 5 / 0 | 209 total
 | `apps/web/src/server/modules/router-authz.test.ts` | — | 6 | N/A | N/A | 1 / 3 / 27 | 31 total
@@ -417,8 +422,10 @@ Generated 2026-12-05 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/shared/lib/date-utils.test.ts` | `apps/web/src/shared/lib/date-utils.ts` | 15 | 88.6% | 95.8% | 72 / 5 / N/A | 86 total
 | `apps/web/src/shared/lib/default-name.test.ts` | `apps/web/src/shared/lib/default-name.ts` | 9 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/shared/lib/docs-integrity.test.ts` | — | 4 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/shared/lib/docs-llms.test.ts` | `apps/web/src/shared/lib/docs-llms.ts` | 6 | 100.0% | 100.0% | 5 / 0 / 0 | 5 total
 | `apps/web/src/shared/lib/docs-metadata.test.ts` | `apps/web/src/shared/lib/docs-metadata.ts` | 4 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/shared/lib/docs-search.test.ts` | `apps/web/src/shared/lib/docs-search.ts` | 1 | 100.0% | 100.0% | 2 / 0 / 0 | 2 total
+| `apps/web/src/shared/lib/docs-source.test.ts` | `apps/web/src/shared/lib/docs-source.ts` | 3 | 100.0% | 100.0% | 7 / 0 / 0 | 7 total
 | `apps/web/src/shared/lib/file-saver.test.ts` | `apps/web/src/shared/lib/file-saver.ts` | 5 | 100.0% | 100.0% | 13 / 0 / 0 | 13 total
 | `apps/web/src/shared/lib/get-initials.test.ts` | `apps/web/src/shared/lib/get-initials.ts` | 15 | 92.8% | 90.9% | 27 / 2 / 1 | 30 total
 | `apps/web/src/shared/lib/github-url.test.ts` | `apps/web/src/shared/lib/github-url.ts` | 5 | 100.0% | 100.0% | 58 / 9 / 0 | 67 total
