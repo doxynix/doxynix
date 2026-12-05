@@ -814,20 +814,30 @@ Decision recorded: stay on **jsdom**. A happy-dom migration was evaluated and re
 savings, high churn in the hand-stubbed observers/media/canvas/location behaviour); browser truth stays
 with Playwright, not a different unit environment.
 
-## Where we are — 2026-12-04 (end of wave)
+## Where we are — 2026-12-05
 
-Unit **453 files / 6166 tests**, coverage **93.65 / 90.12**, integration **41 / 245**, `validate` **7/7**,
-ledger **224 rows**.
+Unit **456 files / 6424 tests**, coverage **95.17 / 92.83**, integration **41 / 245**, `validate` **7/7**.
 
-The `as const` sweep is now paid off with real campaigns: `utils/redis` **100%** (was already pinned),
-`task-config` 36.99 -> **100%** (the consumer tests had been mocking `TASK_CONFIGS` away, so the values
-never reached an assertion), `mermaid-themes` 96.60 -> **100%** (full 15x8 palette), `onboarding-intent`
-**98.31%** (one equivalent survivor), `client-shiki` 53.95 -> **69.74%** with the 23 survivors measured as
-equivalent (shiki registers themes/languages synchronously, so the in-flight map is preempted).
+**Bug fixed: phantom domain entities.** `normalizeDomainAnalysis` mapped every `core_entities` entry through
+`asRecord`, so a string, `null` or number became `{ name: "CoreEntity", responsibility: "Domain
+responsibility", logic_complexity: "MEDIUM" }` and reached the product as a fake entity. Non-objects are
+now dropped before mapping, matching the other normalizers. Red proof added.
 
-Next:
-1. `app/api/agent/chat/route.ts` (70.9 / 55.5) + `domain/ai/ai-tools.ts` (69.6) — the streaming route and
-   its tool executors.
-2. `core/auth/index.ts` (47.6, 602 lines) + `core/tree-sitter/index.ts` (83.6) — Better Auth config
-   assertions and the parser loader.
-3. e2e/visual still blocked: no `.env.local`, and the Doppler CLI is denied by this session's policy.
+**Coverage added** (all from the per-file reports): `cipher` **100/100**, `api-error` **100/100**,
+`realtime` **100/100**, `entitlements` **100/100**, `rewrite` 95.85/91.53, `markdown-to-html` 100/96.15,
+`analysis.mapper` **100/100**, `ai-result-normalize` **100/100**, `semantics` 96.9/97.0,
+`edge-builder` 96.5/95.3.
+
+**Exposed tool:** `getBranches` was built but absent from every profile; it is now part of `github_agent`
+(used by the GitHub-mention reply task), with four cases and a red proof.
+
+**Housekeeping:** a dead subagent left five `apps/web/coverage-*` directories; Biome started linting their
+HTML/CSS and `validate` failed with 455 errors. Removed; `validate` is green again.
+
+**Parser campaign classified:** `tree-sitter/index.ts` scores 16.37% MSI, but 692 of its 704 survivors are
+literals (314 Regex, 152 StringLiteral, 146 ArrayDeclaration, 80 ObjectLiteral) — the per-language
+registry, not logic. The loader needs a real-or-faithful grammar load, not a bigger mock.
+
+Next: the remaining never-campaigned manifest/logic modules and the client hooks at 0%
+(`use-repo-actions`, `use-repo-branch`, `use-repo-tree-data`, `use-node-context`, `use-repo-params`,
+`use-map-commands`, `use-appearance-sync`), then e2e/visual once Doppler is reachable.
