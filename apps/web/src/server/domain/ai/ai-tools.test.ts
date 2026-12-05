@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { z } from "zod";
 
 const mocks = vi.hoisted(() => ({
@@ -32,6 +32,18 @@ import { buildRepositoryToolProfile, type RepositoryToolProfile } from "./ai-too
 
 const USER_ID = "0195a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5d";
 const WORKSPACE_ID = "0195a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a6e";
+const EXPLICIT_REPO_ID = "0195a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a6f";
+
+beforeEach(() => {
+  mocks.apiForUser.mockReset();
+  mocks.appLogger.error.mockReset();
+  mocks.appLogger.info.mockReset();
+  mocks.appLogger.warn.mockReset();
+  mocks.githubBrowseService.getFileContent.mockReset();
+  mocks.githubBrowseService.getRepoFiles.mockReset();
+  mocks.prisma.document.findFirst.mockReset();
+  mocks.prisma.repo.findUnique.mockReset();
+});
 
 function buildTools(profile: RepositoryToolProfile) {
   return buildRepositoryToolProfile(profile, USER_ID, WORKSPACE_ID, "repo-uuid", "main");
@@ -97,6 +109,42 @@ describe("ai-tools input schemas", () => {
     expect(schema.safeParse({ docType: "README" }).success).toBe(true);
     expect(schema.safeParse({ docType: "INVALID" }).success).toBe(false);
   });
+
+  it("validates the optional repoId on getLatestAnalysis as a uuid", () => {
+    const schema = getTool(buildTools("github_agent"), "getLatestAnalysis").inputSchema;
+    expect(schema.safeParse({}).success).toBe(true);
+    expect(schema.safeParse({ repoId: EXPLICIT_REPO_ID }).success).toBe(true);
+    expect(schema.safeParse({ repoId: "not-a-uuid" }).success).toBe(false);
+  });
+
+  it("validates listFiles accepts only an optional string prefix", () => {
+    const schema = getTool(buildTools("mapper"), "listFiles").inputSchema;
+    expect(schema.safeParse({}).success).toBe(true);
+    expect(schema.safeParse({ prefix: "src/" }).success).toBe(true);
+    expect(schema.safeParse({ prefix: 42 }).success).toBe(false);
+  });
+
+  it("bounds readMultipleFiles to between 1 and 10 paths", () => {
+    const schema = getTool(buildTools("architect"), "readMultipleFiles").inputSchema;
+    expect(schema.safeParse({ paths: ["a.ts"] }).success).toBe(true);
+    expect(schema.safeParse({ paths: [] }).success).toBe(false);
+    expect(schema.safeParse({ paths: Array.from({ length: 11 }, () => "a.ts") }).success).toBe(
+      false,
+    );
+  });
+
+  it("requires a search term of at least two characters", () => {
+    const schema = getTool(buildTools("mapper"), "searchCode").inputSchema;
+    expect(schema.safeParse({ search: "ab" }).success).toBe(true);
+    expect(schema.safeParse({ search: "a" }).success).toBe(false);
+  });
+
+  it("validates triggerRepositoryAnalysis branch and optional repoId", () => {
+    const schema = getTool(buildTools("github_agent"), "triggerRepositoryAnalysis").inputSchema;
+    expect(schema.safeParse({}).success).toBe(true);
+    expect(schema.safeParse({ branch: "dev", repoId: EXPLICIT_REPO_ID }).success).toBe(true);
+    expect(schema.safeParse({ repoId: "not-a-uuid" }).success).toBe(false);
+  });
 });
 
 describe("ai-tools execution logic", () => {
@@ -152,6 +200,45 @@ describe("ai-tools execution logic", () => {
         success: false,
       });
     });
+
+    it("bounds a single readFile payload to 50k characters", async () => {
+      const content = "START" + "x".repeat(60_000) + "END";
+      mocks.githubBrowseService.getFileContent.mockResolvedValue({ content });
+
+      const tool = getTool(buildTools("architect"), "readFile");
+      const result = (await tool.execute({ path: "big.ts" })) as any;
+
+      expect(result.content.length).toBe(50_000);
+      expect(result.content).toContain("START");
+      expect(result.content).not.toContain("END");
+      expect(result.path).toBe("big.ts");
+    });
+
+    it("returns a readable error instead of throwing when readFile fails", async () => {
+      mocks.githubBrowseService.getFileContent.mockRejectedValue(new Error("416 too large"));
+
+      const tool = getTool(buildTools("architect"), "readFile");
+      const result = await tool.execute({ path: "src/huge.ts" });
+
+      expect(result).toBe("Error: Could not read file src/huge.ts. Proceed with available info.");
+      expect(mocks.appLogger.warn).toHaveBeenCalledWith(
+        expect.objectContaining({ msg: "AI Tool Failed: readFile", path: "src/huge.ts" }),
+      );
+    });
+
+    it("caps readMultipleFiles at ten files and 15k characters each", async () => {
+      mocks.githubBrowseService.getFileContent.mockResolvedValue({ content: "y".repeat(20_000) });
+
+      const paths = Array.from({ length: 12 }, (_, index) => `src/file-${index}.ts`);
+      const tool = getTool(buildTools("architect"), "readMultipleFiles");
+      const result = (await tool.execute({ paths })) as any[];
+
+      expect(mocks.githubBrowseService.getFileContent).toHaveBeenCalledTimes(10);
+      expect(result).toHaveLength(10);
+      expect(result[0].content.length).toBe(15_000);
+      expect(result[9].path).toBe("src/file-9.ts");
+      expect(result.every((file) => file.success === true)).toBe(true);
+    });
   });
 
   describe("listFiles", () => {
@@ -170,6 +257,43 @@ describe("ai-tools execution logic", () => {
 
       const filtered = await tool.execute({ prefix: "src/utils" });
       expect(filtered).toBe("src/utils/math.ts");
+    });
+
+    it("returns a readable error when the repository row is missing", async () => {
+      mocks.prisma.repo.findUnique.mockResolvedValue(null);
+
+      const tool = getTool(buildTools("mapper"), "listFiles");
+      const result = await tool.execute({});
+
+      expect(result).toBe("Error: Repo not found");
+      expect(mocks.githubBrowseService.getRepoFiles).not.toHaveBeenCalled();
+    });
+
+    it("returns a readable error instead of throwing when the tree lookup fails", async () => {
+      mocks.prisma.repo.findUnique.mockResolvedValue({ name: "repo", owner: "acme" });
+      mocks.githubBrowseService.getRepoFiles.mockRejectedValue(new Error("rate limited"));
+
+      const tool = getTool(buildTools("mapper"), "listFiles");
+      const result = await tool.execute({});
+
+      expect(result).toBe("Error listing files.");
+      expect(mocks.appLogger.error).toHaveBeenCalledWith(
+        expect.objectContaining({ msg: "AI Tool Failed: listFiles" }),
+      );
+    });
+
+    it("caps the listing at 500 paths", async () => {
+      const tree = Array.from({ length: 600 }, (_, index) => [`file-${index}.ts`]);
+      mocks.prisma.repo.findUnique.mockResolvedValue({ name: "repo", owner: "acme" });
+      mocks.githubBrowseService.getRepoFiles.mockResolvedValue(tree);
+
+      const tool = getTool(buildTools("mapper"), "listFiles");
+      const result = (await tool.execute({})) as string;
+      const lines = result.split("\n");
+
+      expect(lines).toHaveLength(500);
+      expect(lines[0]).toBe("file-0.ts");
+      expect(lines.at(-1)).toBe("file-499.ts");
     });
   });
 
@@ -199,6 +323,29 @@ describe("ai-tools execution logic", () => {
       expect(result).toContain('No previous documentation of type "README" exists yet');
       expect(result).toContain("This is the first analysis");
     });
+
+    it("returns a readable error when the repository row is missing", async () => {
+      mocks.prisma.repo.findUnique.mockResolvedValue(null);
+
+      const tool = getTool(buildTools("writer_readme"), "readPreviousDocument");
+      const result = await tool.execute({ docType: "README" });
+
+      expect(result).toBe("Error: Repository not found.");
+      expect(mocks.prisma.document.findFirst).not.toHaveBeenCalled();
+    });
+
+    it("returns a readable error instead of throwing when the database read fails", async () => {
+      mocks.prisma.repo.findUnique.mockResolvedValue({ id: 10 });
+      mocks.prisma.document.findFirst.mockRejectedValue(new Error("connection reset"));
+
+      const tool = getTool(buildTools("writer_readme"), "readPreviousDocument");
+      const result = await tool.execute({ docType: "README" });
+
+      expect(result).toBe("Error reading previous document from database.");
+      expect(mocks.appLogger.error).toHaveBeenCalledWith(
+        expect.objectContaining({ msg: "AI Tool Failed: readPreviousDocument" }),
+      );
+    });
   });
 
   describe("searchCode", () => {
@@ -226,10 +373,82 @@ describe("ai-tools execution logic", () => {
       // The pinned workspace, not the user's first membership: quotas and search scope follow it.
       expect(mocks.apiForUser).toHaveBeenCalledWith(USER_ID, WORKSPACE_ID);
     });
+
+    it("tells the model how to recover when the search finds nothing", async () => {
+      mocks.apiForUser.mockResolvedValue({
+        analysis: { searchWorkspace: vi.fn().mockResolvedValue([]) },
+      });
+
+      const tool = getTool(buildTools("mapper"), "searchCode");
+      const result = await tool.execute({ search: "missingSymbol" });
+
+      expect(result).toContain(
+        'No relevant code snippets or files found for search term "missingSymbol"',
+      );
+      expect(result).toContain("Try a different query.");
+    });
+
+    it("returns a readable error instead of throwing when the search fails", async () => {
+      mocks.apiForUser.mockResolvedValue({
+        analysis: { searchWorkspace: vi.fn().mockRejectedValue(new Error("index down")) },
+      });
+
+      const tool = getTool(buildTools("mapper"), "searchCode");
+      const result = await tool.execute({ search: "checkAuth" });
+
+      expect(result).toBe('Error: Could not perform code search for "checkAuth".');
+      expect(mocks.appLogger.error).toHaveBeenCalledWith(
+        expect.objectContaining({ msg: "AI Tool Failed: searchCode", search: "checkAuth" }),
+      );
+    });
+
+    it("bounds the formatted search response to 1000 characters", async () => {
+      const hits = Array.from({ length: 100 }, (_, index) => ({
+        description: "a description long enough to overflow",
+        docSectionId: null,
+        docType: null,
+        label: `hit-${index}`,
+        path: `src/file-${index}.ts`,
+        score: 0.5,
+      }));
+      mocks.apiForUser.mockResolvedValue({
+        analysis: { searchWorkspace: vi.fn().mockResolvedValue(hits) },
+      });
+
+      const tool = getTool(buildTools("mapper"), "searchCode");
+      const result = (await tool.execute({ search: "long" })) as string;
+
+      expect(result.length).toBe(1000);
+      expect(result.startsWith("- hit-0: ")).toBe(true);
+    });
+  });
+
+  describe("getLatestAnalysis", () => {
+    it("defaults to the profile repository using the pinned workspace client", async () => {
+      const getLatest = vi.fn().mockResolvedValue({ status: "COMPLETED" });
+      mocks.apiForUser.mockResolvedValue({ analysis: { getLatest } });
+
+      const tool = getTool(buildTools("github_agent"), "getLatestAnalysis");
+      const result = await tool.execute({});
+
+      expect(result).toEqual({ status: "COMPLETED" });
+      expect(mocks.apiForUser).toHaveBeenCalledWith(USER_ID, WORKSPACE_ID);
+      expect(getLatest).toHaveBeenCalledWith({ repoId: "repo-uuid" });
+    });
+
+    it("honours an explicit repoId over the profile repository", async () => {
+      const getLatest = vi.fn().mockResolvedValue({ status: "PENDING" });
+      mocks.apiForUser.mockResolvedValue({ analysis: { getLatest } });
+
+      const tool = getTool(buildTools("github_agent"), "getLatestAnalysis");
+      await tool.execute({ repoId: EXPLICIT_REPO_ID });
+
+      expect(getLatest).toHaveBeenCalledWith({ repoId: EXPLICIT_REPO_ID });
+    });
   });
 
   describe("triggerRepositoryAnalysis", () => {
-    it("queues the run in the pinned workspace", async () => {
+    it("queues the run in the pinned workspace with full-scan defaults", async () => {
       const analyze = vi.fn().mockResolvedValue({ runId: "run_1" });
 
       mocks.apiForUser.mockResolvedValue({ analysis: { analyze } });
@@ -238,7 +457,25 @@ describe("ai-tools execution logic", () => {
       await tool.execute({});
 
       expect(mocks.apiForUser).toHaveBeenCalledWith(USER_ID, WORKSPACE_ID);
-      expect(analyze).toHaveBeenCalledWith(expect.objectContaining({ repoId: "repo-uuid" }));
+      expect(analyze).toHaveBeenCalledWith({
+        branch: "main",
+        docTypes: ["README", "API", "ARCHITECTURE", "CONTRIBUTING", "CHANGELOG"],
+        files: ["**/*"],
+        language: "English",
+        repoId: "repo-uuid",
+      });
+    });
+
+    it("targets an explicit branch and repository when supplied", async () => {
+      const analyze = vi.fn().mockResolvedValue({ runId: "run_2" });
+      mocks.apiForUser.mockResolvedValue({ analysis: { analyze } });
+
+      const tool = getTool(buildTools("github_agent"), "triggerRepositoryAnalysis");
+      await tool.execute({ branch: "release", repoId: EXPLICIT_REPO_ID });
+
+      expect(analyze).toHaveBeenCalledWith(
+        expect.objectContaining({ branch: "release", repoId: EXPLICIT_REPO_ID }),
+      );
     });
   });
 });
