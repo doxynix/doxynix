@@ -46,6 +46,38 @@ const makeMetrics = (overrides: Partial<RepoMetrics> = {}): RepoMetrics =>
     ...overrides,
   }) as unknown as RepoMetrics;
 
+type DocInputOverrides = {
+  cycles?: string[][];
+  onboarding?: Partial<{
+    apiPaths: string[];
+    configPaths: string[];
+    firstLookPaths: string[];
+    newcomerSteps: string[];
+    riskPaths: string[];
+  }>;
+  primaryModules?: string[];
+  publicSurfacePaths?: string[];
+};
+
+const makeDocInput = (overrides: DocInputOverrides = {}) =>
+  ({
+    api: { publicSurfacePaths: overrides.publicSurfacePaths ?? [] },
+    architecture: { dependencyCycles: overrides.cycles ?? [] },
+    sections: {
+      onboarding: {
+        body: {
+          apiPaths: [],
+          configPaths: [],
+          firstLookPaths: [],
+          newcomerSteps: [],
+          riskPaths: [],
+          ...overrides.onboarding,
+        },
+      },
+      overview: { body: { primaryModules: overrides.primaryModules ?? [] } },
+    },
+  }) as unknown as NonNullable<RepoMetrics["documentationInput"]>;
+
 describe("createStructuralContextEdges", () => {
   it("empty inputs yield an empty edge list", () => {
     const result = createStructuralContextEdges({
@@ -319,6 +351,122 @@ describe("createStructuralContextEdges", () => {
       }),
     ]);
   });
+
+  it("drops a preview edge whose two files land in the same group", () => {
+    const result = createStructuralContextEdges({
+      aiResult: {} as unknown as AIResult,
+      apiPaths: new Set(),
+      groupMap: new Map(),
+      metrics: makeMetrics({
+        graphPreviewEdges: [{ fromPath: "src/foo/a/x.ts", toPath: "src/foo/a/y.ts", weight: 5 }],
+      }),
+    });
+
+    expect(result).toEqual([]);
+  });
+
+  it("links every semantic kind to the kinds it depends on", () => {
+    const groupMap = new Map<string, StructureGroupEntry>([
+      ["src", emptyGroupEntry({ backend: 1 })],
+      ["api", emptyGroupEntry({ api: 1 })],
+      ["web", emptyGroupEntry({ frontend: 1 })],
+      ["packages", emptyGroupEntry({ shared: 1 })],
+      ["core", emptyGroupEntry({ core: 1 })],
+      ["data", emptyGroupEntry({ data: 1 })],
+      ["config", emptyGroupEntry({ config: 1 })],
+      ["infra", emptyGroupEntry({ infrastructure: 1 })],
+    ]);
+
+    const result = createStructuralContextEdges({
+      aiResult: {} as unknown as AIResult,
+      apiPaths: new Set(),
+      groupMap,
+      metrics: makeMetrics({ entrypoints: ["src/app.ts"] }),
+    });
+
+    expect(result).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          relation: "entrypoint",
+          source: "src/app.ts",
+          target: "web",
+          weight: 2,
+        }),
+        expect.objectContaining({ relation: "api", source: "api", target: "data", weight: 2 }),
+        expect.objectContaining({ relation: "focus", source: "src", target: "core", weight: 3 }),
+        expect.objectContaining({ relation: "focus", source: "src", target: "data", weight: 3 }),
+        expect.objectContaining({
+          relation: "focus",
+          source: "src",
+          target: "packages",
+          weight: 2,
+        }),
+        expect.objectContaining({ relation: "focus", source: "core", target: "data", weight: 2 }),
+        expect.objectContaining({ relation: "config", source: "infra", target: "src", weight: 2 }),
+        expect.objectContaining({ relation: "config", source: "infra", target: "data", weight: 2 }),
+        expect.objectContaining({ relation: "config", source: "config", target: "src", weight: 2 }),
+        expect.objectContaining({ relation: "config", source: "config", target: "api", weight: 1 }),
+      ]),
+    );
+  });
+
+  it("labels route, surface, hotspot and inventory group sets with their relation", () => {
+    const result = createStructuralContextEdges({
+      aiResult: {} as unknown as AIResult,
+      apiPaths: new Set(),
+      groupMap: new Map(),
+      metrics: makeMetrics({
+        configInventory: ["src/g.ts", "src/h.ts"],
+        documentationInput: makeDocInput({ publicSurfacePaths: ["src/c.ts", "src/d.ts"] }),
+        hotspotFiles: ["src/e.ts", "src/f.ts"],
+        routeInventory: {
+          estimatedOperations: 0,
+          frameworks: [],
+          httpRoutes: [],
+          rpcProcedures: 0,
+          source: "extracted",
+          sourceFiles: ["src/a.ts", "src/b.ts"],
+        },
+      }),
+    });
+
+    expect(result).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ relation: "api", source: "src/a.ts", target: "src/b.ts" }),
+        expect.objectContaining({ relation: "api", source: "src/c.ts", target: "src/d.ts" }),
+        expect.objectContaining({ relation: "risk", source: "src/e.ts", target: "src/f.ts" }),
+        expect.objectContaining({ relation: "config", source: "src/g.ts", target: "src/h.ts" }),
+      ]),
+    );
+  });
+
+  it("links onboarding first-look paths as focus edges", () => {
+    const result = createStructuralContextEdges({
+      aiResult: {} as unknown as AIResult,
+      apiPaths: new Set(),
+      groupMap: new Map(),
+      metrics: makeMetrics({
+        documentationInput: makeDocInput({
+          onboarding: { firstLookPaths: ["src/i.ts", "src/j.ts"] },
+        }),
+      }),
+    });
+
+    expect(result).toEqual([
+      expect.objectContaining({
+        relation: "focus",
+        source: "src/i.ts",
+        target: "src/j.ts",
+        weight: 1,
+      }),
+      expect.objectContaining({
+        relation: "focus",
+        source: "src/j.ts",
+        target: "src/i.ts",
+        weight: 1,
+      }),
+    ]);
+  });
 });
 
 describe("buildDrilldownEdges", () => {
@@ -580,5 +728,151 @@ describe("buildDrilldownEdges", () => {
         }),
       ]),
     );
+  });
+
+  it("builds entrypoint edges between sibling entrypoints", () => {
+    const context = makeContext({ meaningfulEntrypoints: ["src/app.ts", "src/routes.ts"] });
+
+    const result = buildDrilldownEdges({ childNodes, context, parentPath: "src" });
+
+    expect(result).toEqual([
+      expect.objectContaining({
+        relation: "entrypoint",
+        source: "file:src/app.ts",
+        target: "file:src/routes.ts",
+        weight: 2,
+      }),
+      expect.objectContaining({
+        relation: "entrypoint",
+        source: "file:src/routes.ts",
+        target: "file:src/app.ts",
+        weight: 2,
+      }),
+    ]);
+  });
+
+  it("stacks route and public-surface api edges on the same pair", () => {
+    const context = makeContext({
+      docInput: makeDocInput({
+        publicSurfacePaths: ["src/app.ts", "src/routes.ts"],
+      }) as unknown as StructureContext["docInput"],
+      metrics: makeMetrics({
+        routeInventory: {
+          estimatedOperations: 0,
+          frameworks: [],
+          httpRoutes: [],
+          rpcProcedures: 0,
+          source: "extracted",
+          sourceFiles: ["src/app.ts", "src/routes.ts"],
+        },
+      }),
+    });
+
+    const result = buildDrilldownEdges({ childNodes, context, parentPath: "src" });
+
+    expect(result).toEqual([
+      expect.objectContaining({
+        relation: "api",
+        source: "file:src/app.ts",
+        target: "file:src/routes.ts",
+        weight: 4,
+      }),
+      expect.objectContaining({
+        relation: "api",
+        source: "file:src/routes.ts",
+        target: "file:src/app.ts",
+        weight: 4,
+      }),
+    ]);
+  });
+
+  it("builds config edges between sibling config files", () => {
+    const context = makeContext({
+      metrics: makeMetrics({ configInventory: ["src/app.ts", "src/routes.ts"] }),
+    });
+
+    const result = buildDrilldownEdges({ childNodes, context, parentPath: "src" });
+
+    expect(result).toEqual([
+      expect.objectContaining({
+        relation: "config",
+        source: "file:src/app.ts",
+        target: "file:src/routes.ts",
+        weight: 1,
+      }),
+      expect.objectContaining({
+        relation: "config",
+        source: "file:src/routes.ts",
+        target: "file:src/app.ts",
+        weight: 1,
+      }),
+    ]);
+  });
+
+  it("links onboarding first-look paths as focus edges", () => {
+    const context = makeContext({
+      docInput: makeDocInput({
+        onboarding: { firstLookPaths: ["src/app.ts", "src/routes.ts"] },
+      }) as unknown as StructureContext["docInput"],
+    });
+
+    const result = buildDrilldownEdges({ childNodes, context, parentPath: "src" });
+
+    expect(result).toEqual([
+      expect.objectContaining({
+        relation: "focus",
+        source: "file:src/app.ts",
+        target: "file:src/routes.ts",
+        weight: 1,
+      }),
+      expect.objectContaining({
+        relation: "focus",
+        source: "file:src/routes.ts",
+        target: "file:src/app.ts",
+        weight: 1,
+      }),
+    ]);
+  });
+
+  it("drops a preview edge whose source is outside the parent scope", () => {
+    const context = makeContext({
+      metrics: makeMetrics({
+        graphPreviewEdges: [{ fromPath: "outside/a.ts", toPath: "src/app.ts", weight: 1 }],
+      }),
+    });
+
+    const result = buildDrilldownEdges({ childNodes, context, parentPath: "src" });
+
+    expect(result).toEqual([]);
+  });
+
+  it("orders edges by descending weight and breaks ties by source", () => {
+    const nodes = [
+      ...childNodes,
+      {
+        id: "file:src/z.ts",
+        kind: "backend",
+        markers: { api: false, config: false },
+        nodeType: "file" as const,
+        path: "src/z.ts",
+      },
+    ];
+    const context = makeContext({
+      metrics: makeMetrics({
+        graphPreviewEdges: [
+          { fromPath: "src/app.ts", toPath: "src/routes.ts", weight: 1 },
+          { fromPath: "src/z.ts", toPath: "src/routes.ts", weight: 5 },
+        ],
+      }),
+    });
+
+    const result = buildDrilldownEdges({ childNodes: nodes, context, parentPath: "src" });
+
+    expect(result.map((edge) => `${edge.source}->${edge.target}:${edge.weight}`)).toEqual([
+      "file:src/routes.ts->file:src/z.ts:6",
+      "file:src/z.ts->file:src/routes.ts:6",
+      "file:src/app.ts->file:src/routes.ts:2",
+      "file:src/routes.ts->file:src/app.ts:2",
+    ]);
   });
 });

@@ -24,6 +24,17 @@ const at = (root: unknown, ...keys: string[]): Record<string, unknown> => {
   return cursor as Record<string, unknown>;
 };
 
+// chai's `toThrow(regex)` only checks the message when an Error is thrown; a bare `throw undefined`
+// would pass, so capture the value and assert its type before its message.
+const thrown = (run: () => unknown): unknown => {
+  try {
+    run();
+  } catch (error) {
+    return error;
+  }
+  return undefined;
+};
+
 describe("encryptOnWrite", () => {
   it("keeps Prisma null markers instead of collapsing them into empty JSON", () => {
     const out = encryptOnWrite({ data: { payload: Prisma.DbNull } }, "BillingEvent", parsedKey);
@@ -103,6 +114,34 @@ describe("encryptOnWrite", () => {
 
     // Removal leaves an empty but Prisma-valid `orderBy`, matching the previous object-path.del behavior.
     expect(out.orderBy).toEqual({});
+  });
+
+  it("drops a descending orderBy on an encrypted field too", () => {
+    const out = encryptOnWrite({ orderBy: { email: "desc" } }, "User", parsedKey);
+
+    expect(out.orderBy).toEqual({});
+  });
+
+  it("encrypts the literal value desc on an encrypted field instead of mistaking it for a sort direction", () => {
+    const out = encryptOnWrite({ data: { email: "desc" } }, "User", parsedKey);
+    const data = out.data as Record<string, unknown>;
+
+    expect(parseEncryptedString(data.email as string)).not.toBe(false);
+    expect(data.emailHash).toBe(hashValue("desc", ["lowercase", "trim"]));
+  });
+
+  it("leaves a null on an encrypted field so Prisma can write SQL NULL", () => {
+    const out = encryptOnWrite({ data: { content: null } }, "Document", parsedKey);
+
+    expect(out).toEqual({ data: { content: null } });
+  });
+
+  it("does not invent a hash column for an encrypted field that has none", () => {
+    const out = encryptOnWrite({ data: { content: "notes" } }, "Document", parsedKey);
+    const data = out.data as Record<string, unknown>;
+
+    expect(parseEncryptedString(data.content as string)).not.toBe(false);
+    expect(data.contentHash).toBeUndefined();
   });
 
   it("leaves the input object untouched", () => {
@@ -343,7 +382,35 @@ describe("encryptOnWrite hashed filters", () => {
     ).toThrow(/mode "insensitive"/);
   });
 
-  it("throws on operators a hash column cannot answer", () => {
+  it("rejects mode: insensitive on an encrypted field with no hash column", () => {
+    expect(() =>
+      encryptOnWrite(
+        { where: { content: { equals: "x", mode: "insensitive" } } },
+        "Document",
+        parsedKey,
+      ),
+    ).toThrow(/hash is not lowercase-normalized/);
+  });
+
+  it("rewrites a cursor filter to the hash column", () => {
+    const out = encryptOnWrite({ cursor: { email: "user@example.com" } }, "User", parsedKey);
+
+    expect(out.cursor).toEqual({ emailHash: hashOf("user@example.com") });
+  });
+
+  it("rewrites a connect selector to the hash column", () => {
+    const out = encryptOnWrite(
+      { data: { accounts: { connect: { email: "acct@example.com" } } } },
+      "User",
+      parsedKey,
+    );
+    const connect = at(out, "data", "accounts", "connect");
+
+    expect(connect.email).toBeUndefined();
+    expect(connect.emailHash).toBe(hashOf("acct@example.com"));
+  });
+
+  it("throws a real Error naming operators a hash column cannot answer", () => {
     for (const operator of [
       "contains",
       "startsWith",
@@ -354,9 +421,15 @@ describe("encryptOnWrite hashed filters", () => {
       "lte",
       "search",
     ]) {
-      expect(() =>
+      const error = thrown(() =>
         encryptOnWrite({ where: { email: { [operator]: "x" } } }, "User", parsedKey),
-      ).toThrow(new RegExp(`Unsupported filter operator "${operator}"`));
+      );
+
+      expect({ error, operator }).toEqual({ error: expect.any(Error), operator });
+      expect({ message: (error as Error | undefined)?.message, operator }).toEqual({
+        message: expect.stringContaining(`Unsupported filter operator "${operator}"`),
+        operator,
+      });
     }
   });
 
@@ -518,6 +591,24 @@ describe("decryptOnRead", () => {
 
     expect(result.email).toBe("user@example.com");
     expect(result.id).toBe("u1");
+  });
+
+  it("decrypts a model's own encrypted field without an include or select", () => {
+    const value = encryptString("plain-select@example.com", parsedKey.raw, parsedKey.fingerprint);
+    const result = { email: value };
+
+    decryptOnRead(result, "User", false, keychain, () => {});
+
+    expect(result.email).toBe("plain-select@example.com");
+  });
+
+  it("leaves an encrypted-looking value on a key that is not an encrypted field", () => {
+    const value = encryptString("not-a-field", parsedKey.raw, parsedKey.fingerprint);
+    const result = { name: value };
+
+    decryptOnRead(result, "User", true, keychain, () => {});
+
+    expect(result.name).toBe(value);
   });
 
   it("leaves plaintext values alone instead of failing to decrypt them", () => {

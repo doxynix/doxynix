@@ -109,4 +109,178 @@ describe("markdown-to-html", () => {
     expect(html).toContain("code?node=group:Getting%20Started");
     expect(html).not.toContain("/dashboard/repo/");
   });
+
+  it("builds a bare wiki link when only one of owner and name is provided", async () => {
+    const ownerOnly = await markdownToHtml({
+      content: "[[Getting Started]]",
+      owner: "demo-owner",
+    });
+    const nameOnly = await markdownToHtml({ content: "[[Getting Started]]", name: "demo-repo" });
+
+    expect(ownerOnly).toContain("code?node=group:Getting%20Started");
+    expect(ownerOnly).not.toContain("/dashboard/repo/");
+    expect(nameOnly).toContain("code?node=group:Getting%20Started");
+    expect(nameOnly).not.toContain("/dashboard/repo/");
+  });
+
+  it("expands a piped wiki alias and trims the target path", async () => {
+    const html = await markdownToHtml({ content: "[[  Getting Started  |Docs]]" });
+
+    expect(html).toContain("group:Getting%20Started");
+    expect(html).toContain(">Docs</a>");
+    expect(html).not.toContain("%20%20");
+  });
+
+  // breaks when: the raw-code decorator stops preserving a mermaid fence body.
+  it("keeps the raw source of a mermaid fence for the client renderer", async () => {
+    const html = await markdownToHtml({ content: "```mermaid\ngraph TD;\n  A-->B\n```" });
+
+    expect(html).toContain('data-raw="graph TD;\n  A-->B\n"');
+    expect(html).toContain("language-mermaid-raw");
+  });
+
+  it("decorates an empty mermaid fence with an empty raw payload", async () => {
+    const html = await markdownToHtml({ content: "```mermaid\n```" });
+
+    expect(html).toContain('data-raw=""');
+    expect(html).toContain("language-mermaid-raw");
+  });
+
+  // breaks when: pre/code detection widens to every element or to every code block.
+  it("only decorates code areas that live inside a pre element", async () => {
+    const html = await markdownToHtml({
+      content: '<div><code class="language-mermaid">x</code></div>\n\n<pre>hello</pre>',
+    });
+
+    expect(html).not.toContain("data-raw");
+    expect(html).toContain('class="language-mermaid"');
+    expect(html).not.toContain("language-mermaid-raw");
+  });
+
+  // breaks when: the mermaid class test drops to exact equality, fails on prefixes,
+  // requires every class to match, or matches every class via startsWith("").
+  it("recognizes exact, prefixed and multi-class mermaid fences", async () => {
+    const prefixed = await markdownToHtml({ content: "```mermaid-extra\nx\n```" });
+    const multiClass = await markdownToHtml({
+      content: '<pre><code class="language-mermaid foo">x</code></pre>',
+    });
+
+    expect(prefixed).toContain("language-mermaid-raw");
+    expect(multiClass).toContain("language-mermaid-raw");
+  });
+
+  it("leaves ordinary code fences highlighted", async () => {
+    const markdown = await markdownToHtml({ content: "```js\nconst a = 1;\n```" });
+    const raw = await markdownToHtml({
+      content: '<pre><code class="language-js">node</code></pre>',
+    });
+
+    expect(markdown).toContain('class="shiki');
+    expect(markdown).not.toContain("language-mermaid-raw");
+    expect(raw).not.toContain("language-mermaid-raw");
+  });
+
+  it("renders an empty pre element without crashing", async () => {
+    const html = await markdownToHtml({ content: "<pre></pre>" });
+
+    expect(html).toContain("<pre></pre>");
+  });
+
+  // breaks when: an allowed tag or attribute is removed from the sanitizer schema.
+  it("keeps benign raw tags and the attributes the sanitizer allows", async () => {
+    const html = await markdownToHtml({
+      content: [
+        '<div id="note" class="callout" aria-hidden="true"><span class="label">ok</span></div>',
+        "<pre>p</pre>",
+        "<code>c</code>",
+        "<math><mi>x</mi><mn>1</mn><mo>+</mo><ms>s</ms><mspace></mspace><mtext>t</mtext></math>",
+      ].join("\n\n"),
+    });
+
+    expect(html).toContain('id="user-content-note"');
+    expect(html).toContain('class="callout"');
+    expect(html).toContain('aria-hidden="true"');
+    expect(html).toContain("<span");
+    expect(html).toContain("<pre>p</pre>");
+    expect(html).toContain("<code>c</code>");
+    for (const tag of ["math", "mi", "mn", "mo", "ms", "mspace", "mtext"]) {
+      expect(html).toContain(`<${tag}>`);
+    }
+  });
+
+  // breaks when: the sanitizer stops stripping a dangerous tag, protocol, or event attribute.
+  it("strips event handlers, unsafe protocols and nested script vectors", async () => {
+    const html = await markdownToHtml({
+      content: [
+        "<script>alert(1)</script>",
+        '<iframe src="https://evil.test"></iframe>',
+        "<style>body{display:none}</style>",
+        '<img src="x" onerror="alert(1)" onclick="alert(2)" onload="alert(3)">',
+        '<a href="javascript:alert(1)">a</a>',
+        '<a href="JaVaScRiPt:alert(1)">b</a>',
+        '<a href="javascript&#x3A;alert(1)">c</a>',
+        '<a href="data:text/html,<script>alert(1)</script>">d</a>',
+        '<a href="vbscript:alert(1)">e</a>',
+        "<svg><script>alert(1)</script></svg>",
+        '<a href="https://example.com/safe">ok</a>',
+      ].join("\n\n"),
+    });
+
+    expect(html).not.toMatch(/<script/i);
+    expect(html).not.toMatch(/<iframe/i);
+    expect(html).not.toMatch(/<style/i);
+    expect(html).not.toMatch(/\son[a-z]+\s*=/i);
+    expect(html).not.toMatch(/javascript:/i);
+    expect(html).not.toMatch(/vbscript:/i);
+    expect(html).not.toMatch(/data:text\/html/i);
+    expect(html).toContain('src="x"');
+    expect(html).toContain('href="https://example.com/safe"');
+  });
+
+  it("appends the heading anchor after the text with the hover-link controls", async () => {
+    const html = await markdownToHtml({ content: "## Hello World" });
+
+    expect(html).toContain('<h2 id="hello-world">Hello World<a ');
+    expect(html).toContain('<span class="hover-link ml-2 opacity-30 text-sm select-none">#</span>');
+  });
+
+  it("marks external links nofollow noopener noreferrer and leaves relative links alone", async () => {
+    const html = await markdownToHtml({
+      content: "[docs](https://example.com/page)\n\n[local](/dashboard)",
+    });
+
+    expect(html).toContain(
+      '<a href="https://example.com/page" rel="nofollow noopener noreferrer" target="_blank">docs</a>',
+    );
+    expect(html).toContain('<a href="/dashboard">local</a>');
+  });
+
+  // breaks when: the table-of-contents heading list or its tight list rendering changes.
+  it("builds a tight table of contents under a recognized heading", async () => {
+    const html = await markdownToHtml({
+      content: "## содержание\n\n## Alpha\n\ntext\n",
+    });
+
+    expect(html).toContain('<li><a href="#alpha">Alpha</a></li>');
+  });
+
+  it("highlights a fence without a language as plaintext", async () => {
+    const html = await markdownToHtml({ content: "```\nplain text\n```" });
+
+    expect(html).toContain('class="shiki');
+    expect(html).toContain("<span>plain text</span>");
+  });
+
+  it("applies highlight, diff and focus notation transformers", async () => {
+    const html = await markdownToHtml({
+      content:
+        "```ts\n// [!code highlight]\nconst a = 1;\n// [!code ++]\nconst b = 2;\n// [!code focus]\n```",
+    });
+
+    expect(html).toContain("has-highlighted");
+    expect(html).toContain("has-diff");
+    expect(html).toContain("has-focused");
+    expect(html).toContain('class="line highlighted"');
+    expect(html).toContain('class="line diff add"');
+  });
 });
