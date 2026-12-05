@@ -814,24 +814,25 @@ Decision recorded: stay on **jsdom**. A happy-dom migration was evaluated and re
 savings, high churn in the hand-stubbed observers/media/canvas/location behaviour); browser truth stays
 with Playwright, not a different unit environment.
 
-## Where we are — 2026-12-05 (end of wave)
+## Where we are — 2026-12-05 (client hooks)
 
-Unit **456 files / 6496 tests**, coverage **95.17 / 92.83**, integration **41 / 245**, `validate` **7/7**,
-ledger **233 rows**.
+Unit **466 files / 6562 tests**, coverage **95.98 / 93.26**, integration **41 / 245**, `validate` **7/7**,
+ledger **242 rows**.
 
-Campaigns after triage: `markdown-to-html` 39.53 -> **88.37**, `semantics` 62.23 -> **94.32**,
-`api-error` 63.28 -> **87.76**, `edge-builder` 74.82 -> **87.77**, `rewrite` 82.67 -> **85.26**.
-Earlier in the wave: `cipher` 92.52, `realtime` 90.63, `entitlements` 90.32, `analysis.mapper` 87.06,
-`ai-result-normalize` 84.56.
+**Client hooks that were at 0%** now have tests and campaigns: `use-repo-actions` **100%** (34 mutants),
+`use-repo-branch` **100%**, `use-repo-tree-data` **100%**, `use-repo-params` **100%**, `use-node-context`
+**100%**, `use-map-commands` 96.88%, `use-appearance-sync` 95.35%, the two hotkey hooks 90.91 / 90.00.
+Five survivors, three verdicts: the map selection mutant is covered (probe turns two tests red); the
+appearance `clearTimeout` cleanup is equivalent (changing `preferences` re-runs the effect, whose cleanup
+clears the timer — probed green); the two `enableOnFormTags: false` mutants are option passing consumed by
+react-hotkeys-hook, so a jsdom test would be testing the dependency.
 
-The sanitiser's remaining survivors are the `span`/`div`/`code`/`pre` entries that rehype-sanitize already
-allows by default (removing them is a no-op) plus the TOC flag and the heading-anchor literals; disabling
-mermaid detection turns four tests red, so the dangerous paths are covered.
+**`rewrite` survivors probed** (the caveat from the previous wave is closed): `isPlainRecord`'s guards are
+unreachable from both call sites (one requires `node.type === "object"`, the other returns on `raw == null`
+first), arrays are rejected by the prototype check either way, the string value check is implied by the
+node type, and disabling the `orderBy` guard turns the suite red. No unencrypted write path exists.
 
-**Open caveat:** the 41 remaining `rewrite` survivors (filter-shape conditionals and nested-path guards)
-were classified by inspection, not individually probed. That file is the one place where a missed
-encryption path would be a security defect, so the next pass there must probe each cluster.
-
-**Process notes:** two subagents died with ECONNRESET after writing tests but before `type-check`; their
-fixtures had incomplete `RouteInventory`/`EntrypointRef` types, which broke `validate` until fixed. Five
-junk `apps/web/coverage-*` directories from an earlier dead run were also removed.
+**Process:** subagents kept dying with ECONNRESET after writing files but before `type-check`; the work
+survived, the typed fixtures and lint had to be fixed by hand. Three of my own attempts at new cases were
+wrong (the map contract focuses the whole map when nothing is selected; the hotkey form-tag test fought
+the provider wiring) and were dropped rather than kept as decoration.

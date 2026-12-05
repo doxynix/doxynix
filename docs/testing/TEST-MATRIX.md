@@ -49,7 +49,12 @@ Generated 2026-12-05 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/entities/repo/model/repo-workspace-navigation.test.ts` | `apps/web/src/entities/repo/model/repo-workspace-navigation.ts` | 10 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/entities/repo/model/stat-delta.test.ts` | `apps/web/src/entities/repo/model/stat-delta.ts` | 4 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/entities/repo/model/todo-markers.test.ts` | `apps/web/src/entities/repo/model/todo-markers.ts` | 12 | 100.0% | 88.9% | N/A (not run) | N/A
+| `apps/web/src/entities/repo/model/use-node-context.test.ts` | `apps/web/src/entities/repo/model/use-node-context.ts` | 5 | 100.0% | 100.0% | 2 / 0 / 0 | 2 total
+| `apps/web/src/entities/repo/model/use-repo-actions.test.ts` | `apps/web/src/entities/repo/model/use-repo-actions.ts` | 8 | 100.0% | 100.0% | 34 / 0 / 0 | 34 total
+| `apps/web/src/entities/repo/model/use-repo-branch.test.ts` | `apps/web/src/entities/repo/model/use-repo-branch.ts` | 7 | 100.0% | 100.0% | 8 / 0 / 0 | 8 total
+| `apps/web/src/entities/repo/model/use-repo-params.test.ts` | `apps/web/src/entities/repo/model/use-repo-params.ts` | 7 | 100.0% | 100.0% | 11 / 0 / 0 | 11 total
 | `apps/web/src/entities/repo/model/use-repo-selection.test.ts` | `apps/web/src/entities/repo/model/use-repo-selection.ts` | 16 | 100.0% | 100.0% | 47 / 0 / 0 | 47 total
+| `apps/web/src/entities/repo/model/use-repo-tree-data.test.ts` | `apps/web/src/entities/repo/model/use-repo-tree-data.ts` | 9 | 100.0% | 100.0% | 4 / 0 / 0 | 4 total
 | `apps/web/src/features/admin/model/next-role.test.ts` | `apps/web/src/features/admin/model/next-role.ts` | 1 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/features/admin/model/use-admin-user-actions.test.ts` | `apps/web/src/features/admin/model/use-admin-user-actions.ts` | 8 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/features/admin/model/use-banned-email-actions.test.ts` | `apps/web/src/features/admin/model/use-banned-email-actions.ts` | 4 | 100.0% | 100.0% | N/A (not run) | N/A
@@ -74,6 +79,7 @@ Generated 2026-12-05 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/features/repo-map/model/match-repo-map-nodes.test.ts` | `apps/web/src/features/repo-map/model/match-repo-map-nodes.ts` | 9 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/features/repo-map/model/node-connections.test.ts` | `apps/web/src/features/repo-map/model/node-connections.ts` | 11 | 100.0% | 100.0% | 45 / 0 / 0 | 45 total
 | `apps/web/src/features/repo-map/model/repo-map-hover.test.ts` | `apps/web/src/features/repo-map/model/repo-map-hover.ts` | 11 | 96.3% | 96.7% | N/A (not run) | N/A
+| `apps/web/src/features/repo-map/model/use-map-commands.test.ts` | `apps/web/src/features/repo-map/model/use-map-commands.ts` | 7 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/features/repo-map/model/use-map-layout.test.ts` | `apps/web/src/features/repo-map/model/use-map-layout.ts` | 33 | 100.0% | 96.5% | N/A (not run) | N/A
 | `apps/web/src/features/repo-map/model/use-parent-groups.test.ts` | `apps/web/src/features/repo-map/model/use-parent-groups.ts` | 10 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/features/repo-map/model/use-repo-map-hotkeys.test.ts` | `apps/web/src/features/repo-map/model/use-repo-map-hotkeys.ts` | 4 | 56.0% | 70.0% | N/A (not run) | N/A
@@ -88,8 +94,12 @@ Generated 2026-12-05 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/features/repo-setup/model/use-terminal-logs.test.ts` | `apps/web/src/features/repo-setup/model/use-terminal-logs.ts` | 6 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/features/repo/model/file-diff.test.ts` | `apps/web/src/features/repo/model/file-diff.ts` | 4 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/features/settings/model/api-keys/use-api-key-actions.test.ts` | `apps/web/src/features/settings/model/api-keys/use-api-key-actions.ts` | 7 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/features/settings/model/appearance/code-samples.test.ts` | `apps/web/src/features/settings/model/appearance/code-samples.ts` | 4 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/features/settings/model/appearance/use-appearance-sync.test.ts` | `apps/web/src/features/settings/model/appearance/use-appearance-sync.ts` | 6 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/features/settings/model/profile/avatar-utils.test.ts` | `apps/web/src/features/settings/model/profile/avatar-utils.ts` | 16 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/features/settings/model/profile/use-profile-actions.test.ts` | `apps/web/src/features/settings/model/profile/use-profile-actions.ts` | 15 | 97.0% | 75.0% | 94 / 16 / 5 | 117 total
+| `apps/web/src/features/short-links/model/use-short-links-hotkey.test.ts` | `apps/web/src/features/short-links/model/use-short-links-hotkey.ts` | 5 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/features/shortcuts/model/use-shortcuts-hotkey.test.ts` | `apps/web/src/features/shortcuts/model/use-shortcuts-hotkey.ts` | 5 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/features/workspace/model/use-member-actions.test.ts` | `apps/web/src/features/workspace/model/use-member-actions.ts` | 5 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/instrumentation-client.test.ts` | `apps/web/src/instrumentation-client.ts` | 4 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/sentry.edge.config.test.ts` | — | 4 | N/A | N/A | N/A (not run) | N/A
@@ -125,7 +135,7 @@ Generated 2026-12-05 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/core/field-encryption/extension.test.ts` | `apps/web/src/server/core/field-encryption/extension.ts` | 15 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/core/field-encryption/field-encryption.surface.test.ts` | — | 6 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/server/core/field-encryption/keyring.test.ts` | `apps/web/src/server/core/field-encryption/keyring.ts` | 6 | 100.0% | 100.0% | N/A (not run) | N/A
-| `apps/web/src/server/core/field-encryption/rewrite.test.ts` | `apps/web/src/server/core/field-encryption/rewrite.ts` | 66 | 95.8% | 91.5% | N/A (not run) | N/A
+| `apps/web/src/server/core/field-encryption/rewrite.test.ts` | `apps/web/src/server/core/field-encryption/rewrite.ts` | 69 | 95.8% | 91.5% | N/A (not run) | N/A
 | `apps/web/src/server/core/field-encryption/traverse.test.ts` | `apps/web/src/server/core/field-encryption/traverse.ts` | 4 | 96.5% | 95.0% | N/A (not run) | N/A
 | `apps/web/src/server/core/git/clone.test.ts` | `apps/web/src/server/core/git/clone.ts` | 5 | 100.0% | 70.0% | N/A (not run) | N/A
 | `apps/web/src/server/core/git/parse-url.test.ts` | `apps/web/src/server/core/git/parse-url.ts` | 9 | 91.1% | 88.2% | N/A (not run) | N/A
