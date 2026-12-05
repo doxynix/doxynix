@@ -814,26 +814,23 @@ Decision recorded: stay on **jsdom**. A happy-dom migration was evaluated and re
 savings, high churn in the hand-stubbed observers/media/canvas/location behaviour); browser truth stays
 with Playwright, not a different unit environment.
 
-## Where we are — 2026-12-06
+## Where we are — 2026-12-06 (integration depth)
 
-Unit **473 files / 6686 tests**, coverage **96.32 / 93.89**, integration **41 / 245**, `validate` **7/7**,
-ledger **257 rows**.
+Unit **473 files / 6686 tests**, integration **42 files / 281 tests**, coverage **96.32 / 93.89**,
+`validate` **7/7**, ledger **257 rows**.
 
-**Two bugs fixed in `surgical-edit`** (found by the manifest lane, fixed with red proofs):
-an ambiguous anchor silently edited the first occurrence, and an anchor matching a token prefix corrupted the
-rest of the token (`a + b` inside `a + bc` gave `Xc`). Both now return `kind: "none"`; both callers already
-treat that as "match failed" and leave the file untouched. A third, found on the way: the replacement went
-through `String.replace`, so `$&`/`$1` in the replacement expanded — it is spliced now, so the text is literal.
+**Third real bug fixed: a stale `error` on a successful PR-analysis retry.** `updatePRAnalysisStatus` wrote
+`error: data?.error`, which Prisma skips when the field is undefined, so a retry that ended `COMPLETED` kept
+the previous attempt's message; `pr-impact.service` surfaces any stored error as "this analysis failed". The
+status now decides: a transition away from `FAILED` clears the error. Red proof on real Postgres.
 
-**Campaigns:** `graph-navigator` 59.78 -> **85.62** (every weight proven decisive on its own fixture),
-`fix-generator` 72.81 -> **84.65**, `patch-healer` **83.59**, `section-graph-linker` 73.81,
-`surgical-edit` 71.00 (code unchanged since, the survivors are the new helper arms),
-`project-result-overview` 65.12 (26 no-coverage proven unreachable: the 4096 shrink tail cannot run).
+**Integration depth for `analysis.repository`:** 35 cases in `src/tests/integration/analysis-repository.test.ts`
+(+1 for the fix). Tenancy cases always pair a foreign-workspace `null`/`[]` with the owner's positive control;
+ordering and caps are pinned (`createdAt desc` then `riskLevel desc`, `take: 8` / `take: 12`), blank ids are
+filtered before they reach Postgres (`22P02`), and a failed nested connect or a unique collision leaves zero
+extra rows. Finding recorded, not fixed: the four write helpers update by bare `id` with no `workspaceId`
+predicate — safe today because every caller is a trusted task or an owner-checked service, but nothing stops a
+future user-facing caller.
 
-Next:
-1. Survivor triage for `surgical-edit` (69), `graph-navigator` (62), `section-graph-linker` (44),
-   `project-result-overview` (49) and `patch-healer` (21) — mostly literals/regex/window scoring.
-2. `analysis.repository` via integration on real Postgres (unit mocks would assert query shapes, not
-   behaviour).
-3. e2e/visual still blocked: `playwright.config.ts` starts `bun run dev`, which is Doppler-wrapped, and the
-   CLI is denied by this session's policy.
+Next: survivor triage for `surgical-edit`, `graph-navigator`, `section-graph-linker`, `project-result-overview`
+and `patch-healer`; then e2e once Doppler is reachable.

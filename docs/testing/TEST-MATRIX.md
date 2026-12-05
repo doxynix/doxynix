@@ -191,7 +191,7 @@ Generated 2026-12-05 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/modules/analysis/analysis.context.test.ts` | `apps/web/src/server/modules/analysis/analysis.context.ts` | 10 | 100.0% | 87.5% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/analysis.mapper.node-context.test.ts` | — | 5 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/analysis.mapper.test.ts` | `apps/web/src/server/modules/analysis/analysis.mapper.ts` | 46 | 100.0% | 100.0% | N/A (not run) | N/A
-| `apps/web/src/server/modules/analysis/analysis.repository.test.ts` | `apps/web/src/server/modules/analysis/analysis.repository.ts` | 31 | 75.0% | 72.6% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/analysis.repository.test.ts` | `apps/web/src/server/modules/analysis/analysis.repository.ts` | 31 | 75.0% | 68.2% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/analysis.router.test.ts` | `apps/web/src/server/modules/analysis/analysis.router.ts` | 4 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/analysis.schemas.test.ts` | `apps/web/src/server/modules/analysis/analysis.schemas.ts` | 32 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/analysis.utils.test.ts` | `apps/web/src/server/modules/analysis/analysis.utils.ts` | 20 | 99.3% | 89.8% | N/A (not run) | N/A
@@ -495,6 +495,7 @@ unit tests cannot prove, and their coverage is measured through the source files
 | `apps/web/src/tests/integration/admin-user-service.test.ts` | 19 |
 | `apps/web/src/tests/integration/agent-chat-route.test.ts` | 4 |
 | `apps/web/src/tests/integration/analysis-pr-impact.test.ts` | 11 |
+| `apps/web/src/tests/integration/analysis-repository.test.ts` | 36 |
 | `apps/web/src/tests/integration/analysis-save-results.test.ts` | 2 |
 | `apps/web/src/tests/integration/analytics-trends.test.ts` | 4 |
 | `apps/web/src/tests/integration/api-key-pagination.test.ts` | 3 |
