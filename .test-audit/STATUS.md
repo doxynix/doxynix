@@ -814,30 +814,24 @@ Decision recorded: stay on **jsdom**. A happy-dom migration was evaluated and re
 savings, high churn in the hand-stubbed observers/media/canvas/location behaviour); browser truth stays
 with Playwright, not a different unit environment.
 
-## Where we are — 2026-12-05
+## Where we are — 2026-12-05 (end of wave)
 
-Unit **456 files / 6424 tests**, coverage **95.17 / 92.83**, integration **41 / 245**, `validate` **7/7**.
+Unit **456 files / 6496 tests**, coverage **95.17 / 92.83**, integration **41 / 245**, `validate` **7/7**,
+ledger **233 rows**.
 
-**Bug fixed: phantom domain entities.** `normalizeDomainAnalysis` mapped every `core_entities` entry through
-`asRecord`, so a string, `null` or number became `{ name: "CoreEntity", responsibility: "Domain
-responsibility", logic_complexity: "MEDIUM" }` and reached the product as a fake entity. Non-objects are
-now dropped before mapping, matching the other normalizers. Red proof added.
+Campaigns after triage: `markdown-to-html` 39.53 -> **88.37**, `semantics` 62.23 -> **94.32**,
+`api-error` 63.28 -> **87.76**, `edge-builder` 74.82 -> **87.77**, `rewrite` 82.67 -> **85.26**.
+Earlier in the wave: `cipher` 92.52, `realtime` 90.63, `entitlements` 90.32, `analysis.mapper` 87.06,
+`ai-result-normalize` 84.56.
 
-**Coverage added** (all from the per-file reports): `cipher` **100/100**, `api-error` **100/100**,
-`realtime` **100/100**, `entitlements` **100/100**, `rewrite` 95.85/91.53, `markdown-to-html` 100/96.15,
-`analysis.mapper` **100/100**, `ai-result-normalize` **100/100**, `semantics` 96.9/97.0,
-`edge-builder` 96.5/95.3.
+The sanitiser's remaining survivors are the `span`/`div`/`code`/`pre` entries that rehype-sanitize already
+allows by default (removing them is a no-op) plus the TOC flag and the heading-anchor literals; disabling
+mermaid detection turns four tests red, so the dangerous paths are covered.
 
-**Exposed tool:** `getBranches` was built but absent from every profile; it is now part of `github_agent`
-(used by the GitHub-mention reply task), with four cases and a red proof.
+**Open caveat:** the 41 remaining `rewrite` survivors (filter-shape conditionals and nested-path guards)
+were classified by inspection, not individually probed. That file is the one place where a missed
+encryption path would be a security defect, so the next pass there must probe each cluster.
 
-**Housekeeping:** a dead subagent left five `apps/web/coverage-*` directories; Biome started linting their
-HTML/CSS and `validate` failed with 455 errors. Removed; `validate` is green again.
-
-**Parser campaign classified:** `tree-sitter/index.ts` scores 16.37% MSI, but 692 of its 704 survivors are
-literals (314 Regex, 152 StringLiteral, 146 ArrayDeclaration, 80 ObjectLiteral) — the per-language
-registry, not logic. The loader needs a real-or-faithful grammar load, not a bigger mock.
-
-Next: the remaining never-campaigned manifest/logic modules and the client hooks at 0%
-(`use-repo-actions`, `use-repo-branch`, `use-repo-tree-data`, `use-node-context`, `use-repo-params`,
-`use-map-commands`, `use-appearance-sync`), then e2e/visual once Doppler is reachable.
+**Process notes:** two subagents died with ECONNRESET after writing tests but before `type-check`; their
+fixtures had incomplete `RouteInventory`/`EntrypointRef` types, which broke `validate` until fixed. Five
+junk `apps/web/coverage-*` directories from an earlier dead run were also removed.

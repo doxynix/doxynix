@@ -98,7 +98,7 @@ Generated 2026-12-05 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/core/ai/docs-chat.prompt.test.ts` | `apps/web/src/server/core/ai/docs-chat.prompt.ts` | 4 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/core/ai/docs-chat.tool.test.ts` | `apps/web/src/server/core/ai/docs-chat.tool.ts` | 4 | 100.0% | 83.3% | N/A (not run) | N/A
 | `apps/web/src/server/core/ai/schema-mismatch.test.ts` | `apps/web/src/server/core/ai/schema-mismatch.ts` | 2 | 100.0% | 100.0% | N/A (not run) | N/A
-| `apps/web/src/server/core/api-error.test.ts` | `apps/web/src/server/core/api-error.ts` | 38 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/core/api-error.test.ts` | `apps/web/src/server/core/api-error.ts` | 49 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/core/audit-filters.test.ts` | `apps/web/src/server/core/audit-filters.ts` | 8 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/core/audit-operations.test.ts` | `apps/web/src/server/core/audit-operations.ts` | 5 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/core/auth/api-key-scopes.test.ts` | `apps/web/src/server/core/auth/api-key-scopes.ts` | 6 | 100.0% | 100.0% | N/A (not run) | N/A
@@ -125,7 +125,7 @@ Generated 2026-12-05 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/core/field-encryption/extension.test.ts` | `apps/web/src/server/core/field-encryption/extension.ts` | 15 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/core/field-encryption/field-encryption.surface.test.ts` | — | 6 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/server/core/field-encryption/keyring.test.ts` | `apps/web/src/server/core/field-encryption/keyring.ts` | 6 | 100.0% | 100.0% | N/A (not run) | N/A
-| `apps/web/src/server/core/field-encryption/rewrite.test.ts` | `apps/web/src/server/core/field-encryption/rewrite.ts` | 57 | 95.8% | 91.5% | N/A (not run) | N/A
+| `apps/web/src/server/core/field-encryption/rewrite.test.ts` | `apps/web/src/server/core/field-encryption/rewrite.ts` | 66 | 95.8% | 91.5% | N/A (not run) | N/A
 | `apps/web/src/server/core/field-encryption/traverse.test.ts` | `apps/web/src/server/core/field-encryption/traverse.ts` | 4 | 96.5% | 95.0% | N/A (not run) | N/A
 | `apps/web/src/server/core/git/clone.test.ts` | `apps/web/src/server/core/git/clone.ts` | 5 | 100.0% | 70.0% | N/A (not run) | N/A
 | `apps/web/src/server/core/git/parse-url.test.ts` | `apps/web/src/server/core/git/parse-url.ts` | 9 | 91.1% | 88.2% | N/A (not run) | N/A
@@ -256,7 +256,7 @@ Generated 2026-12-05 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/modules/analysis/logic/doc-section-matcher.test.ts` | `apps/web/src/server/modules/analysis/logic/doc-section-matcher.ts` | 15 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/document-file-preview.test.ts` | `apps/web/src/server/modules/analysis/logic/document-file-preview.ts` | 12 | 100.0% | 91.7% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/document-surgical-edit.test.ts` | `apps/web/src/server/modules/analysis/logic/document-surgical-edit.ts` | 5 | 85.7% | 75.0% | N/A (not run) | N/A
-| `apps/web/src/server/modules/analysis/logic/edge-builder.test.ts` | `apps/web/src/server/modules/analysis/logic/edge-builder.ts` | 19 | 96.4% | 95.3% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/logic/edge-builder.test.ts` | `apps/web/src/server/modules/analysis/logic/edge-builder.ts` | 29 | 96.4% | 95.3% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/fix-generator.test.ts` | `apps/web/src/server/modules/analysis/logic/fix-generator.ts` | 20 | 94.8% | 81.6% | 161 / 58 / 7 | 228 total
 | `apps/web/src/server/modules/analysis/logic/git-diff-parser.test.ts` | `apps/web/src/server/modules/analysis/logic/git-diff-parser.ts` | 3 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/graph-navigator.test.ts` | `apps/web/src/server/modules/analysis/logic/graph-navigator.ts` | 13 | 91.5% | 78.6% | N/A (not run) | N/A
@@ -278,7 +278,7 @@ Generated 2026-12-05 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/modules/analysis/logic/repo-file-action-state.test.ts` | `apps/web/src/server/modules/analysis/logic/repo-file-action-state.ts` | 6 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/repo-file-scanner.test.ts` | `apps/web/src/server/modules/analysis/logic/repo-file-scanner.ts` | 22 | 97.0% | 90.9% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/section-graph-linker.test.ts` | `apps/web/src/server/modules/analysis/logic/section-graph-linker.ts` | 8 | 96.4% | 87.9% | N/A (not run) | N/A
-| `apps/web/src/server/modules/analysis/logic/semantics.test.ts` | `apps/web/src/server/modules/analysis/logic/semantics.ts` | 48 | 96.8% | 97.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/logic/semantics.test.ts` | `apps/web/src/server/modules/analysis/logic/semantics.ts` | 75 | 96.8% | 97.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/signals.test.ts` | `apps/web/src/server/modules/analysis/logic/signals.ts` | 3 | 94.9% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/structure-context.test.ts` | `apps/web/src/server/modules/analysis/logic/structure-context.ts` | 19 | 98.5% | 97.0% | 195 / 48 / 4 | 247 total
 | `apps/web/src/server/modules/analysis/logic/structure-shared.test.ts` | `apps/web/src/server/modules/analysis/logic/structure-shared.ts` | 8 | 95.5% | 91.7% | N/A (not run) | N/A
@@ -291,7 +291,7 @@ Generated 2026-12-05 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/modules/analysis/services/document-materialization.test.ts` | `apps/web/src/server/modules/analysis/services/document-materialization.ts` | 3 | 88.2% | 85.7% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/services/file-actions.service.test.ts` | `apps/web/src/server/modules/analysis/services/file-actions.service.ts` | 10 | 100.0% | 100.0% | 35 / 0 / 0 | 35 total
 | `apps/web/src/server/modules/analysis/services/fixes.service.test.ts` | `apps/web/src/server/modules/analysis/services/fixes.service.ts` | 25 | 100.0% | 100.0% | 139 / 1 / 0 | 142 total
-| `apps/web/src/server/modules/analysis/services/markdown-to-html.test.ts` | `apps/web/src/server/modules/analysis/services/markdown-to-html.ts` | 10 | 100.0% | 96.2% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/services/markdown-to-html.test.ts` | `apps/web/src/server/modules/analysis/services/markdown-to-html.ts` | 25 | 100.0% | 96.2% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/services/pr-comments.service.test.ts` | `apps/web/src/server/modules/analysis/services/pr-comments.service.ts` | 21 | 100.0% | 100.0% | 149 / 0 / 0 | 149 total
 | `apps/web/src/server/modules/analysis/services/pr-impact.service.test.ts` | `apps/web/src/server/modules/analysis/services/pr-impact.service.ts` | 22 | 100.0% | 100.0% | 93 / 2 / 0 | 95 total
 | `apps/web/src/server/modules/analysis/services/staging.service.test.ts` | `apps/web/src/server/modules/analysis/services/staging.service.ts` | 12 | 100.0% | 100.0% | 6 / 7 / 33 | 46 total
