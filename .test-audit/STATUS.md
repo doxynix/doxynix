@@ -814,24 +814,26 @@ Decision recorded: stay on **jsdom**. A happy-dom migration was evaluated and re
 savings, high churn in the hand-stubbed observers/media/canvas/location behaviour); browser truth stays
 with Playwright, not a different unit environment.
 
-## Where we are — 2026-12-05 (docs, routes, remaining manifest)
+## Where we are — 2026-12-06
 
-Unit **473 files / 6612 tests**, coverage **96.26 / 93.71**, integration **41 / 245**, `validate` **7/7**,
-ledger **251 rows**.
+Unit **473 files / 6686 tests**, coverage **96.32 / 93.89**, integration **41 / 245**, `validate` **7/7**,
+ledger **257 rows**.
 
-Coverage added: `differential-analyzer` **100/100** (28 cases), `graph-navigator` 99.4/93.8,
-`fix-generator` 95.2/89.8, `docs-source` 100, `docs-llms` 100, both `llms.txt` routes (body, content type,
-cache header, empty source, missing file), `repo.fetchers` 100 (the `notFound()` path and `cache()`
-memoisation), `webhooks/stripe` (raw body, signature header, 400 on a bad signature) plus a runtime pin.
+**Two bugs fixed in `surgical-edit`** (found by the manifest lane, fixed with red proofs):
+an ambiguous anchor silently edited the first occurrence, and an anchor matching a token prefix corrupted the
+rest of the token (`a + b` inside `a + bc` gave `Xc`). Both now return `kind: "none"`; both callers already
+treat that as "match failed" and leave the file untouched. A third, found on the way: the replacement went
+through `String.replace`, so `$&`/`$1` in the replacement expanded — it is spliced now, so the text is literal.
 
-Campaigns: `docs-source` **100%**, `docs-llms` **100%**, `repo-fetchers` **100%**, `differential-analyzer`
-84.67, `fix-generator` 72.81, `graph-navigator` **59.78**, llms routes 80 each (the survivor is
-`dynamic = "force-static"`, a build-time config), stripe route 33.33 (runtime pinned; the `scope` option is
-consumed inside `withApiHandler` and not observable from the route).
+**Campaigns:** `graph-navigator` 59.78 -> **85.62** (every weight proven decisive on its own fixture),
+`fix-generator` 72.81 -> **84.65**, `patch-healer` **83.59**, `section-graph-linker` 73.81,
+`surgical-edit` 71.00 (code unchanged since, the survivors are the new helper arms),
+`project-result-overview` 65.12 (26 no-coverage proven unreachable: the 4096 shrink tail cannot run).
 
-**Not a bug:** the llms routes have no try/catch, so a generator failure does not produce the shared error
-shape — but both declare `force-static`, so the failure is a build error, which is the right signal.
-
-Next: an ordering pass on `graph-navigator`'s scoring table (the 15-mutant cluster at line 234) and the
-`fix-generator`/`differential-analyzer` weight survivors, then the remaining never-campaigned manifest
-modules (`project-result-overview`, `section-graph-linker`, `surgical-edit`, `patch-healer`).
+Next:
+1. Survivor triage for `surgical-edit` (69), `graph-navigator` (62), `section-graph-linker` (44),
+   `project-result-overview` (49) and `patch-healer` (21) — mostly literals/regex/window scoring.
+2. `analysis.repository` via integration on real Postgres (unit mocks would assert query shapes, not
+   behaviour).
+3. e2e/visual still blocked: `playwright.config.ts` starts `bun run dev`, which is Doppler-wrapped, and the
+   CLI is denied by this session's policy.
