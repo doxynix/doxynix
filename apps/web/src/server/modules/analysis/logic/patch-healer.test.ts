@@ -80,6 +80,22 @@ describe("getCommentableLinesFromPatch", () => {
   it("parses a hunk header without line counts", () => {
     expect([...getCommentableLinesFromPatch("@@ -1 +7 @@\n+x")]).toEqual([7]);
   });
+
+  it("ignores +++ and --- lines that appear after a hunk header", () => {
+    const malformed = [
+      "@@ -1,2 +1,2 @@",
+      " context",
+      "+++ not a file header",
+      "--- not a file header",
+      "+added",
+    ].join("\n");
+
+    expect([...getCommentableLinesFromPatch(malformed)]).toEqual([1, 2]);
+  });
+
+  it("ignores a malformed hunk header and its body", () => {
+    expect([...getCommentableLinesFromPatch("@@ not a hunk @@\n+ignored")]).toEqual([]);
+  });
 });
 
 describe("buildLineMappingFromPatch", () => {
@@ -152,6 +168,10 @@ describe("healFindingLine", () => {
     const map = new Map([["const total = computeTotal(items);", 5]]);
 
     expect(healFindingLine(map, "const total = computeTotal(item);", 1)).toBe(1);
+  });
+
+  it("resolves a snippet that is a fragment of a mapped added line", () => {
+    expect(healFindingLine(buildLineMappingFromPatch(PATCH), "added = 3", 999)).toBe(11);
   });
 });
 
@@ -238,5 +258,18 @@ describe("healAndPartitionFindings", () => {
 
     expect(result.commentable).toEqual([]);
     expect(result.findings).toEqual([]);
+  });
+
+  it("re-healing an already-corrected finding is idempotent", () => {
+    const findings = [makeFinding({ codeSnippet: "const added = 3;", line: 999 })];
+    const changedFiles = [{ filename: "src/app.ts", patch: PATCH }];
+
+    const first = healAndPartitionFindings({ changedFiles, findings });
+    const second = healAndPartitionFindings({ changedFiles, findings });
+
+    expect(only(first.findings).line).toBe(11);
+    expect(only(second.findings).line).toBe(11);
+    expect(second.commentable).toHaveLength(1);
+    expect(second.findings).toBe(findings);
   });
 });

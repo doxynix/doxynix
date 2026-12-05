@@ -447,6 +447,271 @@ const token = "safe";
   });
 });
 
+describe("FixService.createFixFromAnalysis patch shape", () => {
+  const findings: FindingForFix[] = [{ file: "src/a.ts", line: 1, type: "security" }];
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.getActiveModels.mockResolvedValue({ FALLBACK: [], POWERFUL: ["model-a"] });
+    mocks.buildCodeFixerSystemPrompt.mockReturnValue("SYSTEM PROMPT");
+    mocks.buildCodeFixerUserPrompt.mockReturnValue("USER PROMPT");
+  });
+
+  it("emits the exact unified diff for a single-line replacement", async () => {
+    const fileContents = { "src/a.ts": 'const token = "secret";' };
+    mocks.callWithFallback.mockResolvedValue(`<file path="src/a.ts">
+<<<<<<< SEARCH
+const token = "secret";
+=======
+const token = process.env.TOKEN;
+>>>>>>> REPLACE
+</file>`);
+
+    const result = await new FixService().createFixFromAnalysis({
+      fileContents,
+      findings,
+      repoContext: { language: "English" },
+      repoId: "repo-1",
+    });
+
+    expect(result.diffs).toEqual([
+      {
+        additions: 1,
+        deletions: 1,
+        filePath: "src/a.ts",
+        patch:
+          "Index: src/a.ts\n" +
+          "===================================================================\n" +
+          "--- src/a.ts\tOriginal\n" +
+          "+++ src/a.ts\tAI Fixed\n" +
+          "@@ -1,1 +1,1 @@\n" +
+          '-const token = "secret";\n' +
+          "\\ No newline at end of file\n" +
+          "+const token = process.env.TOKEN;\n" +
+          "\\ No newline at end of file\n",
+      },
+    ]);
+  });
+
+  it("counts every added and removed line in a multi-line hunk", async () => {
+    const fileContents = { "src/a.ts": "a\nb\nc\nd" };
+    mocks.callWithFallback.mockResolvedValue(`<file path="src/a.ts">
+<<<<<<< SEARCH
+a
+b
+c
+d
+=======
+a
+B
+c
+D
+>>>>>>> REPLACE
+</file>`);
+
+    const result = await new FixService().createFixFromAnalysis({
+      fileContents,
+      findings,
+      repoContext: { language: "English" },
+      repoId: "repo-1",
+    });
+
+    expect(result.diffs).toEqual([
+      {
+        additions: 2,
+        deletions: 2,
+        filePath: "src/a.ts",
+        patch:
+          "Index: src/a.ts\n" +
+          "===================================================================\n" +
+          "--- src/a.ts\tOriginal\n" +
+          "+++ src/a.ts\tAI Fixed\n" +
+          "@@ -1,4 +1,4 @@\n" +
+          " a\n" +
+          "-b\n" +
+          "+B\n" +
+          " c\n" +
+          "-d\n" +
+          "\\ No newline at end of file\n" +
+          "+D\n" +
+          "\\ No newline at end of file\n",
+      },
+    ]);
+  });
+});
+
+describe("FixService.applySearchReplace logging", () => {
+  const fuzzyOriginal =
+    "function calculateTotal(items) {\n    return items.reduce((sum, item) => sum + prize, 0);\n}";
+  const fileContents = { "src/a.ts": fuzzyOriginal };
+  const findings: FindingForFix[] = [{ file: "src/a.ts", line: 1, type: "security" }];
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.getActiveModels.mockResolvedValue({ FALLBACK: [], POWERFUL: ["model-a"] });
+    mocks.buildCodeFixerSystemPrompt.mockReturnValue("SYSTEM PROMPT");
+    mocks.buildCodeFixerUserPrompt.mockReturnValue("USER PROMPT");
+  });
+
+  it("reports a fuzzy match with a similarity percentage on the 0-100 scale", async () => {
+    mocks.callWithFallback.mockResolvedValue(`<file path="src/a.ts">
+<<<<<<< SEARCH
+function calculateTotal(items) {
+    return items.reduce((sum, item) => sum + price, 0);
+=======
+function calculateTotal(items) {
+    return items.reduce((sum, item) => sum + price, 0) + 1;
+>>>>>>> REPLACE
+</file>`);
+
+    await new FixService().createFixFromAnalysis({
+      fileContents,
+      findings,
+      repoContext: { language: "English" },
+      repoId: "repo-1",
+    });
+
+    expect(mocks.appLogger.info).toHaveBeenCalledWith(
+      expect.objectContaining({
+        filePath: "src/a.ts",
+        msg: expect.stringMatching(
+          /^Fuzzy search-replace applied successfully \(similarity score: [1-9]\d*%\)$/,
+        ),
+      }),
+    );
+  });
+
+  it("does not report a fuzzy or failed match for an exact replacement", async () => {
+    mocks.callWithFallback.mockResolvedValue(`<file path="src/a.ts">
+<<<<<<< SEARCH
+    return items.reduce((sum, item) => sum + prize, 0);
+=======
+    return items.reduce((sum, item) => sum + prize, 1);
+>>>>>>> REPLACE
+</file>`);
+
+    await new FixService().createFixFromAnalysis({
+      fileContents,
+      findings,
+      repoContext: { language: "English" },
+      repoId: "repo-1",
+    });
+
+    expect(mocks.appLogger.info).not.toHaveBeenCalledWith(
+      expect.objectContaining({ msg: expect.stringContaining("Fuzzy") }),
+    );
+    expect(mocks.appLogger.error).not.toHaveBeenCalledWith(
+      expect.objectContaining({ msg: expect.stringContaining("Surgical block match failed") }),
+    );
+  });
+
+  it("logs the failed search block truncated to 250 characters", async () => {
+    const missing = `const missing = "${"x".repeat(300)}";`;
+    mocks.callWithFallback.mockResolvedValue(`<file path="src/a.ts">
+<<<<<<< SEARCH
+${missing}
+=======
+const present = true;
+>>>>>>> REPLACE
+</file>`);
+
+    await expect(
+      new FixService().createFixFromAnalysis({
+        fileContents,
+        findings,
+        repoContext: { language: "English" },
+        repoId: "repo-1",
+      }),
+    ).rejects.toThrow("AI failed to generate any fixed file content");
+
+    const failure = mocks.appLogger.error.mock.calls
+      .map((args) => args[0])
+      .find(
+        (entry) =>
+          entry.msg === "Surgical block match failed. Search content did not match any section.",
+      );
+    expect(failure).toMatchObject({ filePath: "src/a.ts" });
+    expect(failure?.failedSearchBlock).toHaveLength(250);
+  });
+});
+
+describe("FixService.createFixFromAnalysis file tag parsing", () => {
+  const fileContents = { "src/a.ts": 'const token = "secret";' };
+  const findings: FindingForFix[] = [{ file: "src/a.ts", line: 1, type: "security" }];
+  const replacementBlock = `<<<<<<< SEARCH
+const token = "secret";
+=======
+const token = "safe";
+>>>>>>> REPLACE`;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.getActiveModels.mockResolvedValue({ FALLBACK: [], POWERFUL: ["model-a"] });
+    mocks.buildCodeFixerSystemPrompt.mockReturnValue("SYSTEM PROMPT");
+    mocks.buildCodeFixerUserPrompt.mockReturnValue("USER PROMPT");
+  });
+
+  it("trims whitespace around the file path before lookup", async () => {
+    mocks.callWithFallback.mockResolvedValue(`<file path=" src/a.ts ">
+${replacementBlock}
+</file>`);
+
+    const result = await new FixService().createFixFromAnalysis({
+      fileContents,
+      findings,
+      repoContext: { language: "English" },
+      repoId: "repo-1",
+    });
+
+    expect(result.fixedFiles).toEqual([
+      { filePath: "src/a.ts", newContent: 'const token = "safe";' },
+    ]);
+  });
+
+  it.each([
+    ["a missing space after file", `<filepath="src/a.ts">${replacementBlock}</file>`],
+    ["a non-space before the equals sign", `<file pathX="src/a.ts">${replacementBlock}</file>`],
+    [
+      "text between the equals sign and quote",
+      `<file path=tag"src/a.ts">${replacementBlock}</file>`,
+    ],
+    [
+      "text between the path quote and closing bracket",
+      `<file path="src/a.ts"tag>${replacementBlock}</file>`,
+    ],
+  ])("ignores a file tag with %s", async (_label, response) => {
+    mocks.callWithFallback.mockResolvedValue(response);
+
+    await expect(
+      new FixService().createFixFromAnalysis({
+        fileContents,
+        findings,
+        repoContext: { language: "English" },
+        repoId: "repo-1",
+      }),
+    ).rejects.toThrow("AI failed to generate any fixed file content");
+  });
+
+  it("ignores a search fence with fewer than seven markers", async () => {
+    mocks.callWithFallback.mockResolvedValue(`<file path="src/a.ts">
+< SEARCH
+const token = "secret";
+=======
+const token = "safe";
+>>>>>>> REPLACE
+</file>`);
+
+    await expect(
+      new FixService().createFixFromAnalysis({
+        fileContents,
+        findings,
+        repoContext: { language: "English" },
+        repoId: "repo-1",
+      }),
+    ).rejects.toThrow("AI failed to generate any fixed file content");
+  });
+});
+
 describe("FixService.applyFix", () => {
   const fixedFiles = [
     { filePath: "src/a.ts", newContent: "const token = process.env.TOKEN;" },
@@ -500,6 +765,19 @@ describe("FixService.applyFix", () => {
     expect(result).toEqual({
       prNumber: 7,
       prUrl: "https://github.com/acme/doxynix/pull/7",
+    });
+    expect(mocks.appLogger.info).toHaveBeenCalledWith({
+      branch: input.branch,
+      fixId: "fix-1",
+      msg: "fix_applying",
+      repoId: "repo-1",
+    });
+    expect(mocks.appLogger.info).toHaveBeenCalledWith({
+      branch: input.branch,
+      fixId: "fix-1",
+      msg: "fix_applied",
+      prNumber: 7,
+      repoId: "repo-1",
     });
   });
 

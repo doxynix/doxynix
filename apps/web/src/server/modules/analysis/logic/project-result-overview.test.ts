@@ -196,4 +196,127 @@ describe("projectResultOverview", () => {
     expect(parsed.stack).toHaveLength(11);
     expect(parsed.stack.at(-1)).toBe("stack-10");
   });
+
+  it("coerces numeric and boolean text fields into bounded strings", () => {
+    const parsed = JSON.parse(
+      projectResultOverview({
+        findings: [{ description: true, evidence: [{ path: 404 }], risk: 7, title: 42 }],
+      }),
+    ) as {
+      topFindings: Array<{
+        description: string;
+        file: null | string;
+        risk: null | string;
+        title: string;
+      }>;
+    };
+
+    expect(parsed.topFindings).toStrictEqual([
+      { description: "true", file: "404", risk: "7", title: "42" },
+    ]);
+  });
+
+  it("resolves each finding field through its documented fallback", () => {
+    const parsed = JSON.parse(
+      projectResultOverview({
+        findings: [
+          {
+            evidence: [{ path: "src/a.ts" }],
+            severity: "LOW",
+            summary: "from summary",
+            title: "t1",
+          },
+          { file: "src/b.ts", severity: "HIGH", title: "t2", whyItMatters: "matters" },
+          { description: "explicit", file: "src/c.ts", risk: "CRITICAL" },
+          { file: "src/d.ts", severity: "LOW", title: "only title" },
+        ],
+      }),
+    ) as {
+      topFindings: Array<{
+        description: string;
+        file: null | string;
+        risk: null | string;
+        title: string;
+      }>;
+    };
+
+    expect(parsed.topFindings).toStrictEqual([
+      { description: "from summary", file: "src/a.ts", risk: "LOW", title: "t1" },
+      { description: "matters", file: "src/b.ts", risk: "HIGH", title: "t2" },
+      { description: "explicit", file: "src/c.ts", risk: "CRITICAL", title: "" },
+      { description: "", file: "src/d.ts", risk: "LOW", title: "only title" },
+    ]);
+  });
+
+  it("zeroes every collection when the payload omitted them", () => {
+    const parsed = JSON.parse(projectResultOverview({ complexityScore: 12 })) as {
+      counts: Record<string, number>;
+      mainBottlenecks: string[];
+      mostComplexFiles: string[];
+      scores: Record<string, null | number>;
+      stack: string[];
+      topFindings: unknown[];
+      topVulnerabilities: unknown[];
+    };
+
+    expect(parsed.counts).toStrictEqual({
+      findings: 0,
+      mostComplexFiles: 0,
+      repositoryFacts: 0,
+      vulnerabilities: 0,
+    });
+    expect(parsed.scores).toStrictEqual({
+      complexityScore: 12,
+      onboardingScore: null,
+      securityScore: null,
+      techDebtScore: null,
+    });
+    expect(parsed.mainBottlenecks).toEqual([]);
+    expect(parsed.mostComplexFiles).toEqual([]);
+    expect(parsed.stack).toEqual([]);
+    expect(parsed.topFindings).toEqual([]);
+    expect(parsed.topVulnerabilities).toEqual([]);
+  });
+
+  it("returns a zeroed overview for an analysis with no findings, facts or vulnerabilities", () => {
+    const parsed = JSON.parse(
+      projectResultOverview({ findings: [], repository_facts: [], vulnerabilities: [] }),
+    ) as { counts: Record<string, number>; topFindings: unknown[]; topVulnerabilities: unknown[] };
+
+    expect(parsed.counts).toStrictEqual({
+      findings: 0,
+      mostComplexFiles: 0,
+      repositoryFacts: 0,
+      vulnerabilities: 0,
+    });
+    expect(parsed.topFindings).toEqual([]);
+    expect(parsed.topVulnerabilities).toEqual([]);
+  });
+
+  it("reads every score from the nested scores object and drops non-finite values", () => {
+    const nested = JSON.parse(
+      projectResultOverview({
+        findings: [],
+        scores: { complexityScore: 11, onboardingScore: 22, securityScore: 33, techDebtScore: 44 },
+      }),
+    ) as { scores: Record<string, null | number> };
+
+    expect(nested.scores).toStrictEqual({
+      complexityScore: 11,
+      onboardingScore: 22,
+      securityScore: 33,
+      techDebtScore: 44,
+    });
+
+    const nonFinite = JSON.parse(
+      projectResultOverview({
+        complexityScore: Number.POSITIVE_INFINITY,
+        findings: [],
+        onboardingScore: Number.NaN,
+      }),
+    ) as { scores: Record<string, null | number> };
+
+    expect(nonFinite.scores.complexityScore).toBeNull();
+    expect(nonFinite.scores.onboardingScore).toBeNull();
+  });
 });
