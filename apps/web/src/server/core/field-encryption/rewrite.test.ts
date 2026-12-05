@@ -195,6 +195,12 @@ describe("encryptOnWrite", () => {
     expect(encryptOnWrite(args, "Repo", parsedKey)).toEqual(args);
   });
 
+  it("leaves non-encrypted fields on a model that has encrypted fields untouched", () => {
+    const args = { data: { name: "Karen" }, where: { id: "user-1" } };
+
+    expect(encryptOnWrite(args, "User", parsedKey)).toEqual(args);
+  });
+
   it("encrypts an encrypted field reached through a nested relation write", () => {
     // `Account` has no encrypted fields of its own, but `User` does, so the walk must follow `data.accounts.create`.
     const out = encryptOnWrite(
@@ -254,6 +260,12 @@ describe("encryptOnWrite", () => {
 
   it("does not treat a filter wrapper outside a where/connect/cursor clause as a filter", () => {
     const args = { data: { email: { equals: "user@example.com" } } };
+
+    expect(encryptOnWrite(args, "User", parsedKey)).toEqual(args);
+  });
+
+  it("leaves a filter-shaped object outside a filter clause alone even for an unsupported operator", () => {
+    const args = { data: { email: { contains: "user" } } };
 
     expect(encryptOnWrite(args, "User", parsedKey)).toEqual(args);
   });
@@ -433,9 +445,18 @@ describe("encryptOnWrite hashed filters", () => {
     }
   });
 
+  it("names the filter operators a hash column can answer", () => {
+    const error = thrown(() =>
+      encryptOnWrite({ where: { email: { contains: "x" } } }, "User", parsedKey),
+    );
+
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toContain("Supported: equals, in, not, notIn");
+  });
+
   it("throws instead of hashing a filter on a field without a hash column", () => {
     expect(() => encryptOnWrite({ where: { content: "secret" } }, "Document", parsedKey)).toThrow(
-      /has no hash column/,
+      /has no hash column; filtering by ciphertext cannot match/,
     );
   });
 
@@ -613,10 +634,12 @@ describe("decryptOnRead", () => {
 
   it("leaves plaintext values alone instead of failing to decrypt them", () => {
     const result = { email: "already-plain@example.com" };
+    const errors: string[] = [];
 
-    decryptOnRead(result, "User", true, keychain, () => {});
+    decryptOnRead(result, "User", true, keychain, (message) => errors.push(message));
 
     expect(result.email).toBe("already-plain@example.com");
+    expect(errors).toEqual([]);
   });
 
   it("skips work entirely when the model is untouched and nothing is included", () => {
