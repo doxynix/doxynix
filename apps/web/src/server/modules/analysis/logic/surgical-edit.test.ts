@@ -105,6 +105,43 @@ describe("applySurgicalEditBlock", () => {
     expect(result.content).toBe("function add(a, b) {\n  return a - b;\n}");
   });
 
+  // breaks when: the first of two identical anchors is edited silently instead of refusing.
+  it("refuses an ambiguous anchor instead of editing the first occurrence", () => {
+    const file = "const a = 1;\nconst b = 0;\nconst a = 1;";
+    const result = applySurgicalEditBlock({
+      fileContent: file,
+      replaceBlock: "const a = 2;",
+      searchBlock: "const a = 1;",
+    });
+
+    expect(result.kind).toBe("none");
+    expect(result.content).toBe(file);
+  });
+
+  // breaks when: the anchor matches the prefix of a longer identifier and corrupts the rest of it.
+  it("refuses an anchor that ends inside a longer token", () => {
+    const file = "let value = a + bc;";
+    const result = applySurgicalEditBlock({
+      fileContent: file,
+      replaceBlock: "X",
+      searchBlock: "a + b",
+    });
+
+    expect(result.kind).toBe("none");
+    expect(result.content).toBe(file);
+  });
+
+  // breaks when: the replacement is spliced with `String.replace`, which expands `$&`.
+  it("keeps replace-pattern characters in the replacement literal", () => {
+    const result = applySurgicalEditBlock({
+      fileContent: "const price = 1;",
+      replaceBlock: "const price = $&;",
+      searchBlock: "const price = 1;",
+    });
+
+    expect(result.content).toBe("const price = $&;");
+  });
+
   it("adapts replacement indentation to the target file (kind indent)", () => {
     const result = applySurgicalEditBlock({
       fileContent: "    const x = 1;\n    const y = 2;",
@@ -176,5 +213,51 @@ describe("applySurgicalEditBlock", () => {
     expect(result.kind).toBe("none");
     expect(result.similarity).toBe(0);
     expect(result.content).toBe("const a = 1;");
+  });
+
+  it("applies an edit anchored at the first line", () => {
+    const result = applySurgicalEditBlock({
+      fileContent: "first();\nsecond();\nthird();",
+      replaceBlock: "FIRST();",
+      searchBlock: "first();",
+    });
+
+    expect(result.kind).toBe("exact");
+    expect(result.content).toBe("FIRST();\nsecond();\nthird();");
+  });
+
+  it("applies an edit anchored at the last line", () => {
+    const result = applySurgicalEditBlock({
+      fileContent: "first();\nsecond();\nthird();",
+      replaceBlock: "THIRD();",
+      searchBlock: "third();",
+    });
+
+    expect(result.kind).toBe("exact");
+    expect(result.content).toBe("first();\nsecond();\nTHIRD();");
+  });
+
+  it("does not splice a block whose blank line does not line up with the file", () => {
+    const result = applySurgicalEditBlock({
+      fileContent: "alpha beta\ngamma delta\nepsilon zeta",
+      replaceBlock: "ALPHA\n\nEPSILON",
+      searchBlock: "alpha beta\n\nepsilon zeta",
+    });
+
+    expect(result.kind).toBe("none");
+    expect(result.content).toBe("alpha beta\ngamma delta\nepsilon zeta");
+  });
+
+  it("counts aligned blank lines when scoring a fuzzy window", () => {
+    const result = applySurgicalEditBlock({
+      fileContent: "const alpha = one two;\n\nconst beta = two;",
+      replaceBlock: "const alpha = THREE;\n\nconst beta = TWO;",
+      searchBlock: "const alpha = one;\n\nconst beta = two;",
+    });
+
+    expect(result.kind).toBe("fuzzy");
+    // 0.75 (alpha) + 1.0 (aligned blank) + 1.0 (beta) over three lines
+    expect(result.similarity).toBeCloseTo(0.9167, 4);
+    expect(result.content).toBe("const alpha = THREE;\n\nconst beta = TWO;");
   });
 });
