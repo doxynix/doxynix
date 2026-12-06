@@ -1,5 +1,5 @@
 import { Prisma } from "@prisma/client";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DbClient } from "@/server/core/db";
 
@@ -26,6 +26,7 @@ type EventRow = {
   inputTokens: number;
   kind: string;
   model?: null | string;
+  occurredAt: Date;
 };
 
 type RollupRow = {
@@ -488,5 +489,205 @@ describe("usage transaction failures", () => {
 
     await expect(reserveUsage(failing.db, RESERVE)).rejects.toThrow(/unique constraint/);
     expect(failing.findUnique).not.toHaveBeenCalled();
+  });
+});
+
+describe("defaults, missing reservations, and boundaries", () => {
+  type DefaultClockCase = {
+    eventKey: (key: string) => string;
+    name: string;
+    run: (db: DbClient, key: string) => Promise<unknown>;
+    seedReservation: boolean;
+  };
+
+  const KEY = "call-1";
+
+  const DEFAULT_CLOCK_CASES: DefaultClockCase[] = [
+    {
+      eventKey: (key) => key,
+      name: "reserveUsage",
+      run: (db, key) =>
+        reserveUsage(db, { estimatedTokens: 50, idempotencyKey: key, workspaceId: WORKSPACE_ID }),
+      seedReservation: false,
+    },
+    {
+      eventKey: (key) => `${key}:settle`,
+      name: "settleUsage",
+      run: (db, key) =>
+        settleUsage(db, {
+          idempotencyKey: key,
+          model: MODEL,
+          provider: "google",
+          usage: { cachedInputTokens: 0, inputTokens: 300, outputTokens: 100 },
+          workspaceId: WORKSPACE_ID,
+        }),
+      seedReservation: true,
+    },
+    {
+      eventKey: (key) => `${key}:release`,
+      name: "releaseUsage",
+      run: (db, key) => releaseUsage(db, { idempotencyKey: key, workspaceId: WORKSPACE_ID }),
+      seedReservation: true,
+    },
+    {
+      eventKey: (key) => key,
+      name: "recordCacheHitUsage",
+      run: (db, key) => recordCacheHitUsage(db, { idempotencyKey: key, workspaceId: WORKSPACE_ID }),
+      seedReservation: false,
+    },
+    {
+      eventKey: (key) => key,
+      name: "recordAnalysisUsage",
+      run: (db, key) => recordAnalysisUsage(db, { idempotencyKey: key, workspaceId: WORKSPACE_ID }),
+      seedReservation: false,
+    },
+    {
+      eventKey: (key) => `${key}:release`,
+      name: "releaseAnalysisUsage",
+      run: (db, key) =>
+        releaseAnalysisUsage(db, { idempotencyKey: key, workspaceId: WORKSPACE_ID }),
+      seedReservation: false,
+    },
+  ];
+
+  beforeEach(() => {
+    vi.useFakeTimers({ now: JANUARY });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  // breaks when: an entrypoint ignores the clock fallback, or defaults a missing analysis id to
+  // anything other than null.
+  it.each(DEFAULT_CLOCK_CASES)(
+    "$name stamps the current clock and a null analysis id when omitted",
+    async (testCase) => {
+      const fake = createFakeDb();
+
+      if (testCase.seedReservation) {
+        await reserveUsage(fake.db, {
+          estimatedTokens: 1000,
+          idempotencyKey: KEY,
+          workspaceId: WORKSPACE_ID,
+        });
+      }
+
+      await testCase.run(fake.db, KEY);
+
+      const event = fake.events.get(testCase.eventKey(KEY));
+      expect(event?.occurredAt).toEqual(JANUARY);
+      expect(event?.analysisId).toBeNull();
+    },
+  );
+
+  it("settles against a reservation that does not exist", async () => {
+    const fake = createFakeDb();
+
+    // breaks when: a missing reservation is treated as an error or as a negative release.
+    const settled = await settleUsage(fake.db, {
+      idempotencyKey: "never-reserved",
+      model: MODEL,
+      now: JANUARY,
+      provider: "google",
+      usage: { cachedInputTokens: 0, inputTokens: 300, outputTokens: 100 },
+      workspaceId: WORKSPACE_ID,
+    });
+
+    expect(settled).toEqual({ costCents: BigInt(0), releasedTokens: 0, tokens: 400 });
+    expect(rollupFor(fake.rollups, JANUARY)?.aiTokensUsed).toBe(400);
+  });
+
+  it("releases nothing when there is no reservation to release", async () => {
+    const fake = createFakeDb();
+
+    // breaks when: the missing-row fallback stops at `undefined` and `-undefined` turns into NaN.
+    await releaseUsage(fake.db, {
+      idempotencyKey: "never-reserved",
+      now: JANUARY,
+      workspaceId: WORKSPACE_ID,
+    });
+
+    const release = statementAt(fake.statements, 0);
+    expect(Math.abs(Number(release.values[2]))).toBe(0);
+    expect(rollupFor(fake.rollups, JANUARY)?.aiTokensUsed).toBe(0);
+  });
+
+  it.each([0, -25])("clamps a %i-token estimate to a zero reservation", async (estimate) => {
+    const fake = createFakeDb();
+
+    const reservation = await reserveUsage(fake.db, {
+      estimatedTokens: estimate,
+      idempotencyKey: "call-1",
+      now: JANUARY,
+      workspaceId: WORKSPACE_ID,
+    });
+
+    expect(reservation.reservedTokens).toBe(0);
+    expect(fake.events.get("call-1")?.inputTokens).toBe(0);
+    expect(rollupFor(fake.rollups, JANUARY)?.aiTokensUsed).toBe(0);
+  });
+
+  it("records a zero-token settlement without moving the rollup", async () => {
+    const fake = createFakeDb();
+
+    const settled = await settleUsage(fake.db, {
+      idempotencyKey: "call-1",
+      model: MODEL,
+      now: JANUARY,
+      provider: "google",
+      usage: { cachedInputTokens: 0, inputTokens: 0, outputTokens: 0 },
+      workspaceId: WORKSPACE_ID,
+    });
+
+    expect(settled).toEqual({ costCents: BigInt(0), releasedTokens: 0, tokens: 0 });
+    expect(rollupFor(fake.rollups, JANUARY)?.aiTokensUsed).toBe(0);
+  });
+
+  it("releases nothing when the fact costs more than the estimate", async () => {
+    const fake = createFakeDb();
+
+    await reserveUsage(fake.db, {
+      estimatedTokens: 100,
+      idempotencyKey: "call-1",
+      now: JANUARY,
+      workspaceId: WORKSPACE_ID,
+    });
+    const settled = await settleUsage(fake.db, {
+      idempotencyKey: "call-1",
+      model: MODEL,
+      now: JANUARY,
+      provider: "google",
+      usage: { cachedInputTokens: 0, inputTokens: 600, outputTokens: 100 },
+      workspaceId: WORKSPACE_ID,
+    });
+
+    // breaks when: the release is `reservedTokens - tokens` instead of `max(0, …)`; it would go negative.
+    expect(settled.releasedTokens).toBe(0);
+    expect(settled.tokens).toBe(700);
+    expect(rollupFor(fake.rollups, JANUARY)?.aiTokensUsed).toBe(700);
+  });
+
+  it("assigns a reservation to the UTC calendar month of its own clock", async () => {
+    const fake = createFakeDb();
+
+    // breaks when: the period comes from the caller's clock zone or from the last day of the month.
+    await reserveUsage(fake.db, {
+      estimatedTokens: 10,
+      idempotencyKey: "end-of-january",
+      now: new Date("2026-01-31T23:59:59.999Z"),
+      workspaceId: WORKSPACE_ID,
+    });
+    await reserveUsage(fake.db, {
+      estimatedTokens: 20,
+      idempotencyKey: "start-of-month",
+      now: new Date("2026-02-01T00:00:00.000Z"),
+      workspaceId: WORKSPACE_ID,
+    });
+
+    expect(fake.statements.map((statement) => statement.values[1])).toEqual([
+      "2026-01-01",
+      "2026-02-01",
+    ]);
   });
 });
