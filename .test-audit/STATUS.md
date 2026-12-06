@@ -814,33 +814,34 @@ Decision recorded: stay on **jsdom**. A happy-dom migration was evaluated and re
 savings, high churn in the hand-stubbed observers/media/canvas/location behaviour); browser truth stays
 with Playwright, not a different unit environment.
 
-## Where we are — 2026-12-06 (branded ids completed)
+## Where we are — 2026-12-06 (money and logging branches)
 
-Unit **484 files / 6876 tests**, `packages/shared` 5/19, integration **42 / 281**, `validate` **7/7**,
-`security:semgrep` clean with the new rule active.
+Unit **489 files / 6956 tests**, integration **42 / 281**, coverage **97.00 / 94.82**, `validate` **7/7**,
+`security:semgrep` clean.
 
-**All three follow-ups landed:**
+**Sixth and seventh real bugs fixed:**
 
-1. **More brands, in the services that take several ids:** `repoService.delete/deleteAll/deleteByOwner`
-   (`RepoId`, `WorkspaceId`, `UserId`), `notificationsService.deleteOne` (`NotificationId`, `UserId`),
-   `workspaceService.getStructureMap/getStructureNode` (`RepoId`, `WorkspaceId`). Two new brands
-   (`RepoId`, `NotificationId`).
-2. **Id schemas in `packages/shared/src/schemas/ids.ts`** — `UserIdSchema`, `WorkspaceIdSchema`,
-   `RepoIdSchema`, `ApiKeyIdSchema`, `NotificationIdSchema`, each `z.uuid().transform(cast)`. Routers take
-   them directly, so the `as ApiKeyId` cast in the api-key router is gone. Callers still pass plain strings.
-3. **Semgrep rule `dxnx-branded-id-cast`** (`.semgrep/rules/`), ERROR severity, with fixtures proving three
-   `ruleid` forms and three `ok` forms. Excluded: `brand.ts`, `schemas/ids.ts`, the two context producers,
-   `resolveWorkspace`, and tests. Full scan is clean.
+1. **A log-sink failure aborted the request.** `appLogger.info/warn/error` called pino/Axiom without a guard,
+   so a throwing sink propagated into the caller — including `withApiHandler`, where it would prevent the error
+   response from ever forming. The sink call is now wrapped; the failure is reported on `console.error` and the
+   request continues.
+2. **A malformed Stripe price retried forever.** `resolvePlanForPrice` threw a raw `TypeError` on
+   `price.currency.toLowerCase()` when the payload had no currency; `priceKnown` only converts
+   `BillingCatalogError` to "unknown price", so the event task retried the poison message indefinitely. A
+   non-string currency is now a catalog miss, which is the designed "unknown price" path.
 
-**Side fix the scan exposed:** `writer-tasks.test.ts` built a `RegExp` from a template, which the existing
-`dxnx-non-literal-regexp` rule rejects — the file is from an earlier wave on this branch and the gate had
-never been run since. Replaced with `indexOf`/`slice`; the suite is unchanged and `security:semgrep` is
-green again.
+Also: the sanitizer fallback dropped `msg`, so a failed sanitization logged the literal string `undefined`; the
+original message is carried over now.
 
-**Wiring tests were kept on purpose.** The brands make the id-swap class a compile error, but they do not
-cover a value in a non-id position (`markAs(id, isRead, userId)` puts a boolean between the ids), an unbranded
-id (`analysis.getAnalysis(db, analysisId, workspaceId)` — analysis ids are plain strings), or the
-admin actor-vs-target pair (`deleteUser(db, actorId, input, reauth)` — the target lives inside the input).
-Deleting those cases would trade a live assertion for nothing.
+**Branch debt closed to 100/100:** `billing.admin`, `billing.invoices`, `billing.checkout`,
+`billing.plan-changes`, `billing.snapshot` (new file), `app-logger`, `task-logger`, `git/clone`,
+`with-api-handler`.
 
-**Still open:** e2e/visual (needs Doppler or a local `apps/web/.env.local`).
+**Recorded, not fixed:**
+- `git/clone.ts` has no timeout — `simpleGit().clone()` can hang, and the cleanup never runs. Needs a timeout
+  value and an `AbortSignal`, which is a product decision rather than a test fix.
+- `billing.checkout.ts` treats placeholder cleanup as best-effort: if the delete fails, the stale `pending:` row
+  blocks the next attempt for the 10-minute TTL, despite the comment. Pinned as behaviour.
+
+**Lesson:** `validate` does not run semgrep. Run `bun run security:semgrep` once per wave — it caught two
+real findings this session that `validate` never would have.
