@@ -333,6 +333,7 @@ Generated 2026-12-06 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/modules/audit-logs/admin-audit.service.test.ts` | `apps/web/src/server/modules/audit-logs/admin-audit.service.ts` | 11 | 100.0% | 100.0% | 58 / 0 / 0 | 58 total
 | `apps/web/src/server/modules/audit-logs/audit-logs.schemas.test.ts` | `apps/web/src/server/modules/audit-logs/audit-logs.schemas.ts` | 4 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/audit-logs/audit.mapper.test.ts` | `apps/web/src/server/modules/audit-logs/audit.mapper.ts` | 21 | 87.2% | 78.1% | N/A (not run) | N/A
+| `apps/web/src/server/modules/audit-logs/audit.router.test.ts` | `apps/web/src/server/modules/audit-logs/audit.router.ts` | 2 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/audit-logs/audit.service.test.ts` | `apps/web/src/server/modules/audit-logs/audit.service.ts` | 9 | 100.0% | 100.0% | 22 / 0 / 0 | 22 total
 | `apps/web/src/server/modules/banned-emails/banned-email.schemas.test.ts` | `apps/web/src/server/modules/banned-emails/banned-email.schemas.ts` | 5 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/banned-emails/banned-email.service.test.ts` | `apps/web/src/server/modules/banned-emails/banned-email.service.ts` | 20 | 100.0% | 100.0% | 75 / 0 / 0 | 75 total
@@ -373,6 +374,7 @@ Generated 2026-12-06 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/modules/router-authz.test.ts` | — | 6 | N/A | N/A | 1 / 3 / 27 | 31 total
 | `apps/web/src/server/modules/system/tasks/cleanup-db.task.test.ts` | `apps/web/src/server/modules/system/tasks/cleanup-db.task.ts` | 10 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/system/tasks/history-retention.task.test.ts` | `apps/web/src/server/modules/system/tasks/history-retention.task.ts` | 9 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/users/admin-user.router.test.ts` | `apps/web/src/server/modules/users/admin-user.router.ts` | 5 | 77.8% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/users/admin-user.schemas.test.ts` | `apps/web/src/server/modules/users/admin-user.schemas.ts` | 12 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/users/admin-user.service.test.ts` | `apps/web/src/server/modules/users/admin-user.service.ts` | 50 | 100.0% | 100.0% | 225 / 0 / 0 | 225 total
 | `apps/web/src/server/modules/users/appearance.service.test.ts` | `apps/web/src/server/modules/users/appearance.service.ts` | 6 | 100.0% | 100.0% | 15 / 1 / 0 | 16 total

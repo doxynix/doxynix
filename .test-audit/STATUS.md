@@ -814,24 +814,17 @@ Decision recorded: stay on **jsdom**. A happy-dom migration was evaluated and re
 savings, high churn in the hand-stubbed observers/media/canvas/location behaviour); browser truth stays
 with Playwright, not a different unit environment.
 
-## Where we are — 2026-12-06 (router wiring closed)
+## Where we are — 2026-12-06 (router wiring complete)
 
-Unit **482 files / 6869 tests**, integration **42 / 281**, coverage **96.73 / 94.29**, `validate` **7/7**.
+Unit **484 files / 6876 tests**, integration **42 / 281**, coverage **96.78 / 94.29**, `validate` **7/7**.
 
-Router wiring now covers every resolver where same-typed ids sit next to each other: `workspace`, `repo`,
-`api-key`, `billing`, `user`, `notifications`, `analysis-repo`, `analysis-pr-fixes`, `analysis-docs`. Each
-case is named after its invariant and red-proven by swapping the arguments in the source; the dead lane's
-leftover swap in `repo.router.ts` was the live proof that the class is invisible to `type-check`.
+`admin-user` and `audit` closed the last id pairs: the acting admin must never be replaced by the target
+(`deleteUser`, `setBanned`, `setRole`), `listSessions` must map `input.id` into the service's `userId` field,
+and the audit reads must be scoped to the caller before the log id.
 
-Remaining passthrough-only procedures are deliberately untested, and `admin-user`/`audit` still have two id
-pairs worth pinning if we want completeness.
+**Test-authoring gotcha found here:** `adminProcedure` re-reads the admin's second factor from the database
+(`ctx.prisma.user.findUnique` -> `{ _count: { passkeys }, twoFactorEnabled }`) and ignores the session flag,
+so an admin-router caller fixture must stub that query, not just set `session.user.twoFactorEnabled`. A
+banned-user change also requires a `code` in the input (`AdminSetBannedSchema.refine`).
 
-**Next: branded-id pilot, in its own branch/PR.** Plan that was verified against the code:
-1. `packages/shared/src/types/brand.ts` — `Brand<T, B>` plus `UserId`, `WorkspaceId`, `RepoId`.
-2. Two casts at the context boundary: `session.user.id` in `core/trpc/context.ts`, `workspace.id` in
-   `resolveWorkspace` (the `Context` type is inferred, so brands flow everywhere).
-3. Zod: `z.uuid().brand<"UserId">()` for the id schemas of the risky procedures (Zod 4.6.7 supports it).
-4. `type-check` then lists the service signatures to update; keeps Prisma/HTTP boundaries plain `string`.
-5. Type-level proof: `// @ts-expect-error` on a swapped call — removing the brand makes `tsc` fail with
-   "unused @ts-expect-error".
-6. A semgrep/oxlint rule banning `as UserId` outside `brand.ts`, otherwise the brands degrade into casts.
+**Next: branded-id pilot, own branch/PR.** Plan is in the previous section and unchanged.
