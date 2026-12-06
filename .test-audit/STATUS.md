@@ -814,27 +814,33 @@ Decision recorded: stay on **jsdom**. A happy-dom migration was evaluated and re
 savings, high churn in the hand-stubbed observers/media/canvas/location behaviour); browser truth stays
 with Playwright, not a different unit environment.
 
-## Where we are — 2026-12-06 (branded ids pilot landed)
+## Where we are — 2026-12-06 (branded ids completed)
 
-Unit **484 files / 6876 tests**, `packages/shared` 5/19, integration **42 / 281**, `validate` **7/7**.
+Unit **484 files / 6876 tests**, `packages/shared` 5/19, integration **42 / 281**, `validate` **7/7**,
+`security:semgrep` clean with the new rule active.
 
-**Pilot (on the branch, by owner request):** `Brand<T, B>` plus `UserId`, `WorkspaceId` and `ApiKeyId` in
-`packages/shared`. Brands are applied at the two *producers* — `createContext` (`session.user.id`) and
-`resolveWorkspace` (`workspace.id`) — so the inferred tRPC `Context` carries them everywhere without touching
-a resolver. The `api-key` service signatures and the `api-key` router were updated.
+**All three follow-ups landed:**
 
-Proven by the compiler: swapping `ctx.workspace.id` into `apiKeyService.revoke`'s `userId` slot fails
-`type-check` with `WorkspaceId is not assignable to UserId`. `brand.test.ts` pins the mechanism with a
-`@ts-expect-error` that turns into an "unused directive" error if the brand is removed.
+1. **More brands, in the services that take several ids:** `repoService.delete/deleteAll/deleteByOwner`
+   (`RepoId`, `WorkspaceId`, `UserId`), `notificationsService.deleteOne` (`NotificationId`, `UserId`),
+   `workspaceService.getStructureMap/getStructureNode` (`RepoId`, `WorkspaceId`). Two new brands
+   (`RepoId`, `NotificationId`).
+2. **Id schemas in `packages/shared/src/schemas/ids.ts`** — `UserIdSchema`, `WorkspaceIdSchema`,
+   `RepoIdSchema`, `ApiKeyIdSchema`, `NotificationIdSchema`, each `z.uuid().transform(cast)`. Routers take
+   them directly, so the `as ApiKeyId` cast in the api-key router is gone. Callers still pass plain strings.
+3. **Semgrep rule `dxnx-branded-id-cast`** (`.semgrep/rules/`), ERROR severity, with fixtures proving three
+   `ruleid` forms and three `ok` forms. Excluded: `brand.ts`, `schemas/ids.ts`, the two context producers,
+   `resolveWorkspace`, and tests. Full scan is clean.
 
-Blast radius was 20 type errors in 5 files, all at legitimate boundaries (two synthetic-session builders, one
-`createCaller` fixture, three test constants). Zod's `.brand()` is a different nominal symbol, so the router
-casts the schema-validated uuid once instead.
+**Side fix the scan exposed:** `writer-tasks.test.ts` built a `RegExp` from a template, which the existing
+`dxnx-non-literal-regexp` rule rejects — the file is from an earlier wave on this branch and the gate had
+never been run since. Replaced with `indexOf`/`slice`; the suite is unchanged and `security:semgrep` is
+green again.
 
-**To finish the idea:**
-1. Brand the services that take several ids (`repo.delete`, `notifications.deleteOne`,
-   `analysis.getStructureNode`) and remove the wiring tests the compiler now covers.
-2. Add `UserIdSchema`-style helpers in `packages/shared` so no call site needs `as ApiKeyId`.
-3. A semgrep rule banning `as UserId`/`as WorkspaceId` outside `brand.ts`.
+**Wiring tests were kept on purpose.** The brands make the id-swap class a compile error, but they do not
+cover a value in a non-id position (`markAs(id, isRead, userId)` puts a boolean between the ids), an unbranded
+id (`analysis.getAnalysis(db, analysisId, workspaceId)` — analysis ids are plain strings), or the
+admin actor-vs-target pair (`deleteUser(db, actorId, input, reauth)` — the target lives inside the input).
+Deleting those cases would trade a live assertion for nothing.
 
-**Still open:** e2e/visual (needs Doppler or a local `apps/web/.env.local` with `GITHUB_APP_PRIVATE_KEY`).
+**Still open:** e2e/visual (needs Doppler or a local `apps/web/.env.local`).
