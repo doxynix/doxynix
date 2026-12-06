@@ -814,23 +814,32 @@ Decision recorded: stay on **jsdom**. A happy-dom migration was evaluated and re
 savings, high churn in the hand-stubbed observers/media/canvas/location behaviour); browser truth stays
 with Playwright, not a different unit environment.
 
-## Where we are — 2026-12-06 (integration depth)
+## Where we are — 2026-12-06 (triage closed)
 
-Unit **473 files / 6686 tests**, integration **42 files / 281 tests**, coverage **96.32 / 93.89**,
-`validate` **7/7**, ledger **257 rows**.
+Unit **473 files / 6749 tests**, integration **42 files / 281 tests**, coverage **96.32 / 93.90**,
+`validate` **7/7**, ledger **262 rows**.
 
-**Third real bug fixed: a stale `error` on a successful PR-analysis retry.** `updatePRAnalysisStatus` wrote
-`error: data?.error`, which Prisma skips when the field is undefined, so a retry that ended `COMPLETED` kept
-the previous attempt's message; `pr-impact.service` surfaces any stored error as "this analysis failed". The
-status now decides: a transition away from `FAILED` clears the error. Red proof on real Postgres.
+The five manifest survivors are triaged and re-campaigned:
 
-**Integration depth for `analysis.repository`:** 35 cases in `src/tests/integration/analysis-repository.test.ts`
-(+1 for the fix). Tenancy cases always pair a foreign-workspace `null`/`[]` with the owner's positive control;
-ordering and caps are pinned (`createdAt desc` then `riskLevel desc`, `take: 8` / `take: 12`), blank ids are
-filtered before they reach Postgres (`22P02`), and a failed nested connect or a unique collision leaves zero
-extra rows. Finding recorded, not fixed: the four write helpers update by bare `id` with no `workspaceId`
-predicate — safe today because every caller is a trusted task or an owner-checked service, but nothing stops a
-future user-facing caller.
+| Subject | Before | After | Remaining survivors |
+| --- | ---: | ---: | --- |
+| `graph-navigator` | 85.62 | **95.28** | 19, all equivalent |
+| `patch-healer` | 83.59 | **92.19** | 10, all equivalent |
+| `section-graph-linker` | 73.81 | **89.88** | 17, all equivalent |
+| `surgical-edit` | 71.00 | **84.01** | 37, all equivalent |
+| `project-result-overview` | 65.12 | **74.42** | 29 + the 26 proven-unreachable tail + 16 timeouts |
 
-Next: survivor triage for `surgical-edit`, `graph-navigator`, `section-graph-linker`, `project-result-overview`
-and `patch-healer`; then e2e once Doppler is reachable.
+Every remaining mutant has a written argument: `groupMap.get` cannot miss, the early return makes `[0]`
+total, `?? []`/`"file"` sentinels cannot match a real id, trim/sentinel mutants are made redundant by the
+`split`/`filter`, empty-word guards fall through to the same `false`, and `project-result-overview`'s tail
+needs the 4096 cap to be bypassed. The `<= 0` loop-bound mutants are timeouts, which is why that bound is
+load-bearing.
+
+**Recorded policy (not a gap):** the three thin `useQuery` wrappers (`use-notification-stats`,
+`use-dashboard-stats`, `use-billing-state`) are intentionally untested — the procedure name is typed through
+the tRPC proxy, so a typo fails `type-check`, and a test would only assert that the wrapper calls what it
+literally calls.
+
+**Still not unit-testable:** `src/proxy.ts` (middleware, e2e), `instrumentation-client.ts`, `sentry*.ts`
+(module init), the label/locale maps (should be an exhaustiveness check against the enum, not line coverage),
+`agent-types.ts` and `audit-logs-input.ts` (types/re-export).

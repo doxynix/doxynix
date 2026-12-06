@@ -1,6 +1,6 @@
 # Test matrix
 
-Generated 2026-12-05 by `bun run test:matrix`. Do not hand-edit.
+Generated 2026-12-06 by `bun run test:matrix`. Do not hand-edit.
 
 - MSI is Stryker's own score: `killed / total mutants`; no-coverage counts against it.
 - Coverage is per **source file** (Vitest reports per source, not per test). `N/A` means the
@@ -273,30 +273,30 @@ Generated 2026-12-05 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/modules/analysis/logic/edge-builder.test.ts` | `apps/web/src/server/modules/analysis/logic/edge-builder.ts` | 29 | 96.4% | 95.3% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/fix-generator.test.ts` | `apps/web/src/server/modules/analysis/logic/fix-generator.ts` | 32 | 94.8% | 89.8% | 161 / 58 / 7 | 228 total
 | `apps/web/src/server/modules/analysis/logic/git-diff-parser.test.ts` | `apps/web/src/server/modules/analysis/logic/git-diff-parser.ts` | 3 | N/A | N/A | N/A (not run) | N/A
-| `apps/web/src/server/modules/analysis/logic/graph-navigator.test.ts` | `apps/web/src/server/modules/analysis/logic/graph-navigator.ts` | 31 | 99.3% | 95.5% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/logic/graph-navigator.test.ts` | `apps/web/src/server/modules/analysis/logic/graph-navigator.ts` | 39 | 99.3% | 97.3% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/impact-file-mapper.test.ts` | `apps/web/src/server/modules/analysis/logic/impact-file-mapper.ts` | 19 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/inspect.test.ts` | `apps/web/src/server/modules/analysis/logic/inspect.ts` | 4 | 95.0% | 96.4% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/mapper-skeleton.test.ts` | `apps/web/src/server/modules/analysis/logic/mapper-skeleton.ts` | 45 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/node-explainer.test.ts` | `apps/web/src/server/modules/analysis/logic/node-explainer.ts` | 38 | 98.6% | 98.4% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/node-inspection.test.ts` | `apps/web/src/server/modules/analysis/logic/node-inspection.ts` | 9 | 98.5% | 97.7% | N/A (not run) | N/A
-| `apps/web/src/server/modules/analysis/logic/patch-healer.test.ts` | `apps/web/src/server/modules/analysis/logic/patch-healer.ts` | 31 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/logic/patch-healer.test.ts` | `apps/web/src/server/modules/analysis/logic/patch-healer.ts` | 40 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/payload-serialization.test.ts` | `apps/web/src/server/modules/analysis/logic/payload-serialization.ts` | 15 | 100.0% | 97.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/payload.test.ts` | `apps/web/src/server/modules/analysis/logic/payload.ts` | 18 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/pr-body.test.ts` | `apps/web/src/server/modules/analysis/logic/pr-body.ts` | 8 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/pr-webhook-handler.test.ts` | `apps/web/src/server/modules/analysis/logic/pr-webhook-handler.ts` | 16 | 100.0% | 96.3% | 83 / 25 / 0 | 108 total
-| `apps/web/src/server/modules/analysis/logic/project-result-overview.test.ts` | `apps/web/src/server/modules/analysis/logic/project-result-overview.ts` | 12 | 77.8% | 89.3% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/logic/project-result-overview.test.ts` | `apps/web/src/server/modules/analysis/logic/project-result-overview.ts` | 17 | 77.8% | 89.3% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/prompt-builder.test.ts` | `apps/web/src/server/modules/analysis/logic/prompt-builder.ts` | 25 | 98.8% | 93.3% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/prompt-rules.test.ts` | `apps/web/src/server/modules/analysis/logic/prompt-rules.ts` | 20 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/quick-file-audit.test.ts` | `apps/web/src/server/modules/analysis/logic/quick-file-audit.ts` | 9 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/repo-file-action-preview.test.ts` | `apps/web/src/server/modules/analysis/logic/repo-file-action-preview.ts` | 9 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/repo-file-action-state.test.ts` | `apps/web/src/server/modules/analysis/logic/repo-file-action-state.ts` | 6 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/repo-file-scanner.test.ts` | `apps/web/src/server/modules/analysis/logic/repo-file-scanner.ts` | 22 | 97.0% | 90.9% | N/A (not run) | N/A
-| `apps/web/src/server/modules/analysis/logic/section-graph-linker.test.ts` | `apps/web/src/server/modules/analysis/logic/section-graph-linker.ts` | 14 | 100.0% | 97.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/logic/section-graph-linker.test.ts` | `apps/web/src/server/modules/analysis/logic/section-graph-linker.ts` | 30 | 100.0% | 97.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/semantics.test.ts` | `apps/web/src/server/modules/analysis/logic/semantics.ts` | 75 | 96.8% | 97.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/signals.test.ts` | `apps/web/src/server/modules/analysis/logic/signals.ts` | 3 | 94.9% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/structure-context.test.ts` | `apps/web/src/server/modules/analysis/logic/structure-context.ts` | 19 | 98.5% | 97.0% | 195 / 48 / 4 | 247 total
 | `apps/web/src/server/modules/analysis/logic/structure-shared.test.ts` | `apps/web/src/server/modules/analysis/logic/structure-shared.ts` | 8 | 95.5% | 91.7% | N/A (not run) | N/A
-| `apps/web/src/server/modules/analysis/logic/surgical-edit.test.ts` | `apps/web/src/server/modules/analysis/logic/surgical-edit.ts` | 28 | 100.0% | 89.3% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/logic/surgical-edit.test.ts` | `apps/web/src/server/modules/analysis/logic/surgical-edit.ts` | 43 | 100.0% | 92.8% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/workspace-payload.test.ts` | `apps/web/src/server/modules/analysis/logic/workspace-payload.ts` | 13 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/services/analysis-lifecycle.save-results.test.ts` | — | 2 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/services/analysis-lifecycle.service.test.ts` | `apps/web/src/server/modules/analysis/services/analysis-lifecycle.service.ts` | 43 | 100.0% | 97.8% | 269 / 0 / 0 | 269 total
