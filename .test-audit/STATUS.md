@@ -814,32 +814,22 @@ Decision recorded: stay on **jsdom**. A happy-dom migration was evaluated and re
 savings, high churn in the hand-stubbed observers/media/canvas/location behaviour); browser truth stays
 with Playwright, not a different unit environment.
 
-## Where we are — 2026-12-06 (triage closed)
+## Where we are — 2026-12-06 (security + money branches)
 
-Unit **473 files / 6749 tests**, integration **42 files / 281 tests**, coverage **96.32 / 93.90**,
-`validate` **7/7**, ledger **262 rows**.
+Unit **474 files / 6835 tests**, integration **42 / 281**, coverage **96.46 / 94.28**, `validate` **7/7**,
+ledger **262 rows**.
 
-The five manifest survivors are triaged and re-campaigned:
+**Fourth and fifth real bugs: two security-detection gaps.** The AST sink rules only matched
+`call_expression`, so `new Function(userInput)` was never flagged, and the `innerHTML`/`outerHTML`
+assignment rule was missing from `.tsx`, `.jsx` and `.cjs` (only `.ts`/`.js` had it). Both fixed in
+`security-query-specs.ts`; four new detection cases, red-proven against the old rules.
 
-| Subject | Before | After | Remaining survivors |
-| --- | ---: | ---: | --- |
-| `graph-navigator` | 85.62 | **95.28** | 19, all equivalent |
-| `patch-healer` | 83.59 | **92.19** | 10, all equivalent |
-| `section-graph-linker` | 73.81 | **89.88** | 17, all equivalent |
-| `surgical-edit` | 71.00 | **84.01** | 37, all equivalent |
-| `project-result-overview` | 65.12 | **74.42** | 29 + the 26 proven-unreachable tail + 16 timeouts |
+**Branches closed to 100/100:** `users/owned-subscription` (live access-state set, the guard's query and
+`PRECONDITION_FAILED`), `billing/seat-sync` (lock behaviour: no Redis, busy lock after five attempts,
+release on throw, swallowed release failure), `billing/billing.ownership` (customer > subscription > id and
+`owner:unknown`), `analysis extractors/security-signals`, `core/usage` (73.5 -> 100 branch: missing-row
+fallbacks, the default clock, the period boundary) and `extractors/openapi-inventory`.
 
-Every remaining mutant has a written argument: `groupMap.get` cannot miss, the early return makes `[0]`
-total, `?? []`/`"file"` sentinels cannot match a real id, trim/sentinel mutants are made redundant by the
-`split`/`filter`, empty-word guards fall through to the same `false`, and `project-result-overview`'s tail
-needs the 4096 cap to be bypassed. The `<= 0` loop-bound mutants are timeouts, which is why that bound is
-load-bearing.
-
-**Recorded policy (not a gap):** the three thin `useQuery` wrappers (`use-notification-stats`,
-`use-dashboard-stats`, `use-billing-state`) are intentionally untested — the procedure name is typed through
-the tRPC proxy, so a typo fails `type-check`, and a test would only assert that the wrapper calls what it
-literally calls.
-
-**Still not unit-testable:** `src/proxy.ts` (middleware, e2e), `instrumentation-client.ts`, `sentry*.ts`
-(module init), the label/locale maps (should be an exhaustiveness check against the enum, not line coverage),
-`agent-types.ts` and `audit-logs-input.ts` (types/re-export).
+**Recorded, not fixed:** `route` argument swaps are still possible between same-typed ids. Two options
+weighed: tests for the ~20 risky procedures (chosen next) and branded id types (a pilot, because named
+parameters do **not** prevent `{ repoId: workspaceId }` from compiling while a brand does).

@@ -125,7 +125,7 @@ Generated 2026-12-06 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/core/auth/sign-in-guard.test.ts` | — | 15 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/server/core/auth/verify-api-key.test.ts` | `apps/web/src/server/core/auth/verify-api-key.ts` | 17 | 96.5% | 90.9% | 79 / 3 / 1 | 83 total
 | `apps/web/src/server/core/billing/seat-preview.test.ts` | `apps/web/src/server/core/billing/seat-preview.ts` | 5 | 100.0% | 83.3% | N/A (not run) | N/A
-| `apps/web/src/server/core/billing/seat-sync.test.ts` | `apps/web/src/server/core/billing/seat-sync.ts` | 8 | 84.8% | 83.3% | N/A (not run) | N/A
+| `apps/web/src/server/core/billing/seat-sync.test.ts` | `apps/web/src/server/core/billing/seat-sync.ts` | 14 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/core/db.audit.test.ts` | — | 15 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/server/core/db.background.fallback.test.ts` | — | 2 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/server/core/db.background.local.test.ts` | — | 2 | N/A | N/A | N/A (not run) | N/A
@@ -162,7 +162,7 @@ Generated 2026-12-06 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/core/trpc/server.test.ts` | `apps/web/src/server/core/trpc/server.ts` | 18 | 100.0% | 91.7% | 80 / 8 / 2 | 90 total
 | `apps/web/src/server/core/usage/price.test.ts` | `apps/web/src/server/core/usage/price.ts` | 11 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/core/usage/usage.mapper.test.ts` | `apps/web/src/server/core/usage/usage.mapper.ts` | 5 | 100.0% | 100.0% | N/A (not run) | N/A
-| `apps/web/src/server/core/usage/usage.test.ts` | `apps/web/src/server/core/usage/usage.ts` | 16 | 100.0% | 73.5% | N/A (not run) | N/A
+| `apps/web/src/server/core/usage/usage.test.ts` | `apps/web/src/server/core/usage/usage.ts` | 23 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/core/workspaces/personal-workspace.test.ts` | `apps/web/src/server/core/workspaces/personal-workspace.ts` | 10 | 100.0% | 100.0% | 32 / 0 / 0 | 32 total
 | `apps/web/src/server/core/workspaces/resolve-workspace.test.ts` | `apps/web/src/server/core/workspaces/resolve-workspace.ts` | 17 | 100.0% | 100.0% | 57 / 6 / 0 | 63 total
 | `apps/web/src/server/core/workspaces/send-workspace-invite.test.ts` | `apps/web/src/server/core/workspaces/send-workspace-invite.ts` | 6 | 100.0% | 75.0% | 38 / 0 / 0 | 38 total
@@ -216,7 +216,7 @@ Generated 2026-12-06 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/modules/analysis/engine/core/structure.test.ts` | `apps/web/src/server/modules/analysis/engine/core/structure.ts` | 7 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/engine/core/symbol-index.test.ts` | `apps/web/src/server/modules/analysis/engine/core/symbol-index.ts` | 1 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/engine/extractors/language-signals.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/language-signals.ts` | 4 | 100.0% | 100.0% | N/A (not run) | N/A
-| `apps/web/src/server/modules/analysis/engine/extractors/openapi-inventory.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/openapi-inventory.ts` | 2 | 86.4% | 70.6% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/extractors/openapi-inventory.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/openapi-inventory.ts` | 12 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/engine/extractors/queries/bash.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/queries/bash.ts` | 4 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/engine/extractors/queries/c-family.test.ts` | — | 6 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/engine/extractors/queries/captures.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/queries/captures.ts` | 1 | 100.0% | 100.0% | N/A (not run) | N/A
@@ -238,7 +238,7 @@ Generated 2026-12-06 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/modules/analysis/engine/extractors/query-signals.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/query-signals.ts` | 13 | 96.2% | 80.4% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/engine/extractors/regex-signal-specs.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/regex-signal-specs.ts` | 33 | 88.5% | 77.8% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/engine/extractors/regex-signals.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/regex-signals.ts` | 26 | 96.5% | 74.3% | N/A (not run) | N/A
-| `apps/web/src/server/modules/analysis/engine/extractors/security-signals.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/security-signals.ts` | 2 | 84.6% | 50.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/extractors/security-signals.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/security-signals.ts` | 9 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/engine/extractors/tree-sitter-signals.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/tree-sitter-signals.ts` | 19 | 62.5% | 75.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/engine/extractors/ts-static-hints.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/ts-static-hints.ts` | 2 | 94.7% | 81.6% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/engine/extractors/typescript-signals.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/typescript-signals.ts` | 8 | 100.0% | 90.9% | N/A (not run) | N/A
@@ -341,6 +341,7 @@ Generated 2026-12-06 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/modules/billing/billing.invoices.test.ts` | `apps/web/src/server/modules/billing/billing.invoices.ts` | 8 | 90.9% | 71.4% | N/A (not run) | N/A
 | `apps/web/src/server/modules/billing/billing.ledger.test.ts` | `apps/web/src/server/modules/billing/billing.ledger.ts` | 6 | 100.0% | 100.0% | 16 / 0 / 0 | 16 total
 | `apps/web/src/server/modules/billing/billing.operations.test.ts` | `apps/web/src/server/modules/billing/billing.operations.ts` | 26 | 98.0% | 97.7% | 242 / 11 / 0 | 253 total
+| `apps/web/src/server/modules/billing/billing.ownership.test.ts` | `apps/web/src/server/modules/billing/billing.ownership.ts` | 12 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/billing/billing.plan-changes.test.ts` | `apps/web/src/server/modules/billing/billing.plan-changes.ts` | 11 | 85.0% | 82.6% | N/A (not run) | N/A
 | `apps/web/src/server/modules/billing/billing.portal.test.ts` | `apps/web/src/server/modules/billing/billing.portal.ts` | 12 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/billing/billing.reconciliation.test.ts` | `apps/web/src/server/modules/billing/billing.reconciliation.ts` | 71 | 97.6% | 96.3% | N/A (not run) | N/A
@@ -370,7 +371,7 @@ Generated 2026-12-06 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/modules/users/appearance.service.test.ts` | `apps/web/src/server/modules/users/appearance.service.ts` | 6 | 100.0% | 100.0% | 15 / 1 / 0 | 16 total
 | `apps/web/src/server/modules/users/onboarding.logic.test.ts` | `apps/web/src/server/modules/users/onboarding.logic.ts` | 4 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/users/onboarding.service.test.ts` | `apps/web/src/server/modules/users/onboarding.service.ts` | 12 | 100.0% | 100.0% | 63 / 0 / 0 | 63 total
-| `apps/web/src/server/modules/users/owned-subscription.test.ts` | `apps/web/src/server/modules/users/owned-subscription.ts` | 6 | 75.0% | 50.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/users/owned-subscription.test.ts` | `apps/web/src/server/modules/users/owned-subscription.ts` | 10 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/users/user.mapper.test.ts` | `apps/web/src/server/modules/users/user.mapper.ts` | 10 | 100.0% | 80.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/users/user.schemas.test.ts` | `apps/web/src/server/modules/users/user.schemas.ts` | 2 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/users/user.service.test.ts` | `apps/web/src/server/modules/users/user.service.ts` | 41 | 100.0% | 96.9% | 222 / 5 / 0 | 227 total
