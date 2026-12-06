@@ -814,24 +814,24 @@ Decision recorded: stay on **jsdom**. A happy-dom migration was evaluated and re
 savings, high churn in the hand-stubbed observers/media/canvas/location behaviour); browser truth stays
 with Playwright, not a different unit environment.
 
-## Where we are — 2026-12-06 (router wiring)
+## Where we are — 2026-12-06 (router wiring closed)
 
-Unit **480 files / 6862 tests**, integration **42 / 281**, coverage **96.68 / 94.29**, `validate` **7/7**,
-ledger **262 rows**.
+Unit **482 files / 6869 tests**, integration **42 / 281**, coverage **96.73 / 94.29**, `validate` **7/7**.
 
-**Router wiring tests, scoped to the real risk.** The authorization table already proves every gate; what it
-cannot see is the resolver body, where `input`/`ctx` values are passed positionally. `repo.delete(db, id,
-workspaceId, userId)`, `apiKey.create(db, userId, workspaceId, input)`, `notification.deleteOne(db,
-notificationId, userId)`, `user.revokeOtherSessions(userId, sessionId)` and `analysis.getStructureNode(db,
-repoId, nodeId, workspaceId, aid)` all place two to four same-typed ids side by side, and a swap
-type-checks. Covered: `workspace`, `repo`, `api-key`, `billing`, `user`, `notifications`, `analysis-repo`.
-Each case names the invariant ("passes the repo id, then the workspace id, then the user id") and the red
-proof swaps the arguments in the source.
+Router wiring now covers every resolver where same-typed ids sit next to each other: `workspace`, `repo`,
+`api-key`, `billing`, `user`, `notifications`, `analysis-repo`, `analysis-pr-fixes`, `analysis-docs`. Each
+case is named after its invariant and red-proven by swapping the arguments in the source; the dead lane's
+leftover swap in `repo.router.ts` was the live proof that the class is invisible to `type-check`.
 
-The dead lane left a swapped `repo.router.ts` on disk — the swap compiled, which is exactly the premise.
+Remaining passthrough-only procedures are deliberately untested, and `admin-user`/`audit` still have two id
+pairs worth pinning if we want completeness.
 
-Not tested, by decision: procedures that forward a single value unchanged. Outsourcing the rest of the
-resolvers (docs/pr-fixes/admin-user/audit) is queued behind them only where an id pair exists.
-
-**Next:** finish the remaining resolver pairs, then the branded-id pilot (two casts at the context boundary;
-`type-check` lists the signatures to update).
+**Next: branded-id pilot, in its own branch/PR.** Plan that was verified against the code:
+1. `packages/shared/src/types/brand.ts` — `Brand<T, B>` plus `UserId`, `WorkspaceId`, `RepoId`.
+2. Two casts at the context boundary: `session.user.id` in `core/trpc/context.ts`, `workspace.id` in
+   `resolveWorkspace` (the `Context` type is inferred, so brands flow everywhere).
+3. Zod: `z.uuid().brand<"UserId">()` for the id schemas of the risky procedures (Zod 4.6.7 supports it).
+4. `type-check` then lists the service signatures to update; keeps Prisma/HTTP boundaries plain `string`.
+5. Type-level proof: `// @ts-expect-error` on a swapped call — removing the brand makes `tsc` fail with
+   "unused @ts-expect-error".
+6. A semgrep/oxlint rule banning `as UserId` outside `brand.ts`, otherwise the brands degrade into casts.
