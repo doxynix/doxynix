@@ -1,9 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { listMemberWorkspaceIds, syncSeatsAfterUserDeletion } from "./owned-subscription";
+import {
+  assertNotSubscriptionOwner,
+  listMemberWorkspaceIds,
+  syncSeatsAfterUserDeletion,
+} from "./owned-subscription";
 
 const dbMock = vi.hoisted(() => ({
-  workspaceMember: { findMany: vi.fn() },
+  workspaceMember: { findFirst: vi.fn(), findMany: vi.fn() },
 }));
 const seatSyncMock = vi.hoisted(() => vi.fn());
 const issueMock = vi.hoisted(() => vi.fn());
@@ -31,6 +35,12 @@ describe("seat sync around account deletion", () => {
       select: { workspaceId: true },
       where: { userId: "user_1" },
     });
+  });
+
+  it("returns an empty list when the user has no memberships", async () => {
+    dbMock.workspaceMember.findMany.mockResolvedValue([]);
+
+    await expect(listMemberWorkspaceIds("user_1")).resolves.toEqual([]);
   });
 
   it("re-bills every workspace the deleted user belonged to", async () => {
@@ -105,5 +115,51 @@ describe("seat sync around account deletion", () => {
     expect(logMock.error).toHaveBeenCalledWith(
       expect.objectContaining({ msg: "users.seat_sync_issue_failed", workspaceId: "ws_1" }),
     );
+  });
+});
+
+describe("assertNotSubscriptionOwner", () => {
+  it("looks only for the caller's OWNER row in a workspace with a live paid subscription", async () => {
+    dbMock.workspaceMember.findFirst.mockResolvedValue({ workspaceId: "ws_1" });
+
+    await assertNotSubscriptionOwner("user_1").catch(() => undefined);
+
+    const query = dbMock.workspaceMember.findFirst.mock.calls[0]?.[0] ?? {};
+    expect(query).toMatchObject({
+      select: { workspaceId: true },
+      where: {
+        role: "OWNER",
+        userId: "user_1",
+        workspace: {
+          entitlement: {
+            sourceSubscriptionId: { not: null },
+          },
+        },
+      },
+    });
+
+    const liveStates = query.where.workspace.entitlement.accessState.in;
+    expect([...liveStates].sort((left, right) => left.localeCompare(right))).toEqual([
+      "ACTIVE",
+      "GRACE",
+      "PENDING",
+      "REVIEW",
+      "SUSPENDED",
+    ]);
+  });
+
+  it("refuses to delete a user who owns a live subscription", async () => {
+    dbMock.workspaceMember.findFirst.mockResolvedValue({ workspaceId: "ws_1" });
+
+    await expect(assertNotSubscriptionOwner("user_1")).rejects.toMatchObject({
+      code: "PRECONDITION_FAILED",
+      message: "OWNER_OF_ACTIVE_SUBSCRIPTION",
+    });
+  });
+
+  it("allows deleting a user who owns no subscribed workspace", async () => {
+    dbMock.workspaceMember.findFirst.mockResolvedValue(null);
+
+    await expect(assertNotSubscriptionOwner("user_1")).resolves.toBeUndefined();
   });
 });
