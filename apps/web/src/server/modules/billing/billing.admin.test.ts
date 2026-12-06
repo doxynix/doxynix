@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "pathe";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { appLogger } from "@/server/core/app-logger";
 import type { DbClient } from "@/server/core/db";
 
 import { listBillingIssues, replayBillingEvent, resolveBillingIssue } from "./billing.admin";
@@ -314,6 +315,119 @@ describe("resolveBillingIssue", () => {
     expect(result).toEqual({ resolved: false });
     expect(db.billingIssue.update).not.toHaveBeenCalled();
   });
+
+  it("closes a review issue without an external subscription and leaves Stripe alone", async () => {
+    const db = createDb();
+    db.billingIssue.findUnique.mockResolvedValue({
+      details: {},
+      externalObjectId: null,
+      kind: "SUBSCRIPTION_REVIEW",
+      status: "OPEN",
+      workspaceId: null,
+    });
+
+    const result = await resolveBillingIssue(asDb(db), {
+      actorUserId: "admin_1",
+      issueId: ISSUE_ID,
+    });
+
+    expect(result).toEqual({ resolved: true });
+    expect(stripeMock.subscriptions.retrieve).not.toHaveBeenCalled();
+    expect(db.billingSubscription.updateMany).not.toHaveBeenCalled();
+    expect(db.billingIssue.update).toHaveBeenCalledWith({
+      data: { details: {}, resolvedAt: expect.any(Date), status: "RESOLVED" },
+      where: { id: ISSUE_ID },
+    });
+  });
+
+  it("returns not found for an unknown issue", async () => {
+    const db = createDb();
+    db.billingIssue.findUnique.mockResolvedValue(null);
+
+    await expect(
+      resolveBillingIssue(asDb(db), { actorUserId: "admin_1", issueId: ISSUE_ID }),
+    ).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      message: "BILLING_ISSUE_NOT_FOUND",
+    });
+    expect(db.billingIssue.update).not.toHaveBeenCalled();
+  });
+
+  it("warns when the healed subscription still does not own access", async () => {
+    const db = createDb();
+    db.billingIssue.findUnique.mockResolvedValue({
+      details: {},
+      externalObjectId: "sub_1",
+      kind: "SUBSCRIPTION_REVIEW",
+      status: "OPEN",
+      workspaceId: WORKSPACE_ID,
+    });
+    db.billingCustomer.findFirst.mockResolvedValue({
+      externalCustomerId: "cus_1",
+      id: "bc_1",
+    });
+    stripeMock.subscriptions.retrieve.mockResolvedValue(stripeSubscription());
+    projectMock.mockResolvedValue({
+      accessState: "CANCELED",
+      mirrorId: "bs_1",
+      ownsAccess: false,
+      reviewReason: null,
+    });
+    const warn = vi.spyOn(appLogger, "warn");
+
+    const result = await resolveBillingIssue(asDb(db), {
+      actorUserId: "admin_1",
+      issueId: ISSUE_ID,
+    });
+
+    expect(result).toEqual({ resolved: true });
+    expect(warn).toHaveBeenCalledWith({
+      externalObjectId: "sub_1",
+      msg: "billing.review_projection_skipped_historical",
+      type: "billing.audit",
+      workspaceId: WORKSPACE_ID,
+    });
+    warn.mockRestore();
+  });
+
+  it("drops a non-object details payload when a note is added", async () => {
+    const db = createDb();
+    db.billingIssue.findUnique.mockResolvedValue({
+      details: ["stale"],
+      kind: "EVENT_DEAD_LETTER",
+      status: "OPEN",
+    });
+
+    await resolveBillingIssue(asDb(db), {
+      actorUserId: "admin_1",
+      issueId: ISSUE_ID,
+      note: "operator follow-up",
+    });
+
+    const update = db.billingIssue.update.mock.calls[0]?.[0] as {
+      data: { details: Record<string, unknown> };
+    };
+
+    expect(update.data.details).toEqual({ resolutionNote: "operator follow-up" });
+  });
+
+  it("leaves stored details alone when no note is supplied", async () => {
+    const db = createDb();
+    db.billingIssue.findUnique.mockResolvedValue({
+      details: null,
+      kind: "TAX_LOCATION",
+      status: "OPEN",
+    });
+
+    await resolveBillingIssue(asDb(db), { actorUserId: "admin_1", issueId: ISSUE_ID });
+
+    const update = db.billingIssue.update.mock.calls[0]?.[0] as {
+      data: { details?: unknown; status: string };
+    };
+
+    expect(update.data.details).toBeUndefined();
+    expect(update.data.status).toBe("RESOLVED");
+  });
 });
 
 describe("listBillingIssues", () => {
@@ -338,6 +452,38 @@ describe("listBillingIssues", () => {
 
     expect(result.items).toHaveLength(50);
     expect(result.nextCursor).toBe("issue_49");
+  });
+
+  it("lists every issue when no filter is supplied", async () => {
+    const db = createDb();
+
+    const result = await listBillingIssues(asDb(db), {});
+
+    expect(result).toEqual({ items: [], nextCursor: null });
+    expect(db.billingIssue.findMany).toHaveBeenCalledWith({
+      orderBy: [{ lastSeenAt: "desc" }, { id: "desc" }],
+      take: 51,
+      where: {},
+    });
+  });
+
+  it("scopes the page to the requested cursor, severity and status", async () => {
+    const db = createDb();
+
+    const result = await listBillingIssues(asDb(db), {
+      cursor: "issue_49",
+      severity: "CRITICAL",
+      status: "OPEN",
+    });
+
+    expect(result).toEqual({ items: [], nextCursor: null });
+    expect(db.billingIssue.findMany).toHaveBeenCalledWith({
+      cursor: { id: "issue_49" },
+      orderBy: [{ lastSeenAt: "desc" }, { id: "desc" }],
+      skip: 1,
+      take: 51,
+      where: { severity: "CRITICAL", status: "OPEN" },
+    });
   });
 });
 

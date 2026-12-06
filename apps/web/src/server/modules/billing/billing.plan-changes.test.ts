@@ -49,11 +49,12 @@ function mirror(overrides: Record<string, unknown> = {}) {
 }
 
 function createFakeDb(
-  options: { entitlementState?: string; members?: number; mirror?: unknown } = {},
+  options: { entitlementState?: string; lock?: boolean; members?: number; mirror?: unknown } = {},
 ) {
   let members = options.members ?? 2;
   let operationCount = 0;
   const operations = new Map<string, OperationRow>();
+  const queryRaw = vi.fn(async () => [{ locked: options.lock ?? true }]);
 
   const db = {
     billingOperation: {
@@ -134,9 +135,17 @@ function createFakeDb(
     workspaceUsage: { findUnique: vi.fn().mockResolvedValue(null) },
   };
 
+  if (options.lock != null) {
+    Object.assign(db, {
+      $queryRawTyped: queryRaw,
+      $transaction: vi.fn(async (fn: (client: typeof db) => unknown) => fn(db)),
+    });
+  }
+
   return {
     db: db as unknown as DbClient,
     operations,
+    queryRaw,
     setMembers: (value: number) => {
       members = value;
     },
@@ -310,5 +319,68 @@ describe("changeSeats", () => {
     await changeSeats(changeInput(fake, 3));
 
     expect(fake.db.workspaceEntitlement.upsert).not.toHaveBeenCalled();
+  });
+
+  it("takes the workspace advisory lock before calling Stripe", async () => {
+    const fake = createFakeDb({ lock: true });
+
+    const result = await changeSeats(changeInput(fake, 3));
+
+    expect(fake.queryRaw).toHaveBeenCalledTimes(1);
+    expect(stripeMock.subscriptions.update).toHaveBeenCalledTimes(1);
+    expect(result).toMatchObject({
+      changed: true,
+      prorationBehavior: "always_invoice",
+      quantity: 3,
+    });
+  });
+
+  it("refuses the change when another request holds the workspace lock", async () => {
+    const fake = createFakeDb({ lock: false });
+
+    await expect(changeSeats(changeInput(fake, 3))).rejects.toMatchObject({
+      code: "CONFLICT",
+      message: "CONCURRENT_SEAT_CHANGE",
+    });
+    expect(stripeMock.subscriptions.update).not.toHaveBeenCalled();
+    expect([...fake.operations.values()]).toEqual([
+      expect.objectContaining({ errorCode: "CONCURRENT_SEAT_CHANGE", status: "FAILED" }),
+    ]);
+  });
+
+  it("refuses a price that is not in the catalog", async () => {
+    const fake = createFakeDb({ mirror: mirror({ externalPriceId: "price_unknown" }) });
+
+    await expect(changeSeats(changeInput(fake, 3))).rejects.toMatchObject({
+      code: "CONFLICT",
+      message: "BILLING_NOT_CHANGEABLE",
+    });
+    expect(stripeMock.subscriptions.update).not.toHaveBeenCalled();
+    expect(fake.operations.size).toBe(0);
+  });
+
+  it("recomputes the proration when a replay stored none", async () => {
+    const fake = createFakeDb({ members: 1 });
+
+    const first = await changeSeats(changeInput(fake, 1));
+    const stored = fake.operations.get(`${WORKSPACE_ID}:${REQUEST_ID}`);
+
+    if (stored == null) {
+      throw new Error("fixture must persist the seat-change operation");
+    }
+
+    stored.resultJson = {};
+
+    const replay = await changeSeats(changeInput(fake, 1));
+
+    expect(first).toMatchObject({ prorationBehavior: "create_prorations", replayed: false });
+    expect(replay).toEqual({
+      changed: true,
+      operationId: "op_1",
+      prorationBehavior: "create_prorations",
+      quantity: 1,
+      replayed: true,
+    });
+    expect(stripeMock.subscriptions.update).toHaveBeenCalledTimes(1);
   });
 });

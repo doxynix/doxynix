@@ -3,7 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DbClient } from "@/server/core/db";
 
 import { proPlan } from "./billing.catalog";
-import { applyInvoiceEvent, GRACE_PERIOD_MS } from "./billing.invoices";
+import {
+  applyInvoiceEvent,
+  GRACE_PERIOD_MS,
+  retrieveSubscriptionForInvoice,
+} from "./billing.invoices";
 
 const WORKSPACE_ID = "0195a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5d";
 const CUSTOMER_ID = "cus_1";
@@ -22,7 +26,7 @@ type Mirror = {
   externalStatus: string;
 };
 
-type LedgerRow = { amount: bigint; entryKey: string; kind: string };
+type LedgerRow = { amount: bigint; entryKey: string; kind: string; occurredAt: Date };
 
 function subscription(overrides: Record<string, unknown> = {}) {
   return {
@@ -262,6 +266,39 @@ describe("invoice.paid", () => {
     expect(fake.mirror.activatedAt).toBeNull();
     expect(stripeMock.subscriptions.retrieve).not.toHaveBeenCalled();
   });
+
+  it("activates the subscription without projecting a missing Stripe object", async () => {
+    const fake = createFakeTx();
+
+    await applyInvoiceEvent(
+      fake.tx,
+      paidInput({
+        invoice: invoice({ id: "in_no_subscription_object" }),
+        subscription: null,
+      }),
+    );
+
+    expect(fake.ledger.get("INVOICE_PAID:in_no_subscription_object:paid")?.amount).toBe(
+      BigInt(1900),
+    );
+    expect(fake.mirror.activatedAt).toEqual(NOW);
+    expect(fake.entitlementUpdates).toHaveLength(0);
+    expect(stripeMock.subscriptions.retrieve).not.toHaveBeenCalled();
+  });
+
+  it("dates the ledger entry at the event time when Stripe reports no paid_at", async () => {
+    const fake = createFakeTx();
+
+    await applyInvoiceEvent(
+      fake.tx,
+      paidInput({
+        invoice: invoice({ id: "in_no_paid_at", status_transitions: {} }),
+      }),
+    );
+
+    expect(fake.ledger.get("INVOICE_PAID:in_no_paid_at:paid")?.occurredAt).toEqual(NOW);
+    expect(fake.mirror.activatedAt).toEqual(NOW);
+  });
 });
 
 describe("invoice.payment_failed", () => {
@@ -332,5 +369,117 @@ describe("invoice.payment_failed", () => {
     );
 
     expect(fake.entitlementUpdates.at(-1)).toMatchObject({ accessState: "GRACE" });
+  });
+
+  it("ignores a failed payment for a one-off invoice", async () => {
+    const fake = createFakeTx({ activatedAt: new Date("2026-09-01T00:00:00.000Z") });
+
+    await applyInvoiceEvent(
+      fake.tx,
+      paidInput({
+        eventCreatedAt: FAILED_AT,
+        eventType: "invoice.payment_failed",
+        invoice: invoice({ parent: null }),
+        now: FAILED_AT,
+        subscription: null,
+      }),
+    );
+
+    expect(fake.mirrorUpdates).toHaveLength(0);
+    expect(fake.mirror.graceEndsAt).toBeNull();
+    expect(fake.entitlementUpdates).toHaveLength(0);
+  });
+
+  it("opens grace from the mirror even when the Stripe object is missing", async () => {
+    const fake = createFakeTx({ activatedAt: new Date("2026-09-01T00:00:00.000Z") });
+
+    await applyInvoiceEvent(
+      fake.tx,
+      paidInput({
+        eventCreatedAt: FAILED_AT,
+        eventType: "invoice.payment_failed",
+        now: FAILED_AT,
+        subscription: null,
+      }),
+    );
+
+    expect(fake.mirror.graceEndsAt).toEqual(new Date(FAILED_AT.getTime() + GRACE_PERIOD_MS));
+    expect(fake.mirror.pastDueStartedAt).toEqual(FAILED_AT);
+    expect(fake.entitlementUpdates).toHaveLength(0);
+  });
+});
+
+describe("invoice.finalization_failed", () => {
+  function taxInvoice(overrides: Record<string, unknown> = {}) {
+    return invoice({
+      automatic_tax: { status: "requires_location_inputs" },
+      ...overrides,
+    });
+  }
+
+  it("raises the tax issue for a one-off invoice without touching a subscription", async () => {
+    const fake = createFakeTx();
+
+    await applyInvoiceEvent(
+      fake.tx,
+      paidInput({
+        eventType: "invoice.finalization_failed",
+        invoice: taxInvoice({ id: "in_one_off_tax", parent: null }),
+      }),
+    );
+
+    expect(fake.tx.billingSubscription.updateMany).not.toHaveBeenCalled();
+    expect(fake.tx.billingIssue.createMany).toHaveBeenCalledWith({
+      data: [
+        expect.objectContaining({
+          details: { needsAction: "TAX_LOCATION" },
+          externalObjectId: "in_one_off_tax",
+          kind: "TAX_LOCATION",
+        }),
+      ],
+      skipDuplicates: true,
+    });
+  });
+
+  it("ignores an invoice event it does not handle", async () => {
+    const fake = createFakeTx();
+
+    await applyInvoiceEvent(fake.tx, paidInput({ eventType: "invoice.created" }));
+
+    expect(fake.ledger.size).toBe(0);
+    expect(fake.mirrorUpdates).toHaveLength(0);
+    expect(fake.entitlementUpdates).toHaveLength(0);
+  });
+});
+
+describe("retrieveSubscriptionForInvoice", () => {
+  beforeEach(() => {
+    stripeMock.subscriptions.retrieve.mockReset();
+  });
+
+  it("does not call Stripe for an invoice without a subscription", async () => {
+    await expect(
+      retrieveSubscriptionForInvoice(invoice({ parent: null }) as never),
+    ).resolves.toBeNull();
+    expect(stripeMock.subscriptions.retrieve).not.toHaveBeenCalled();
+  });
+
+  it("retrieves the subscription id from an expanded parent with the latest invoice expanded", async () => {
+    const canonical = subscription();
+    stripeMock.subscriptions.retrieve.mockResolvedValue(canonical);
+
+    const result = await retrieveSubscriptionForInvoice(
+      invoice({
+        parent: {
+          subscription_details: { subscription: { id: SUBSCRIPTION_ID } },
+          type: "subscription_details",
+        },
+      }) as never,
+    );
+
+    expect(result).toBe(canonical);
+    expect(stripeMock.subscriptions.retrieve).toHaveBeenCalledWith(SUBSCRIPTION_ID, {
+      expand: ["latest_invoice"],
+    });
   });
 });

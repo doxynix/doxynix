@@ -30,6 +30,19 @@ vi.mock("./billing.tax", () => ({
   runTaxPreflight: taxMock.preflight,
 }));
 
+const envFlags = vi.hoisted(() => ({ prod: false }));
+
+vi.mock("@/shared/config/env.flags", () => ({
+  IS_ANALYZE: false,
+  IS_CI: false,
+  IS_DEV: false,
+  get IS_PROD() {
+    return envFlags.prod;
+  },
+  IS_RATE_LIMIT_ENABLED: true,
+  IS_TEST: true,
+}));
+
 type OperationRow = {
   errorCode: null | string;
   id: string;
@@ -64,11 +77,17 @@ function uniqueViolation() {
 // replay/conflict behaviour under test is the production one, not a stub.
 function createFakeDb(
   options: {
+    completeSession?: boolean;
     currentSubscription?: boolean;
     existingCustomerId?: string;
+    failCleanup?: boolean;
     members?: number;
     openSession?: boolean;
-    completeSession?: boolean;
+    recentSession?: {
+      createdAt: Date;
+      externalCheckoutSessionId: string;
+      externalStatus: string;
+    };
   } = {},
 ) {
   let members = options.members ?? 2;
@@ -109,6 +128,10 @@ function createFakeDb(
         return {};
       },
       deleteMany: async ({ where }: { where: { externalCheckoutSessionId: string } }) => {
+        if (options.failCleanup === true) {
+          throw new Error("checkout session cleanup unavailable");
+        }
+
         const before = sessions.length;
 
         for (let index = sessions.length - 1; index >= 0; index -= 1) {
@@ -120,7 +143,8 @@ function createFakeDb(
         return { count: before - sessions.length };
       },
       findFirst: async () =>
-        options.openSession === true
+        options.recentSession ??
+        (options.openSession === true
           ? { createdAt: new Date(), externalCheckoutSessionId: "cs_open", externalStatus: "open" }
           : options.completeSession === true
             ? {
@@ -128,7 +152,7 @@ function createFakeDb(
                 externalCheckoutSessionId: "cs_done",
                 externalStatus: "complete",
               }
-            : null,
+            : null),
       update: async ({
         data,
         where,
@@ -252,6 +276,7 @@ function createFakeDb(
 
   return {
     db: transactional as unknown as DbClient,
+    operations,
     sessions,
     setMembers: (value: number) => {
       members = value;
@@ -285,6 +310,7 @@ describe("createCheckoutSession", () => {
     stripeMock.checkout.sessions.retrieve.mockReset();
     taxMock.required = [];
     taxMock.preflight.mockReset();
+    envFlags.prod = false;
   });
 
   it("creates a classic subscription session with tax, address and seat quantity", async () => {
@@ -433,5 +459,158 @@ describe("createCheckoutSession", () => {
       message: "NO_ACTIVE_MEMBERS",
     });
     expect(stripeMock.customers.create).not.toHaveBeenCalled();
+  });
+
+  it("rejects a replayed operation whose stored result has no session", async () => {
+    const fake = createFakeDb();
+
+    await createCheckoutSession(checkoutInput(fake));
+    const stored = fake.operations.get(`${WORKSPACE_ID}:${REQUEST_ID}`);
+
+    if (stored == null) {
+      throw new Error("fixture must persist the checkout operation");
+    }
+
+    stored.resultJson = null;
+
+    await expect(createCheckoutSession(checkoutInput(fake))).rejects.toMatchObject({
+      code: "INTERNAL_SERVER_ERROR",
+      message: "BILLING_CHECKOUT_RESULT_MISSING",
+    });
+    expect(stripeMock.checkout.sessions.create).toHaveBeenCalledTimes(1);
+  });
+
+  it("replaces an abandoned pending placeholder before creating a session", async () => {
+    const fake = createFakeDb({
+      existingCustomerId: "cus_existing",
+      recentSession: {
+        createdAt: new Date(Date.now() - 11 * 60 * 1000),
+        externalCheckoutSessionId: "pending:old",
+        externalStatus: "pending",
+      },
+    });
+    fake.sessions.push({
+      externalCheckoutSessionId: "pending:old",
+      externalCustomerId: "",
+      externalStatus: "pending",
+      workspaceId: WORKSPACE_ID,
+    });
+
+    const result = await createCheckoutSession(checkoutInput(fake));
+
+    expect(result).toEqual({ sessionId: "cs_new", url: CHECKOUT_URL });
+    expect(stripeMock.checkout.sessions.create).toHaveBeenCalledTimes(1);
+    expect(fake.sessions.map((row) => row.externalCheckoutSessionId)).toEqual(["cs_new"]);
+  });
+
+  it("refuses a second checkout when the open session cannot be read", async () => {
+    const fake = createFakeDb({ existingCustomerId: "cus_existing", openSession: true });
+    stripeMock.checkout.sessions.retrieve.mockRejectedValue(new Error("stripe timeout"));
+
+    await expect(createCheckoutSession(checkoutInput(fake))).rejects.toMatchObject({
+      code: "CONFLICT",
+      message: "CHECKOUT_IN_PROGRESS",
+    });
+    expect(stripeMock.checkout.sessions.create).not.toHaveBeenCalled();
+    expect(fake.sessions).toHaveLength(0);
+  });
+
+  it("blocks a fresh pending placeholder from another tab", async () => {
+    const fake = createFakeDb({
+      existingCustomerId: "cus_existing",
+      recentSession: {
+        createdAt: new Date(),
+        externalCheckoutSessionId: "pending:other",
+        externalStatus: "pending",
+      },
+    });
+
+    await expect(createCheckoutSession(checkoutInput(fake))).rejects.toMatchObject({
+      code: "CONFLICT",
+      message: "CHECKOUT_IN_PROGRESS",
+    });
+    expect(stripeMock.checkout.sessions.create).not.toHaveBeenCalled();
+    expect(fake.sessions).toHaveLength(0);
+  });
+
+  it("refuses to reuse an open session that has no url", async () => {
+    const fake = createFakeDb({ existingCustomerId: "cus_existing", openSession: true });
+    stripeMock.checkout.sessions.retrieve.mockResolvedValue({
+      id: "cs_open",
+      status: "open",
+      url: null,
+    });
+
+    await expect(createCheckoutSession(checkoutInput(fake))).rejects.toMatchObject({
+      code: "CONFLICT",
+      message: "CHECKOUT_IN_PROGRESS",
+    });
+    expect(stripeMock.checkout.sessions.create).not.toHaveBeenCalled();
+  });
+
+  it("refuses to sell in production when no tax jurisdiction is configured", async () => {
+    envFlags.prod = true;
+    const fake = createFakeDb({ existingCustomerId: "cus_existing" });
+
+    await expect(createCheckoutSession(checkoutInput(fake))).rejects.toMatchObject({
+      code: "PRECONDITION_FAILED",
+      message: "TAX_NOT_CONFIGURED",
+    });
+    expect(taxMock.preflight).not.toHaveBeenCalled();
+    expect(stripeMock.customers.create).not.toHaveBeenCalled();
+    expect(fake.sessions).toHaveLength(0);
+  });
+
+  it("sells when every required tax jurisdiction is registered", async () => {
+    taxMock.required = ["US"];
+    taxMock.preflight.mockResolvedValue({
+      activeJurisdictions: ["US"],
+      missingJurisdictions: [],
+      settingsActive: true,
+    });
+    const fake = createFakeDb({ existingCustomerId: "cus_existing" });
+
+    await expect(createCheckoutSession(checkoutInput(fake))).resolves.toEqual({
+      sessionId: "cs_new",
+      url: CHECKOUT_URL,
+    });
+    expect(stripeMock.checkout.sessions.create).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses checkout when Stripe Tax settings are inactive", async () => {
+    taxMock.required = ["US"];
+    taxMock.preflight.mockResolvedValue({
+      activeJurisdictions: ["US"],
+      missingJurisdictions: [],
+      settingsActive: false,
+    });
+    const fake = createFakeDb({ existingCustomerId: "cus_existing" });
+
+    await expect(createCheckoutSession(checkoutInput(fake))).rejects.toMatchObject({
+      code: "PRECONDITION_FAILED",
+      message: "TAX_NOT_READY",
+    });
+    expect(stripeMock.checkout.sessions.create).not.toHaveBeenCalled();
+  });
+
+  it("propagates the Stripe failure even when placeholder cleanup fails", async () => {
+    const fake = createFakeDb({ existingCustomerId: "cus_existing", failCleanup: true });
+    stripeMock.checkout.sessions.create.mockRejectedValue(new Error("checkout unavailable"));
+
+    await expect(createCheckoutSession(checkoutInput(fake))).rejects.toThrow(
+      "checkout unavailable",
+    );
+    expect(fake.sessions.map((row) => row.externalCheckoutSessionId)).toEqual([
+      `pending:${REQUEST_ID}`,
+    ]);
+  });
+
+  it("stores a null status when Stripe omits it", async () => {
+    stripeMock.checkout.sessions.create.mockResolvedValue({ id: "cs_new", url: CHECKOUT_URL });
+    const fake = createFakeDb();
+
+    await createCheckoutSession(checkoutInput(fake));
+
+    expect(fake.sessions[0]?.externalStatus).toBeNull();
   });
 });
