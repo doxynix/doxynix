@@ -814,22 +814,24 @@ Decision recorded: stay on **jsdom**. A happy-dom migration was evaluated and re
 savings, high churn in the hand-stubbed observers/media/canvas/location behaviour); browser truth stays
 with Playwright, not a different unit environment.
 
-## Where we are — 2026-12-06 (security + money branches)
+## Where we are — 2026-12-06 (router wiring)
 
-Unit **474 files / 6835 tests**, integration **42 / 281**, coverage **96.46 / 94.28**, `validate` **7/7**,
+Unit **480 files / 6862 tests**, integration **42 / 281**, coverage **96.68 / 94.29**, `validate` **7/7**,
 ledger **262 rows**.
 
-**Fourth and fifth real bugs: two security-detection gaps.** The AST sink rules only matched
-`call_expression`, so `new Function(userInput)` was never flagged, and the `innerHTML`/`outerHTML`
-assignment rule was missing from `.tsx`, `.jsx` and `.cjs` (only `.ts`/`.js` had it). Both fixed in
-`security-query-specs.ts`; four new detection cases, red-proven against the old rules.
+**Router wiring tests, scoped to the real risk.** The authorization table already proves every gate; what it
+cannot see is the resolver body, where `input`/`ctx` values are passed positionally. `repo.delete(db, id,
+workspaceId, userId)`, `apiKey.create(db, userId, workspaceId, input)`, `notification.deleteOne(db,
+notificationId, userId)`, `user.revokeOtherSessions(userId, sessionId)` and `analysis.getStructureNode(db,
+repoId, nodeId, workspaceId, aid)` all place two to four same-typed ids side by side, and a swap
+type-checks. Covered: `workspace`, `repo`, `api-key`, `billing`, `user`, `notifications`, `analysis-repo`.
+Each case names the invariant ("passes the repo id, then the workspace id, then the user id") and the red
+proof swaps the arguments in the source.
 
-**Branches closed to 100/100:** `users/owned-subscription` (live access-state set, the guard's query and
-`PRECONDITION_FAILED`), `billing/seat-sync` (lock behaviour: no Redis, busy lock after five attempts,
-release on throw, swallowed release failure), `billing/billing.ownership` (customer > subscription > id and
-`owner:unknown`), `analysis extractors/security-signals`, `core/usage` (73.5 -> 100 branch: missing-row
-fallbacks, the default clock, the period boundary) and `extractors/openapi-inventory`.
+The dead lane left a swapped `repo.router.ts` on disk — the swap compiled, which is exactly the premise.
 
-**Recorded, not fixed:** `route` argument swaps are still possible between same-typed ids. Two options
-weighed: tests for the ~20 risky procedures (chosen next) and branded id types (a pilot, because named
-parameters do **not** prevent `{ repoId: workspaceId }` from compiling while a brand does).
+Not tested, by decision: procedures that forward a single value unchanged. Outsourcing the rest of the
+resolvers (docs/pr-fixes/admin-user/audit) is queued behind them only where an id pair exists.
+
+**Next:** finish the remaining resolver pairs, then the branded-id pilot (two casts at the context boundary;
+`type-check` lists the signatures to update).
