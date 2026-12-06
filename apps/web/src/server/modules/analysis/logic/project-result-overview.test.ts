@@ -320,3 +320,106 @@ describe("projectResultOverview", () => {
     expect(nonFinite.scores.onboardingScore).toBeNull();
   });
 });
+
+describe("projectResultOverview: recognized blobs", () => {
+  it.each([
+    "complexityScore",
+    "executive_summary",
+    "findings",
+    "mainBottlenecks",
+    "mostComplexFiles",
+    "onboardingScore",
+    "repository_facts",
+    "scores",
+    "securityScore",
+    "techDebtScore",
+    "vulnerabilities",
+  ])("recognizes a blob whose only known key is %s", (key) => {
+    expect(projectResultOverview({ [key]: [] })).not.toBe("{}");
+  });
+});
+
+describe("projectResultOverview: text bounds", () => {
+  it("truncates each long text field to its documented cap", () => {
+    const parsed = JSON.parse(
+      projectResultOverview({
+        findings: [
+          {
+            description: "d".repeat(500),
+            evidence: [{ path: "f".repeat(500) }],
+            risk: "r".repeat(500),
+            title: "t".repeat(500),
+          },
+        ],
+        vulnerabilities: [{ file: "v".repeat(500), risk: "q".repeat(500) }],
+      }),
+    ) as {
+      topFindings: Array<{ description: string; file: string; risk: string; title: string }>;
+      topVulnerabilities: Array<{ file: string; risk: string }>;
+    };
+
+    const finding = parsed.topFindings[0];
+    expect(finding?.description).toHaveLength(200);
+    expect(finding?.file).toHaveLength(200);
+    expect(finding?.risk).toHaveLength(200);
+    expect(finding?.title).toHaveLength(200);
+    expect(parsed.topVulnerabilities[0]?.file).toHaveLength(200);
+    expect(parsed.topVulnerabilities[0]?.risk).toHaveLength(200);
+  });
+
+  it("caps topVulnerabilities at three entries", () => {
+    const vulnerabilities = Array.from({ length: 5 }, (_, index) => ({
+      file: `src/v${index}.sql`,
+      risk: "HIGH",
+    }));
+
+    const parsed = JSON.parse(projectResultOverview({ vulnerabilities })) as {
+      topVulnerabilities: Array<{ file: string }>;
+    };
+
+    expect(parsed.topVulnerabilities).toHaveLength(3);
+    expect(parsed.topVulnerabilities.map((item) => item.file)).toEqual([
+      "src/v0.sql",
+      "src/v1.sql",
+      "src/v2.sql",
+    ]);
+  });
+});
+
+describe("projectResultOverview: shrink order", () => {
+  it("drops findings from the end before surrendering the purpose", () => {
+    const findings = Array.from({ length: 5 }, () => ({
+      evidence: [{ path: "f".repeat(200) }],
+      severity: "r".repeat(200),
+      summary: "d".repeat(200),
+      title: "t".repeat(200),
+    }));
+
+    const parsed = JSON.parse(projectResultOverview({ findings })) as {
+      counts: { findings: number };
+      topFindings: Array<{ description: string }>;
+    };
+
+    expect(parsed.counts.findings).toBe(5);
+    expect(parsed.topFindings.length).toBeLessThan(parsed.counts.findings);
+    expect(parsed.topFindings[0]?.description).toBe("d".repeat(200));
+  });
+
+  it("consumes the purpose before trimming the string lists", () => {
+    const big = "x".repeat(200);
+    const parsed = JSON.parse(
+      projectResultOverview({
+        executive_summary: {
+          purpose: "p".repeat(400),
+          stack_details: Array.from({ length: 12 }, () => big),
+        },
+        mainBottlenecks: Array.from({ length: 5 }, () => big),
+        mostComplexFiles: Array.from({ length: 5 }, () => big),
+      }),
+    ) as { mainBottlenecks: string[]; purpose: string; stack: string[] };
+
+    expect(parsed.purpose).toBe("");
+    expect(parsed.stack.length).toBeGreaterThan(0);
+    expect(parsed.stack.length).toBeLessThan(12);
+  });
+});

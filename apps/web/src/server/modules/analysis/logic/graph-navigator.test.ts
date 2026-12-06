@@ -821,3 +821,167 @@ describe("repo wrappers (buildStructureMapPayload / buildStructureNodePayload)",
     expect(payload?.node.id).toBe("file:src/app.ts");
   });
 });
+
+describe("buildStructureNodePayloadFromContext (child aggregation)", () => {
+  const paths = [
+    "src/c.ts",
+    "src/features/a.ts",
+    "src/a.ts",
+    "src/b.ts",
+    "src/features/b.ts",
+    "src/readme.md",
+    "src/features/c.ts",
+  ];
+
+  const buildChildContext = () =>
+    makeContext({
+      allInterestingPaths: paths,
+      apiPaths: new Set(["src/b.ts"]),
+      groupMap: new Map([
+        ["src", makeGroupEntry(paths, { semanticCounts: counts({ backend: 1 }) })],
+      ]),
+    });
+
+  it("aggregates each child from its own scope and sorts groups before files", () => {
+    const payload = buildStructureNodePayloadFromContext(buildChildContext(), null, "group:src");
+    const children = payload?.children ?? [];
+
+    expect(children.map((child) => child.id)).toEqual([
+      "group:src/features",
+      "file:src/b.ts",
+      "file:src/a.ts",
+      "file:src/c.ts",
+    ]);
+
+    const groupChild = children.find((child) => child.id === "group:src/features");
+    expect(groupChild?.stats.pathCount).toBe(3);
+    expect(groupChild?.previewPaths).toEqual([
+      "src/features/a.ts",
+      "src/features/b.ts",
+      "src/features/c.ts",
+    ]);
+
+    const fileChild = children.find((child) => child.id === "file:src/b.ts");
+    expect(fileChild?.stats.pathCount).toBe(1);
+    expect(fileChild?.previewPaths).toEqual(["src/b.ts"]);
+
+    expect(children.some((child) => child.id === "file:src/readme.md")).toBe(false);
+    expect(payload?.inspect.contains).toEqual(children.map((child) => child.label));
+    expect(payload?.inspect.usedBy).toEqual([]);
+    expect(payload?.canDrillDeeper).toBe(true);
+  });
+});
+
+describe("buildStructureNodePayloadFromContext (child filtering)", () => {
+  it("falls back to every child when none is meaningful", () => {
+    const context = makeContext({
+      allInterestingPaths: ["src/readme.md"],
+      groupMap: new Map([["src", makeGroupEntry(["src/readme.md"])]]),
+    });
+
+    const payload = buildStructureNodePayloadFromContext(context, null, "group:src");
+
+    expect(payload?.children.map((child) => child.id)).toEqual(["file:src/readme.md"]);
+  });
+});
+
+describe("buildStructureNodePayloadFromContext (drilldown capability)", () => {
+  it("reports no deeper children for a group with only its own scope path", () => {
+    const context = makeContext({
+      allInterestingPaths: ["src"],
+      groupMap: new Map([["src", makeGroupEntry(["src"])]]),
+    });
+
+    const payload = buildStructureNodePayloadFromContext(context, null, "group:src");
+
+    expect(payload?.children).toEqual([]);
+    expect(payload?.canDrillDeeper).toBe(false);
+  });
+
+  it("can drill into a group whose children are all files", () => {
+    const context = makeContext({
+      allInterestingPaths: ["src/a.ts", "src/b.ts"],
+      groupMap: new Map([["src", makeGroupEntry(["src/a.ts", "src/b.ts"])]]),
+    });
+
+    const payload = buildStructureNodePayloadFromContext(context, null, "group:src");
+
+    expect(payload?.children.every((child) => child.nodeType === "file")).toBe(true);
+    expect(payload?.canDrillDeeper).toBe(true);
+  });
+});
+
+describe("buildStructureNodePayloadFromContext (child caps)", () => {
+  const contextFor = (paths: string[]) =>
+    makeContext({
+      allInterestingPaths: paths,
+      groupMap: new Map([["src", makeGroupEntry(paths)]]),
+    });
+
+  it("caps groups at ten and files at six", () => {
+    const paths = [
+      ...Array.from({ length: 12 }, (_, index) => [
+        `src/g${index}/f0.ts`,
+        `src/g${index}/f1.ts`,
+      ]).flat(),
+      ...Array.from({ length: 8 }, (_, index) => `src/f${index}.ts`),
+    ];
+
+    const payload = buildStructureNodePayloadFromContext(contextFor(paths), null, "group:src");
+    const children = payload?.children ?? [];
+    const groupChildren = children.filter((child) => child.nodeType === "group");
+    const fileChildren = children.filter((child) => child.nodeType === "file");
+
+    expect(groupChildren).toHaveLength(10);
+    expect(fileChildren).toHaveLength(6);
+    expect(children.slice(0, 10).every((child) => child.nodeType === "group")).toBe(true);
+    expect(children.slice(10).every((child) => child.nodeType === "file")).toBe(true);
+    expect(new Set(children.map((child) => child.id)).size).toBe(children.length);
+    expect(payload?.inspect.dependsOn).toEqual(children.slice(0, 5).map((child) => child.label));
+  });
+
+  it("keeps the group and file buckets disjoint when there are few groups", () => {
+    const paths = [
+      "src/g0/f0.ts",
+      "src/g0/f1.ts",
+      "src/g1/f0.ts",
+      "src/g1/f1.ts",
+      ...Array.from({ length: 8 }, (_, index) => `src/f${index}.ts`),
+    ];
+
+    const payload = buildStructureNodePayloadFromContext(contextFor(paths), null, "group:src");
+    const children = payload?.children ?? [];
+
+    expect(children.filter((child) => child.nodeType === "group")).toHaveLength(2);
+    expect(children.filter((child) => child.nodeType === "file")).toHaveLength(6);
+    expect(new Set(children.map((child) => child.id)).size).toBe(children.length);
+  });
+});
+
+describe("buildTopLevelNodes prioritization", () => {
+  it("keeps a meaningful node that ranks below the capped fallback set", () => {
+    const groupMap = new Map<string, StructureGroupEntry>();
+    for (let index = 0; index < 14; index++) {
+      groupMap.set(`zeta${index}`, makeGroupEntry([], { semanticCounts: counts({ unknown: 1 }) }));
+    }
+    groupMap.set(
+      "src/zzz",
+      makeGroupEntry(["src/zzz/a.ts", "src/zzz/b.ts", "src/zzz/c.ts"], {
+        semanticCounts: counts({ unknown: 1 }),
+      }),
+    );
+
+    const nodes = buildTopLevelNodes(makeContext({ groupMap }));
+
+    expect(nodes.some((node) => node.path === "src/zzz")).toBe(true);
+    expect(nodes).toHaveLength(14);
+  });
+});
+
+describe("buildStructureNodeSummary description", () => {
+  it("prefixes a file description with its full path, not the group label", () => {
+    const payload = buildStructureNodePayloadFromContext(makeContext(), null, "file:src/app.ts");
+
+    expect(payload?.node.description.startsWith("src/app.ts: ")).toBe(true);
+  });
+});
