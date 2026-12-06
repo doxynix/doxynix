@@ -1,4 +1,4 @@
-import { NotificationSchema, PaginationMetaSchema } from "@doxynix/shared";
+import { NotificationIdSchema, NotificationSchema, PaginationMetaSchema } from "@doxynix/shared";
 import * as z from "zod";
 
 import { createTRPCRouter, protectedProcedure } from "@/server/core/trpc/init";
@@ -13,7 +13,7 @@ import { notificationsService } from "./notifications.service";
 
 export const notificationRouter = createTRPCRouter({
   deleteOne: protectedProcedure
-    .input(z.object({ id: z.uuid() }))
+    .input(z.object({ id: NotificationIdSchema }))
     .output(z.object({ success: z.boolean() }))
     .mutation(async ({ ctx, input }) => {
       return notificationsService.deleteOne(ctx.db, input.id, ctx.session.user.id);
@@ -65,7 +65,7 @@ export const notificationRouter = createTRPCRouter({
     }),
 
   markAs: protectedProcedure
-    .input(z.object({ id: z.uuid(), isRead: z.boolean() }))
+    .input(z.object({ id: NotificationIdSchema, isRead: z.boolean() }))
     .output(z.object({ success: z.boolean() }))
     .mutation(async ({ ctx, input }) => {
       return notificationsService.markAs(ctx.db, input.id, input.isRead, ctx.session.user.id);

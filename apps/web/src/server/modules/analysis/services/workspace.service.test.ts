@@ -1,3 +1,4 @@
+import type { RepoId, WorkspaceId } from "@doxynix/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DbClient } from "@/server/core/db";
@@ -56,8 +57,8 @@ vi.mock("../logic/doc-section-matcher", () => ({
 import { workspaceService } from "./workspace.service";
 
 const ANALYSIS_ID = "0195f000-0000-7000-8000-000000000001";
-const REPO_ID = "0195f000-0000-7000-8000-000000000002";
-const WORKSPACE_ID = "0195f000-0000-7000-8000-000000000003";
+const REPO_ID = "0195f000-0000-7000-8000-000000000002" as RepoId;
+const WORKSPACE_ID = "0195f000-0000-7000-8000-000000000003" as WorkspaceId;
 
 const NODE_ID = "file:src/app.ts";
 

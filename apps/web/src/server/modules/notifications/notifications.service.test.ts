@@ -1,3 +1,4 @@
+import type { NotificationId, UserId } from "@doxynix/shared";
 import { MAX_PAGE, NotifyType } from "@doxynix/shared";
 import { Prisma } from "@prisma/client";
 import { describe, expect, it, vi } from "vitest";
@@ -509,7 +510,9 @@ describe("notificationsService.deleteOne", () => {
     const { db } = createNotificationDbMock();
     const remove = vi.mocked(db.notification.delete);
 
-    await expect(notificationsService.deleteOne(db, "notif-1", "user-1")).resolves.toStrictEqual({
+    await expect(
+      notificationsService.deleteOne(db, "notif-1" as NotificationId, "user-1" as UserId),
+    ).resolves.toStrictEqual({
       success: true,
     });
     expect(remove).toHaveBeenCalledWith({ where: { id: "notif-1", userId: "user-1" } });
@@ -519,7 +522,9 @@ describe("notificationsService.deleteOne", () => {
     const { db } = createNotificationDbMock();
     vi.mocked(db.notification.delete).mockRejectedValue(prismaNotFound());
 
-    await expect(notificationsService.deleteOne(db, "notif-1", "user-1")).rejects.toMatchObject({
+    await expect(
+      notificationsService.deleteOne(db, "notif-1" as NotificationId, "user-1" as UserId),
+    ).rejects.toMatchObject({
       code: "NOT_FOUND",
       message: "Notification not found",
     });

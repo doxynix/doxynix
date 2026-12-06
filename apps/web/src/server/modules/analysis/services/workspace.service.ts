@@ -1,3 +1,4 @@
+import type { RepoId, WorkspaceId } from "@doxynix/shared";
 import { uniq } from "es-toolkit";
 import { normalize } from "pathe";
 
@@ -81,7 +82,7 @@ export const workspaceService = {
     };
   },
 
-  async getStructureMap(db: DbClient, repoId: string, workspaceId: string, aid?: string) {
+  async getStructureMap(db: DbClient, repoId: RepoId, workspaceId: WorkspaceId, aid?: string) {
     const repo = await analysisRepo.getRepoSnapshot(db, repoId, workspaceId, aid);
     if (repo == null) {
       return null;
@@ -92,9 +93,9 @@ export const workspaceService = {
 
   async getStructureNode(
     db: DbClient,
-    repoId: string,
+    repoId: RepoId,
     nodeId: string,
-    workspaceId: string,
+    workspaceId: WorkspaceId,
     aid?: string,
   ) {
     const repo = await analysisRepo.getRepoSnapshot(db, repoId, workspaceId, aid);

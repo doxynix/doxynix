@@ -1,3 +1,4 @@
+import type { RepoId, UserId, WorkspaceId } from "@doxynix/shared";
 import { MAX_PAGE, MessageCode, Status, Visibility } from "@doxynix/shared";
 import type { Prisma } from "@prisma/client";
 
@@ -158,7 +159,7 @@ export const repoService = {
     }
   },
 
-  async delete(db: DbClient, id: string, workspaceId: string, userId: string) {
+  async delete(db: DbClient, id: RepoId, workspaceId: WorkspaceId, userId: UserId) {
     try {
       await db.repo.delete({
         where: { id, workspaceId },
@@ -172,7 +173,7 @@ export const repoService = {
     }
   },
 
-  async deleteAll(db: DbClient, workspaceId: string, userId: string) {
+  async deleteAll(db: DbClient, workspaceId: WorkspaceId, userId: UserId) {
     try {
       await db.repo.deleteMany({ where: { workspaceId } });
 
@@ -184,7 +185,7 @@ export const repoService = {
     }
   },
 
-  async deleteByOwner(db: DbClient, owner: string, workspaceId: string, userId: string) {
+  async deleteByOwner(db: DbClient, owner: string, workspaceId: WorkspaceId, userId: UserId) {
     const result = await db.repo.deleteMany({
       where: {
         owner,

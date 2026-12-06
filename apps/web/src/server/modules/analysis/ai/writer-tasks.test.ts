@@ -93,14 +93,19 @@ function lastCall(): WriterCall {
   return callAt(callWithFallback.mock.calls.length - 1);
 }
 
+// Sliced rather than built into a RegExp: the tag is dynamic, and a dynamic pattern is a ReDoS
+// surface the security gate rejects even in a fixture helper.
 function section(prompt: string, tag: string): string {
-  const match = new RegExp(`<${tag}>\\n<!\\[CDATA\\[\\n([\\s\\S]*?)\\n\\]\\]>\\n</${tag}>`).exec(
-    prompt,
-  );
-  if (match?.[1] == null) {
+  const open = `<${tag}>\n<![CDATA[\n`;
+  const close = `\n]]>\n</${tag}>`;
+  const start = prompt.indexOf(open);
+  const end = start === -1 ? -1 : prompt.indexOf(close, start + open.length);
+
+  if (start === -1 || end === -1) {
     throw new Error(`expected a <${tag}> CDATA section in the prompt`);
   }
-  return match[1];
+
+  return prompt.slice(start + open.length, end);
 }
 
 const SIMPLE_WRITERS = [

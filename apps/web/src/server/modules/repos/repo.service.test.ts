@@ -1,3 +1,4 @@
+import type { RepoId, UserId, WorkspaceId } from "@doxynix/shared";
 import { MAX_PAGE, PublicRepoSchema, Status, Visibility } from "@doxynix/shared";
 import { Prisma } from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -291,7 +292,7 @@ function makeRepoRecord(overrides?: Record<string, unknown>) {
   };
 }
 
-const WORKSPACE_ID = "0195a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a71";
+const WORKSPACE_ID = "0195a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a71" as WorkspaceId;
 const REPO_INPUT = {
   limit: 10,
   sortBy: "updatedAt",
@@ -632,7 +633,7 @@ describe("repoService.deleteAll", () => {
   it("returns success when there is nothing to delete", async () => {
     const { db, deleteMany } = createDeleteAllDbMock();
 
-    const result = await repoService.deleteAll(db, WORKSPACE_ID, "user-1");
+    const result = await repoService.deleteAll(db, WORKSPACE_ID, "user-1" as UserId);
 
     expect(result).toStrictEqual({ success: true });
     expect(deleteMany).toHaveBeenCalledTimes(1);
@@ -645,7 +646,7 @@ describe("repoService.deleteAll", () => {
   it("never issues an unfiltered delete, even for an admin", async () => {
     const { db, deleteMany } = createDeleteAllDbMock();
 
-    await repoService.deleteAll(db, WORKSPACE_ID, "admin-1");
+    await repoService.deleteAll(db, WORKSPACE_ID, "admin-1" as UserId);
 
     expect(deleteMany).toHaveBeenCalledWith({ where: { workspaceId: WORKSPACE_ID } });
     const args = deleteMany.mock.calls[0]?.[0] as { where?: unknown } | undefined;
@@ -653,7 +654,7 @@ describe("repoService.deleteAll", () => {
   });
 });
 
-const USER_ID = "0195a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5d";
+const USER_ID = "0195a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5d" as UserId;
 
 const GITHUB_REPO = {
   created_at: "2024-01-01T00:00:00Z",
@@ -877,7 +878,9 @@ describe("repoService.delete", () => {
     const remove = vi.fn().mockResolvedValue({});
     const db = { repo: { delete: remove } } as unknown as DbClient;
 
-    await expect(repoService.delete(db, "repo-1", WORKSPACE_ID, USER_ID)).resolves.toStrictEqual({
+    await expect(
+      repoService.delete(db, "repo-1" as RepoId, WORKSPACE_ID, USER_ID),
+    ).resolves.toStrictEqual({
       success: true,
     });
 
@@ -897,7 +900,9 @@ describe("repoService.delete", () => {
       },
     } as unknown as DbClient;
 
-    await expect(repoService.delete(db, "repo-1", WORKSPACE_ID, USER_ID)).rejects.toMatchObject({
+    await expect(
+      repoService.delete(db, "repo-1" as RepoId, WORKSPACE_ID, USER_ID),
+    ).rejects.toMatchObject({
       code: "NOT_FOUND",
       message: "Repository not found",
     });
