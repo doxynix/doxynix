@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 
 import { NextRequest } from "next/server";
+import type { UserId } from "@doxynix/shared";
 import { enhance } from "@zenstackhq/runtime";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -51,7 +52,7 @@ function callerFor(user: TestUser, workspaceId?: string) {
         createdAt: user.createdAt,
         email: user.email ?? "",
         emailVerified: user.emailVerified,
-        id: user.id,
+        id: user.id as UserId,
         image: user.image,
         name: user.name ?? "User",
         role: user.role,

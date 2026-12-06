@@ -22,3 +22,5 @@ export type RepoSearchResult = {
   score: number;
   targetView: "code" | "docs" | "map";
 };
+
+export * from "./brand";

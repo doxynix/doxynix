@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import type { UserId } from "@doxynix/shared";
 
 import { auth } from "@/server/core/auth";
 import { verifyAndUseApiKey } from "@/server/core/auth/verify-api-key";
@@ -80,7 +81,13 @@ export async function createContext({ req }: Props) {
     redis: redisClient,
     req,
     requestInfo: store,
-    session: sessionContext,
+    session:
+      sessionContext == null
+        ? sessionContext
+        : {
+            ...sessionContext,
+            user: { ...sessionContext.user, id: sessionContext.user.id as UserId },
+          },
   };
 }
 

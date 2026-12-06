@@ -1,3 +1,4 @@
+import type { ApiKeyId, UserId, WorkspaceId } from "@doxynix/shared";
 import { ApiKeySchema, isApiKeyDead } from "@doxynix/shared";
 import { Prisma } from "@prisma/client";
 import { describe, expect, it, vi } from "vitest";
@@ -5,9 +6,9 @@ import { describe, expect, it, vi } from "vitest";
 import type { DbClient } from "@/server/core/db";
 import { apiKeyService } from "@/server/modules/api-keys/api-key.service";
 
-const KEY_ID = "0195a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b";
-const WORKSPACE_ID = "0195a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a70";
-const USER_ID = "0195a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5d";
+const KEY_ID = "0195a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b" as ApiKeyId;
+const WORKSPACE_ID = "0195a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a70" as WorkspaceId;
+const USER_ID = "0195a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5d" as UserId;
 
 function createApiKeyDbMock(rows: unknown[] = []) {
   const create = vi.fn().mockResolvedValue({ id: "replacement-id" });

@@ -181,7 +181,8 @@ describe("createContext with a bearer token", () => {
 
     const ctx = await createContext({ req: request({ authorization: "Bearer dxnx_revoked" }) });
 
-    expect(ctx.session).toBe(session);
+    // The context brands the session user id, so the session is a copy rather than the same object.
+    expect(ctx.session).toStrictEqual(session);
     expect(ctx).not.toHaveProperty("apiKeyScopes");
     expect(ctx.requestInfo.userId).toBe(USER_ID);
   });

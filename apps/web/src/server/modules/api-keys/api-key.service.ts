@@ -1,3 +1,4 @@
+import type { ApiKeyId, UserId, WorkspaceId } from "@doxynix/shared";
 import { ApiKeyScope, isApiKeyDead, MessageCode } from "@doxynix/shared";
 import type { Prisma } from "@prisma/client";
 
@@ -79,7 +80,7 @@ function normalizeKey(key: Prisma.ApiKeyGetPayload<{ select: typeof API_KEY_SELE
 }
 
 export const apiKeyService = {
-  async create(db: DbClient, userId: string, workspaceId: string, input: CreateKeyInput) {
+  async create(db: DbClient, userId: UserId, workspaceId: WorkspaceId, input: CreateKeyInput) {
     const fullKey = generateApiKey();
     const displayPrefix = fullKey.slice(0, 11);
     const payload = extractPayloadFromKey(fullKey);
@@ -158,7 +159,7 @@ export const apiKeyService = {
     };
   },
 
-  async revoke(db: DbClient, id: string, userId: string, workspaceId: string) {
+  async revoke(db: DbClient, id: ApiKeyId, userId: UserId, workspaceId: WorkspaceId) {
     try {
       await db.apiKey.update({
         data: { revoked: true, revokedAfter: null },
@@ -173,7 +174,7 @@ export const apiKeyService = {
     }
   },
 
-  async rotate(db: DbClient, id: string, userId: string, workspaceId: string) {
+  async rotate(db: DbClient, id: ApiKeyId, userId: UserId, workspaceId: WorkspaceId) {
     const rotateKey = async (client: DbClient) => {
       const existing = await client.apiKey.findFirst({ where: { id, workspaceId } });
 
