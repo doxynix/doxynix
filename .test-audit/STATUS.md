@@ -814,17 +814,27 @@ Decision recorded: stay on **jsdom**. A happy-dom migration was evaluated and re
 savings, high churn in the hand-stubbed observers/media/canvas/location behaviour); browser truth stays
 with Playwright, not a different unit environment.
 
-## Where we are — 2026-12-06 (router wiring complete)
+## Where we are — 2026-12-06 (branded ids pilot landed)
 
-Unit **484 files / 6876 tests**, integration **42 / 281**, coverage **96.78 / 94.29**, `validate` **7/7**.
+Unit **484 files / 6876 tests**, `packages/shared` 5/19, integration **42 / 281**, `validate` **7/7**.
 
-`admin-user` and `audit` closed the last id pairs: the acting admin must never be replaced by the target
-(`deleteUser`, `setBanned`, `setRole`), `listSessions` must map `input.id` into the service's `userId` field,
-and the audit reads must be scoped to the caller before the log id.
+**Pilot (on the branch, by owner request):** `Brand<T, B>` plus `UserId`, `WorkspaceId` and `ApiKeyId` in
+`packages/shared`. Brands are applied at the two *producers* — `createContext` (`session.user.id`) and
+`resolveWorkspace` (`workspace.id`) — so the inferred tRPC `Context` carries them everywhere without touching
+a resolver. The `api-key` service signatures and the `api-key` router were updated.
 
-**Test-authoring gotcha found here:** `adminProcedure` re-reads the admin's second factor from the database
-(`ctx.prisma.user.findUnique` -> `{ _count: { passkeys }, twoFactorEnabled }`) and ignores the session flag,
-so an admin-router caller fixture must stub that query, not just set `session.user.twoFactorEnabled`. A
-banned-user change also requires a `code` in the input (`AdminSetBannedSchema.refine`).
+Proven by the compiler: swapping `ctx.workspace.id` into `apiKeyService.revoke`'s `userId` slot fails
+`type-check` with `WorkspaceId is not assignable to UserId`. `brand.test.ts` pins the mechanism with a
+`@ts-expect-error` that turns into an "unused directive" error if the brand is removed.
 
-**Next: branded-id pilot, own branch/PR.** Plan is in the previous section and unchanged.
+Blast radius was 20 type errors in 5 files, all at legitimate boundaries (two synthetic-session builders, one
+`createCaller` fixture, three test constants). Zod's `.brand()` is a different nominal symbol, so the router
+casts the schema-validated uuid once instead.
+
+**To finish the idea:**
+1. Brand the services that take several ids (`repo.delete`, `notifications.deleteOne`,
+   `analysis.getStructureNode`) and remove the wiring tests the compiler now covers.
+2. Add `UserIdSchema`-style helpers in `packages/shared` so no call site needs `as ApiKeyId`.
+3. A semgrep rule banning `as UserId`/`as WorkspaceId` outside `brand.ts`.
+
+**Still open:** e2e/visual (needs Doppler or a local `apps/web/.env.local` with `GITHUB_APP_PRIVATE_KEY`).
