@@ -47,6 +47,16 @@ describe("adjustIndentation", () => {
   it("applies target indent to lines that do not start with the search indent", () => {
     expect(adjustIndentation(["z", "  y"], "  ", "\t")).toEqual(["\tz", "\ty"]);
   });
+
+  // breaks when: `line.trim()` becomes `line`, so whitespace-only lines are re-indented instead of emptied.
+  it("empties whitespace-only lines instead of re-indenting them", () => {
+    expect(adjustIndentation(["   ", "x"], " ", "\t")).toEqual(["", "\tx"]);
+  });
+
+  // breaks when: `trimStart` becomes `trimEnd`, discarding meaningful trailing whitespace.
+  it("preserves trailing whitespace when only leading indentation is rewritten", () => {
+    expect(adjustIndentation(["x  "], "\t", "")).toEqual(["x  "]);
+  });
 });
 
 describe("getTokens", () => {
@@ -259,5 +269,167 @@ describe("applySurgicalEditBlock", () => {
     // 0.75 (alpha) + 1.0 (aligned blank) + 1.0 (beta) over three lines
     expect(result.similarity).toBeCloseTo(0.9167, 4);
     expect(result.content).toBe("const alpha = THREE;\n\nconst beta = TWO;");
+  });
+
+  // breaks when: the left token boundary is dropped (`before` always "").
+  it("refuses an anchor that starts inside a longer token", () => {
+    const file = "const across = 1;";
+    const result = applySurgicalEditBlock({
+      fileContent: file,
+      replaceBlock: "X",
+      searchBlock: "cross",
+    });
+
+    expect(result.kind).toBe("none");
+    expect(result.content).toBe(file);
+  });
+
+  // breaks when: the `-1` sentinel becomes `+1`, so an exact match at index 1 is treated as absent.
+  it("applies an exact match that starts at index 1", () => {
+    const result = applySurgicalEditBlock({
+      fileContent: "\nconst x = 1;",
+      replaceBlock: "const x = 2;",
+      searchBlock: "const x = 1;",
+    });
+
+    expect(result.kind).toBe("exact");
+    expect(result.content).toBe("\nconst x = 2;");
+  });
+
+  // breaks when: the search block's own indentation is ignored when re-indenting the replacement.
+  it("re-indents a replacement relative to the search block's indentation", () => {
+    const result = applySurgicalEditBlock({
+      fileContent: "    const x = 1;",
+      replaceBlock: "\tconst x = 10;\n\t  log(x);",
+      searchBlock: "\tconst x = 1;",
+    });
+
+    expect(result.kind).toBe("indent");
+    expect(result.content).toBe("    const x = 10;\n      log(x);");
+  });
+
+  // breaks when: the first non-empty search line is chosen blindly, so a leading whitespace line
+  // supplies the wrong source indent.
+  it("skips a leading whitespace-only search line when deciding indentation", () => {
+    const result = applySurgicalEditBlock({
+      fileContent: "\n    const x = 1;",
+      replaceBlock: "   \n  const x = 10;\n    log(x);",
+      searchBlock: "   \n  const x = 1;",
+    });
+
+    expect(result.kind).toBe("indent");
+    expect(result.content).toBe("\n    const x = 10;\n      log(x);");
+  });
+
+  // breaks when: a blank file line is treated as matching a non-empty search line.
+  it("does not align a non-empty search line with a blank file line", () => {
+    const file = "alpha beta\n\nepsilon zeta";
+    const result = applySurgicalEditBlock({
+      fileContent: file,
+      replaceBlock: "ALPHA\nGAMMA\nEPSILON",
+      searchBlock: "alpha beta\ngamma delta\nepsilon zeta",
+    });
+
+    expect(result.kind).toBe("none");
+    expect(result.content).toBe(file);
+  });
+
+  // breaks when: the indent detector keeps overwriting, so the last matched line wins.
+  it("indents a replacement from the first matched line, not the last", () => {
+    const result = applySurgicalEditBlock({
+      fileContent: "    const x = 1;\n        log(x);",
+      replaceBlock: "const x = 2;\nlog(x);",
+      searchBlock: "const x = 1;\nlog(x);",
+    });
+
+    expect(result.kind).toBe("indent");
+    expect(result.content).toBe("    const x = 2;\n    log(x);");
+  });
+
+  // breaks when: a blank file line contributes a perfect score to a non-empty search line.
+  it("does not reward a fuzzy window whose non-empty line meets a blank line", () => {
+    const file = "const x = 1;\n";
+    const result = applySurgicalEditBlock({
+      fileContent: file,
+      replaceBlock: "const x = 1;\nworld",
+      searchBlock: "const x = 1;\nhello",
+    });
+
+    expect(result.kind).toBe("none");
+    expect(result.content).toBe(file);
+  });
+
+  // breaks when: the fuzzy indent detector never sets or keeps overwriting the window indent.
+  it("indents a fuzzy replacement from the first matched line, not the last", () => {
+    const result = applySurgicalEditBlock({
+      fileContent: "    const base = 100;\n        const total = price + tax;",
+      replaceBlock: "const base = 200;\nconst total = price + fees;",
+      searchBlock: "const base = 100;\nconst total = price + fees;",
+    });
+
+    expect(result.kind).toBe("fuzzy");
+    expect(result.content).toBe("    const base = 200;\n    const total = price + fees;");
+  });
+
+  // breaks when: a later equally similar window replaces the first best window.
+  it("keeps the first of two equally similar fuzzy windows", () => {
+    const result = applySurgicalEditBlock({
+      fileContent: "a b c d e f g x;\na b c d e f g y;",
+      replaceBlock: "REPLACED",
+      searchBlock: "a b c d e f g h;",
+    });
+
+    expect(result.kind).toBe("fuzzy");
+    expect(result.content).toBe("REPLACED\na b c d e f g y;");
+  });
+
+  // breaks when: the 0.75 threshold becomes inclusive and a non-match is spliced anyway.
+  it("refuses a fuzzy window that scores exactly the 0.75 threshold", () => {
+    const file = "const keep = 1;\nconst x = b;";
+    const result = applySurgicalEditBlock({
+      fileContent: file,
+      replaceBlock: "const keep = 2;\nconst x = a;",
+      searchBlock: "const keep = 1;\nconst x = a;",
+    });
+
+    expect(result.kind).toBe("none");
+    expect(result.content).toBe(file);
+  });
+
+  // breaks when: phantom windows past the end or a null indent are turned into an edit.
+  it("edits a whitespace-only anchor that matches a run of blank lines", () => {
+    const result = applySurgicalEditBlock({
+      fileContent: " \n \n ",
+      replaceBlock: "const x = 1;",
+      searchBlock: "\n\n",
+    });
+
+    expect(result.kind).toBe("indent");
+    expect(result.content).toBe("const x = 1;");
+  });
+
+  // breaks when: the fuzzy loop scores windows past the end of the file.
+  it("does not score fuzzy windows past the end of the file", () => {
+    const file = "alpha beta";
+    const result = applySurgicalEditBlock({
+      fileContent: file,
+      replaceBlock: "const x = 1;",
+      searchBlock: "\n\n\n",
+    });
+
+    expect(result.kind).toBe("none");
+    expect(result.content).toBe(file);
+  });
+
+  // breaks when: a null detected indent in the fuzzy path is turned into literal text.
+  it("keeps replacement indentation when the best fuzzy window is all blank", () => {
+    const result = applySurgicalEditBlock({
+      fileContent: "\n\n\n\n",
+      replaceBlock: "WRITE",
+      searchBlock: "x\n\n\n\n",
+    });
+
+    expect(result.kind).toBe("fuzzy");
+    expect(result.content).toBe("WRITE");
   });
 });

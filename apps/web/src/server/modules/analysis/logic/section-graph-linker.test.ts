@@ -203,4 +203,180 @@ describe("DocumentFormatter.withGraphLinks", () => {
 
     expect(sections[0]?.graphNodeIds).toEqual([]);
   });
+
+  // breaks when: the heading anchor is dropped, so a '#' inside body text starts a section.
+  it("does not treat a '#' inside a body line as a heading", () => {
+    const result = DocumentFormatter.withGraphLinks(
+      "# Title\nA # hash inside",
+      null,
+      "README",
+      "1",
+    );
+
+    expect(result.sections).toHaveLength(1);
+    expect(result.sections[0]).toMatchObject({ content: "A # hash inside", title: "Title" });
+  });
+
+  // breaks when: a whitespace run in a heading no longer collapses into one slug separator.
+  it("collapses whitespace runs in a section id", () => {
+    const result = DocumentFormatter.withGraphLinks(
+      "## My  Great   Section\n",
+      null,
+      "README",
+      "1",
+    );
+
+    expect(result.sections[0]?.id).toBe("section-readme-my-great-section");
+  });
+
+  // breaks when: the mention patterns stop tolerating extra whitespace between words.
+  it("links a component mention written with extra whitespace", () => {
+    const graph = { nodes: [{ id: "user-node", label: "UserService" }] };
+
+    const sections = DocumentFormatter.withGraphLinks(
+      "# Features\nThe component  named  UserService handles auth.",
+      graph,
+      "README",
+      "1",
+    ).sections;
+
+    expect(sections[0]?.graphNodeIds).toEqual(["user-node"]);
+  });
+
+  it("links a file mention written with extra whitespace", () => {
+    const graph = { nodes: [{ id: "app-node", name: "src/app.ts" }] };
+
+    const sections = DocumentFormatter.withGraphLinks(
+      "# Entry\nThe file  src/app.ts is the entry.",
+      graph,
+      "README",
+      "1",
+    ).sections;
+
+    expect(sections[0]?.graphNodeIds).toEqual(["app-node"]);
+  });
+
+  // breaks when: the `### component: Name` shape loses its whitespace handling or capture width.
+  it("links the '### component:' mention shape", () => {
+    const graph = { nodes: [{ id: "widget-node", label: "Widget" }] };
+
+    const sections = DocumentFormatter.withGraphLinks(
+      "# Parts\nsee ###  component:  Widget in the prose",
+      graph,
+      "README",
+      "1",
+    ).sections;
+
+    expect(sections[0]?.graphNodeIds).toEqual(["widget-node"]);
+  });
+
+  // breaks when: section content is joined without the newline separator.
+  it("joins multi-line section content with newlines", () => {
+    const document = ["## One", "first a", "first b", "## Two", "second a", "second b"].join("\n");
+
+    const sections = DocumentFormatter.withGraphLinks(document, null, "README", "1").sections;
+
+    expect(sections[0]?.content).toBe("first a\nfirst b");
+    expect(sections[1]?.content).toBe("second a\nsecond b");
+  });
+
+  // breaks when: whitespace-only text before the first heading counts as a preamble.
+  it("does not create a Preamble for whitespace-only text before the first heading", () => {
+    const result = DocumentFormatter.withGraphLinks("   \n  \n# Title\nBody", null, "README", "1");
+
+    expect(result.sections.map((section) => section.title)).toEqual(["Title"]);
+  });
+
+  // breaks when: the Preamble content joins without newlines or loses its identifier.
+  it("keeps a multi-line Preamble joined and identified", () => {
+    const result = DocumentFormatter.withGraphLinks(
+      "Lead one.\nLead two.\n# Title\nBody",
+      null,
+      "README",
+      "1",
+    );
+
+    const preamble = result.sections[0];
+    expect(preamble?.content).toBe("Lead one.\nLead two.");
+    expect(preamble?.id).toBe("section-readme-preamble");
+  });
+
+  // breaks when: a heading title keeps its trailing whitespace.
+  it("trims trailing whitespace from a heading title", () => {
+    const result = DocumentFormatter.withGraphLinks("## Spaced   \nBody", null, "README", "1");
+
+    expect(result.sections[0]?.title).toBe("Spaced");
+    expect(result.sections[0]?.id).toBe("section-readme-spaced");
+  });
+
+  // breaks when: the final section content keeps its trailing blank lines.
+  it("trims trailing blank lines from the final section content", () => {
+    const result = DocumentFormatter.withGraphLinks("# Title\nBody\n\n", null, "README", "1");
+
+    expect(result.sections[0]?.content).toBe("Body");
+  });
+
+  // breaks when: a whitespace-only document becomes a Document section.
+  it("treats a whitespace-only document as empty", () => {
+    expect(DocumentFormatter.withGraphLinks("   \n  ", null, "README", "1").sections).toEqual([]);
+  });
+
+  // breaks when: a heading-less document is not trimmed or loses its Document identifier.
+  it("trims a heading-less document and names its Document section", () => {
+    const sections = DocumentFormatter.withGraphLinks(
+      "  just text  ",
+      null,
+      "README",
+      "1",
+    ).sections;
+
+    expect(sections[0]?.content).toBe("just text");
+    expect(sections[0]?.id).toBe("section-readme-document");
+  });
+
+  // breaks when: a nameless node falls back to a placeholder that matches generic title words.
+  it("ignores a nameless node even when the heading shares generic words", () => {
+    const graph = { nodes: [{ id: "bare-node" }] };
+
+    const sections = DocumentFormatter.withGraphLinks(
+      "# What was here\nText",
+      graph,
+      "README",
+      "1",
+    ).sections;
+
+    expect(sections[0]?.graphNodeIds).toEqual([]);
+  });
+
+  // breaks when: one-letter node names survive the word filter and match as substrings.
+  it("does not link a single-letter node name to a longer title word", () => {
+    const graph = { nodes: [{ id: "a-node", label: "A" }] };
+
+    const sections = DocumentFormatter.withGraphLinks(
+      "# Database\nText",
+      graph,
+      "README",
+      "1",
+    ).sections;
+
+    expect(sections[0]?.graphNodeIds).toEqual([]);
+  });
+
+  // breaks when: one-letter title words survive the word filter and match as substrings.
+  it("does not link a node to a single-letter title word", () => {
+    const graph = { nodes: [{ id: "db-node", label: "Database" }] };
+
+    const sections = DocumentFormatter.withGraphLinks("# A\nText", graph, "README", "1").sections;
+
+    expect(sections[0]?.graphNodeIds).toEqual([]);
+  });
+
+  // breaks when: the empty string survives the title word filter and matches every name.
+  it("does not link every node to a heading with an empty title", () => {
+    const graph = { nodes: [{ id: "any-node", label: "Anything" }] };
+
+    const sections = DocumentFormatter.withGraphLinks("# \nBody", graph, "README", "1").sections;
+
+    expect(sections[0]?.graphNodeIds).toEqual([]);
+  });
 });
