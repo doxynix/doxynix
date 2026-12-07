@@ -814,26 +814,51 @@ Decision recorded: stay on **jsdom**. A happy-dom migration was evaluated and re
 savings, high churn in the hand-stubbed observers/media/canvas/location behaviour); browser truth stays
 with Playwright, not a different unit environment.
 
-## Where we are — 2026-12-07 (hooks and extractors)
+## Where we are — 2026-12-07 (money, proxy and analysis contracts)
 
-Unit **490 files / 7014 tests**, integration **42 / 281**, coverage **97.21 / 95.24**, `validate` **7/7**,
+Unit **492 files / 7054 tests**, integration **42 / 281**, coverage **97.47 / 95.64**, `validate` **7/7**,
 `security:semgrep` clean.
 
-**Eighth real bug fixed: `isLocale` accepted Object prototype members.** The lookup was `value in
-LOCALE_CONFIG`, which walks the prototype chain, so `"constructor"`/`"toString"` passed as locales and
-`getOgLocale("constructor")` returned `undefined` from a function declared to return `string`. Now
-`Object.hasOwn`. Red proof: the two new cases fail on the old lookup.
+This wave was selected by *decision*, not by percentage: a candidate branch was only written if flipping it
+changes something a user or an operator would notice. Candidates that were coverage artifacts were skipped and
+named in the reports.
 
-**Branches closed to 100/100:** `use-repo-map-hotkeys` (56 → 100; the command map is asserted exactly, and
-each of the five sequences routes to exactly one handler with `stopPropagation`), `use-notification-actions`
-(60 → 100 branch: a feed that has not loaded is empty, and an `onError` without a snapshot must not roll
-back), `agent.mapper` (50 → 100), `shortcuts` (72 → 83, with the rest proven unreachable), `locales` (0 → 100),
-and the five extractors (`tree-sitter-signals`, `regex-signals`, `regex-signal-specs`, `query-signals`,
-`ts-static-hints`) — each now pinning a matched and a non-matched input.
+**Money and security**
+- `stripe-client` (71/50 → 100/100): `providerEnvironment()` picks the Stripe idempotency-key namespace, and a
+  blank key fails before a client is constructed; the module-scoped client is reused.
+- `github-client` (76.59 → 100): both throttle handlers return `retryCount < 2` at 0/1/2 — the plugin reads that
+  boolean even though the published signature declares `void`. Pinned that `getInstallationInfo` authenticates
+  as the **system** installation (`GITHUB_SYSTEM_INSTALLATION_ID`) while querying the passed id; using the
+  inspected installation's token would widen app trust.
+- `billing.webhook` (92.6 → 100): a failed dedupe read yields `500 STORE_FAILED`; a failed hash-mismatch issue
+  write still returns **200**, because a non-2xx would make Stripe retry a payload we will never accept.
+- `app/api/proxy/route.ts` (69 → 97.4 branch): the SSRF guards are now proven fail-closed — 401 before touching
+  the target, 400 on missing/unparseable URL, `isSafeIp` treats an unclassifiable address as unsafe,
+  `ssrfSafeLookup` surfaces a DNS error and fails closed on an unclassifiable answer, non-GET bodies are forwarded.
 
-**Recorded, not changed:** `shortcuts.ts:99-101` and `:78-79` are unreachable after the anchored regex /
-`SHORTCUT_ORDER` coverage; `shortcuts.ts:137` leaves multi-character key names lowercase, so a new chord of
-that shape needs a `display` override.
+**Analysis output and audit**
+- `document-materialization` (88 → 100): `CONTRIBUTING`/`CHANGELOG` write to their own files; flipping either
+  would overwrite the customer's `README.md`.
+- `diff-node-mapper` (61 → 94 branch): arrow/function-expression take the enclosing declarator name; a grammar
+  without a `name` field is attributed by type+line, never by body text; unsupported extension and >5 MB source
+  bail out; a line outside every declaration does not abort the rest.
+- `common-metrics` (85 → 93 branch): churn and coupling never count unselected paths; coupling additionally
+  rejects commits where a `docs`/test file is a partner; a git failure yields `[]` + a warning, never a throw or
+  a partial value.
+- `audit.mapper` (78 → 96 branch): the human-readable target per model, every fallback chain, the unknown-model
+  label, and a malformed payload degrading instead of throwing.
+- `project-result-overview`: pinned the real budget contract (worst case survives as valid JSON, counts still
+  describe the source, detail lists are trimmed before counts).
 
-**Next:** the never-campaigned backlog (219 of 447 colocated subjects) is now the main axis, plus
-`git/clone` timeout and the e2e block (Doppler).
+**Recorded, not fixed (dead code, not bugs)**
+- `project-result-overview.ts:185-223` is unreachable: every string is capped before serialization, so the worst
+  possible overview is 3216 chars against a 4096 limit. `architecture_style = null`, the 4096 clip, `isJson`
+  and `minimalJson` never execute. Either delete them or add an invariant test on the worst case — a decision,
+  not a test fix.
+- `diff-node-mapper.ts:84-88` — the `seen` dedupe cannot fire; the only caller yields strictly increasing lines.
+
+**Skipped as coverage artifacts** (named in the reports): `billing.webhook.ts:145` (`api_version ?? null`;
+Prisma writes NULL either way), `route.ts:74` (the non-`Error` fallback; `ipaddr.js` only throws `Error`),
+`common-metrics.ts:53-54/81-84` (emptiness guards that change only whether git is spawned and which log level
+prints), `common-metrics.ts:148-149` (unreachable under `noUncheckedIndexedAccess`), `audit.mapper` fall-through
+switch aliases (equivalent mutants).

@@ -31,7 +31,7 @@ Generated 2026-12-07 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/app/api/mcp/mcp-utils.test.ts` | `apps/web/src/app/api/mcp/mcp-utils.ts` | 4 | 93.3% | 87.5% | N/A (not run) | N/A
 | `apps/web/src/app/api/mcp/route.test.ts` | `apps/web/src/app/api/mcp/route.ts` | 17 | 100.0% | 100.0% | 41 / 7 / 0 | 48 total
 | `apps/web/src/app/api/proxy/proxy-request.schema.test.ts` | `apps/web/src/app/api/proxy/proxy-request.schema.ts` | 8 | 100.0% | 100.0% | N/A (not run) | N/A
-| `apps/web/src/app/api/proxy/route.test.ts` | `apps/web/src/app/api/proxy/route.ts` | 10 | 86.8% | 69.2% | N/A (not run) | N/A
+| `apps/web/src/app/api/proxy/route.test.ts` | `apps/web/src/app/api/proxy/route.ts` | 18 | 100.0% | 97.4% | N/A (not run) | N/A
 | `apps/web/src/app/api/realtime/auth/route.test.ts` | `apps/web/src/app/api/realtime/auth/route.ts` | 4 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/app/api/search/route.test.ts` | `apps/web/src/app/api/search/route.ts` | 1 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/app/api/status/route.test.ts` | `apps/web/src/app/api/status/route.ts` | 4 | 100.0% | 100.0% | 38 / 2 / 0 | 40 total
@@ -128,6 +128,7 @@ Generated 2026-12-07 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/core/auth/verify-api-key.test.ts` | `apps/web/src/server/core/auth/verify-api-key.ts` | 17 | 96.5% | 90.9% | 79 / 3 / 1 | 83 total
 | `apps/web/src/server/core/billing/seat-preview.test.ts` | `apps/web/src/server/core/billing/seat-preview.ts` | 5 | 100.0% | 83.3% | N/A (not run) | N/A
 | `apps/web/src/server/core/billing/seat-sync.test.ts` | `apps/web/src/server/core/billing/seat-sync.ts` | 14 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/core/billing/stripe-client.test.ts` | `apps/web/src/server/core/billing/stripe-client.ts` | 5 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/core/db.audit.test.ts` | — | 15 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/server/core/db.background.fallback.test.ts` | — | 2 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/server/core/db.background.local.test.ts` | — | 2 | N/A | N/A | N/A (not run) | N/A
@@ -147,7 +148,8 @@ Generated 2026-12-07 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/core/git/parse-url.test.ts` | `apps/web/src/server/core/git/parse-url.ts` | 9 | 91.1% | 88.2% | N/A (not run) | N/A
 | `apps/web/src/server/core/github/github-access-token.test.ts` | `apps/web/src/server/core/github/github-access-token.ts` | 18 | 100.0% | 100.0% | 82 / 25 / 0 | 107 total
 | `apps/web/src/server/core/github/github-api.test.ts` | `apps/web/src/server/core/github/github-api.ts` | 51 | 100.0% | 99.0% | 286 / 76 / 1 | 363 total
-| `apps/web/src/server/core/github/github-client.test.ts` | `apps/web/src/server/core/github/github-client.ts` | 19 | 76.1% | 100.0% | 81 / 16 / 18 | 115 total
+| `apps/web/src/server/core/github/github-client.octokit-config.test.ts` | — | 6 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/server/core/github/github-client.test.ts` | `apps/web/src/server/core/github/github-client.ts` | 19 | 100.0% | 100.0% | 81 / 16 / 18 | 115 total
 | `apps/web/src/server/core/github/github-content.test.ts` | `apps/web/src/server/core/github/github-content.ts` | 21 | 100.0% | 100.0% | 86 / 17 / 0 | 103 total
 | `apps/web/src/server/core/history/retention.test.ts` | `apps/web/src/server/core/history/retention.ts` | 10 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/core/path-classify/score.test.ts` | `apps/web/src/server/core/path-classify/score.ts` | 16 | 96.8% | 96.4% | N/A (not run) | N/A
@@ -251,7 +253,7 @@ Generated 2026-12-07 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/modules/analysis/engine/metrics/code-metric-formulas.test.ts` | `apps/web/src/server/modules/analysis/engine/metrics/code-metric-formulas.ts` | 9 | 97.0% | 90.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/engine/metrics/code-metric-scan.test.ts` | `apps/web/src/server/modules/analysis/engine/metrics/code-metric-scan.ts` | 9 | 100.0% | 93.8% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/engine/metrics/code-metrics.test.ts` | `apps/web/src/server/modules/analysis/engine/metrics/code-metrics.ts` | 10 | 100.0% | 100.0% | N/A (not run) | N/A
-| `apps/web/src/server/modules/analysis/engine/metrics/common-metrics.test.ts` | `apps/web/src/server/modules/analysis/engine/metrics/common-metrics.ts` | 6 | 89.6% | 85.4% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/metrics/common-metrics.test.ts` | `apps/web/src/server/modules/analysis/engine/metrics/common-metrics.ts` | 10 | 95.8% | 92.7% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/engine/metrics/complexity.test.ts` | `apps/web/src/server/modules/analysis/engine/metrics/complexity.ts` | 6 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/engine/metrics/duplication-metrics.test.ts` | `apps/web/src/server/modules/analysis/engine/metrics/duplication-metrics.ts` | 9 | 100.0% | 92.8% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/engine/pipeline/artifacts.test.ts` | `apps/web/src/server/modules/analysis/engine/pipeline/artifacts.ts` | 8 | 100.0% | 100.0% | N/A (not run) | N/A
@@ -269,7 +271,7 @@ Generated 2026-12-07 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/modules/analysis/logic/brief.test.ts` | `apps/web/src/server/modules/analysis/logic/brief.ts` | 6 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/comment-poster.test.ts` | `apps/web/src/server/modules/analysis/logic/comment-poster.ts` | 29 | 100.0% | 94.0% | 221 / 18 / 0 | 239 total
 | `apps/web/src/server/modules/analysis/logic/context-manager.test.ts` | `apps/web/src/server/modules/analysis/logic/context-manager.ts` | 20 | 99.2% | 99.2% | 296 / 9 / 2 | 307 total
-| `apps/web/src/server/modules/analysis/logic/diff-node-mapper.test.ts` | `apps/web/src/server/modules/analysis/logic/diff-node-mapper.ts` | 2 | 87.9% | 66.7% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/logic/diff-node-mapper.test.ts` | `apps/web/src/server/modules/analysis/logic/diff-node-mapper.ts` | 7 | 97.0% | 94.4% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/differential-analyzer.test.ts` | `apps/web/src/server/modules/analysis/logic/differential-analyzer.ts` | 25 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/doc-priority.test.ts` | `apps/web/src/server/modules/analysis/logic/doc-priority.ts` | 7 | 100.0% | 75.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/doc-section-matcher.test.ts` | `apps/web/src/server/modules/analysis/logic/doc-section-matcher.ts` | 15 | 100.0% | 100.0% | N/A (not run) | N/A
@@ -289,7 +291,7 @@ Generated 2026-12-07 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/modules/analysis/logic/payload.test.ts` | `apps/web/src/server/modules/analysis/logic/payload.ts` | 18 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/pr-body.test.ts` | `apps/web/src/server/modules/analysis/logic/pr-body.ts` | 8 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/pr-webhook-handler.test.ts` | `apps/web/src/server/modules/analysis/logic/pr-webhook-handler.ts` | 16 | 100.0% | 96.3% | 83 / 25 / 0 | 108 total
-| `apps/web/src/server/modules/analysis/logic/project-result-overview.test.ts` | `apps/web/src/server/modules/analysis/logic/project-result-overview.ts` | 17 | 77.8% | 89.3% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/logic/project-result-overview.test.ts` | `apps/web/src/server/modules/analysis/logic/project-result-overview.ts` | 18 | 77.8% | 89.3% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/prompt-builder.test.ts` | `apps/web/src/server/modules/analysis/logic/prompt-builder.ts` | 25 | 98.8% | 93.3% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/prompt-rules.test.ts` | `apps/web/src/server/modules/analysis/logic/prompt-rules.ts` | 20 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/quick-file-audit.test.ts` | `apps/web/src/server/modules/analysis/logic/quick-file-audit.ts` | 9 | 100.0% | 100.0% | N/A (not run) | N/A
@@ -307,7 +309,7 @@ Generated 2026-12-07 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/modules/analysis/services/analysis-lifecycle.service.test.ts` | `apps/web/src/server/modules/analysis/services/analysis-lifecycle.service.ts` | 43 | 100.0% | 97.8% | 269 / 0 / 0 | 269 total
 | `apps/web/src/server/modules/analysis/services/doc-sync.service.test.ts` | `apps/web/src/server/modules/analysis/services/doc-sync.service.ts` | 8 | 100.0% | 100.0% | 72 / 0 / 0 | 72 total
 | `apps/web/src/server/modules/analysis/services/docs.service.test.ts` | `apps/web/src/server/modules/analysis/services/docs.service.ts` | 30 | 100.0% | 100.0% | 124 / 0 / 0 | 124 total
-| `apps/web/src/server/modules/analysis/services/document-materialization.test.ts` | `apps/web/src/server/modules/analysis/services/document-materialization.ts` | 3 | 88.2% | 85.7% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/services/document-materialization.test.ts` | `apps/web/src/server/modules/analysis/services/document-materialization.ts` | 3 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/services/file-actions.service.test.ts` | `apps/web/src/server/modules/analysis/services/file-actions.service.ts` | 10 | 100.0% | 100.0% | 35 / 0 / 0 | 35 total
 | `apps/web/src/server/modules/analysis/services/fixes.service.test.ts` | `apps/web/src/server/modules/analysis/services/fixes.service.ts` | 25 | 100.0% | 100.0% | 139 / 1 / 0 | 142 total
 | `apps/web/src/server/modules/analysis/services/markdown-to-html.test.ts` | `apps/web/src/server/modules/analysis/services/markdown-to-html.ts` | 25 | 100.0% | 96.2% | N/A (not run) | N/A
@@ -334,7 +336,7 @@ Generated 2026-12-07 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/modules/audit-logs/admin-audit.schemas.test.ts` | `apps/web/src/server/modules/audit-logs/admin-audit.schemas.ts` | 5 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/audit-logs/admin-audit.service.test.ts` | `apps/web/src/server/modules/audit-logs/admin-audit.service.ts` | 11 | 100.0% | 100.0% | 58 / 0 / 0 | 58 total
 | `apps/web/src/server/modules/audit-logs/audit-logs.schemas.test.ts` | `apps/web/src/server/modules/audit-logs/audit-logs.schemas.ts` | 4 | 100.0% | 100.0% | N/A (not run) | N/A
-| `apps/web/src/server/modules/audit-logs/audit.mapper.test.ts` | `apps/web/src/server/modules/audit-logs/audit.mapper.ts` | 21 | 87.2% | 78.1% | N/A (not run) | N/A
+| `apps/web/src/server/modules/audit-logs/audit.mapper.test.ts` | `apps/web/src/server/modules/audit-logs/audit.mapper.ts` | 28 | 100.0% | 95.9% | N/A (not run) | N/A
 | `apps/web/src/server/modules/audit-logs/audit.router.test.ts` | `apps/web/src/server/modules/audit-logs/audit.router.ts` | 2 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/audit-logs/audit.service.test.ts` | `apps/web/src/server/modules/audit-logs/audit.service.ts` | 9 | 100.0% | 100.0% | 22 / 0 / 0 | 22 total
 | `apps/web/src/server/modules/banned-emails/banned-email.schemas.test.ts` | `apps/web/src/server/modules/banned-emails/banned-email.schemas.ts` | 5 | 100.0% | 100.0% | N/A (not run) | N/A
@@ -360,7 +362,7 @@ Generated 2026-12-07 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/modules/billing/billing.subscriptions.test.ts` | `apps/web/src/server/modules/billing/billing.subscriptions.ts` | 31 | 95.2% | 90.4% | N/A (not run) | N/A
 | `apps/web/src/server/modules/billing/billing.tax.test.ts` | `apps/web/src/server/modules/billing/billing.tax.ts` | 9 | 96.2% | 90.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/billing/billing.view.test.ts` | `apps/web/src/server/modules/billing/billing.view.ts` | 10 | 100.0% | 100.0% | N/A (not run) | N/A
-| `apps/web/src/server/modules/billing/billing.webhook.test.ts` | `apps/web/src/server/modules/billing/billing.webhook.ts` | 13 | 92.6% | 91.7% | N/A (not run) | N/A
+| `apps/web/src/server/modules/billing/billing.webhook.test.ts` | `apps/web/src/server/modules/billing/billing.webhook.ts` | 15 | 100.0% | 95.8% | N/A (not run) | N/A
 | `apps/web/src/server/modules/billing/tasks/process-stripe-event.task.test.ts` | `apps/web/src/server/modules/billing/tasks/process-stripe-event.task.ts` | 8 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/billing/tasks/reconcile-stripe.task.test.ts` | `apps/web/src/server/modules/billing/tasks/reconcile-stripe.task.ts` | 5 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/billing/tasks/sweep-stripe-events.task.test.ts` | `apps/web/src/server/modules/billing/tasks/sweep-stripe-events.task.ts` | 4 | 100.0% | 100.0% | N/A (not run) | N/A
