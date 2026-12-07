@@ -1,4 +1,16 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@/server/core/app-logger", () => ({
+  appLogger: {
+    debug: vi.fn(),
+    error: vi.fn(),
+    flush: vi.fn(),
+    info: vi.fn(),
+    warn: vi.fn(),
+  },
+}));
+
+import { appLogger } from "@/server/core/app-logger";
 
 import type { ImportRef } from "../core/discovery.types";
 import { CONFIDENCE_LEVELS } from "../core/scoring-constants";
@@ -43,6 +55,10 @@ function describeImport(details: readonly ImportRef[] | undefined) {
 }
 
 describe("collectQuerySignals", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
   it("normalizes symbols, imports, exports and routes", async () => {
     const result = await collectQuerySignals(
       { content: FIXTURE, path: "src/api.ts" },
@@ -250,5 +266,122 @@ describe("collectQuerySignals", () => {
     const byName = new Map((result?.symbols ?? []).map((symbol) => [symbol.name, symbol]));
     expect(byName.get("run")?.container).toBe("UserService");
     expect(byName.get("m")?.container).toBeUndefined();
+  });
+
+  it("returns null without logging when the source exceeds the parser byte budget", async () => {
+    const result = await collectQuerySignals(
+      { content: "x".repeat(5_000_001), path: "src/huge.ts" },
+      ".ts",
+      typescriptQuerySpec,
+    );
+
+    expect(result).toBeNull();
+    expect(appLogger.error).not.toHaveBeenCalled();
+  });
+
+  it("skips an import match that captures no source", async () => {
+    const result = await collectQuerySignals(
+      { content: 'import x from "y";', path: "src/no-source.ts" },
+      ".ts",
+      { ...typescriptQuerySpec, imports: "(import_statement) @import.statement" },
+    );
+
+    expect(result).not.toBeNull();
+    expect(result?.imports).toEqual([]);
+    expect(result?.importDetails).toEqual([]);
+  });
+
+  it("skips a route match that captures no path", async () => {
+    const result = await collectQuerySignals(
+      { content: "app.get();", path: "src/no-path.ts" },
+      ".ts",
+      {
+        ...typescriptQuerySpec,
+        routes:
+          "(call_expression function: (member_expression property: (property_identifier) @route.method)) @route.call",
+      },
+    );
+
+    expect(result).not.toBeNull();
+    expect(result?.routes).toEqual([]);
+  });
+
+  it("skips a route whose method is not an HTTP verb", async () => {
+    const result = await collectQuerySignals(
+      { content: 'app.use("/x", handler);', path: "src/use.ts" },
+      ".ts",
+      {
+        ...typescriptQuerySpec,
+        routes:
+          "(call_expression function: (member_expression property: (property_identifier) @route.method) arguments: (arguments (string (string_fragment) @route.path))) @route.call",
+      },
+    );
+
+    expect(result).not.toBeNull();
+    expect(result?.routes).toEqual([]);
+  });
+
+  it("logs and returns null when a query fails to compile", async () => {
+    const result = await collectQuerySignals(
+      { content: "export function greet() {}", path: "src/broken-query.ts" },
+      ".ts",
+      { ...typescriptQuerySpec, symbols: "(not_a_node) @symbol.function.name" },
+    );
+
+    expect(result).toBeNull();
+    expect(appLogger.error).toHaveBeenCalledWith(
+      expect.objectContaining({
+        ext: ".ts",
+        msg: "Tree-sitter query extraction failed",
+        path: "src/broken-query.ts",
+      }),
+    );
+  });
+
+  it("treats empty query sources as absent and returns empty signals", async () => {
+    const result = await collectQuerySignals(
+      { content: "const x = 1;", path: "src/empty-queries.ts" },
+      ".ts",
+      {
+        ...typescriptQuerySpec,
+        complexity: "",
+        entrypoints: "",
+        exports: "",
+        imports: "",
+        routes: "",
+        symbols: "",
+      },
+    );
+
+    expect(result).not.toBeNull();
+    expect(result?.symbols).toEqual([]);
+    expect(result?.imports).toEqual([]);
+    expect(result?.importDetails).toEqual([]);
+    expect(result?.routes).toEqual([]);
+    expect(result?.exports).toBe(0);
+    expect(result?.complexityMetrics).toEqual({ complexity: 0, maxNesting: 0 });
+  });
+
+  it("emits one route for a repeated method and path", async () => {
+    const result = await collectQuerySignals(
+      {
+        content: ['app.get("/users", handler);', 'app.get("/users", handler);'].join("\n"),
+        path: "src/duplicate-route.ts",
+      },
+      ".ts",
+      typescriptQuerySpec,
+    );
+
+    expect(result?.routes).toEqual([
+      {
+        confidence: CONFIDENCE_LEVELS.astRoute,
+        framework: undefined,
+        kind: "http",
+        line: 1,
+        method: "GET",
+        path: "/users",
+        sourcePath: "src/duplicate-route.ts",
+      },
+    ]);
   });
 });
