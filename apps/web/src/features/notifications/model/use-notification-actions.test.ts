@@ -21,13 +21,16 @@ const mocks = vi.hoisted(() => {
   const markAllFn = vi.fn();
   const markAsFn = vi.fn();
 
+  const builtOptions = new Map<string, Record<string, unknown>>();
+
   const mutation = (path: string[], fn: Fn) => ({
     mutationKey: () => [[...path]],
-    mutationOptions: (options: Record<string, unknown> = {}) => ({
-      ...options,
-      mutationFn: fn,
-      mutationKey: [[...path]],
-    }),
+    mutationOptions: (options: Record<string, unknown> = {}) => {
+      const built = { ...options, mutationFn: fn, mutationKey: [[...path]] };
+      builtOptions.set(path.join("."), built);
+
+      return built;
+    },
   });
 
   const listKey = [["notification", "getAll"], { type: "query" }];
@@ -37,6 +40,7 @@ const mocks = vi.hoisted(() => {
   const query = (path: string[]) => ({ pathFilter: () => ({ queryKey: [path] }) });
 
   return {
+    builtOptions,
     deleteOneFn,
     deleteReadFn,
     keys: { feed: feedKey, list: listKey, stats: statsKey },
@@ -553,5 +557,62 @@ describe("useNotificationActions", () => {
         [["notification", "getFeed"]],
       ]),
     );
+  });
+
+  it("aborts the mutation when the snapshot cannot be captured", async () => {
+    mocks.deleteOneFn.mockResolvedValue({ success: true });
+    const stats = { read: 0, total: 1, unread: 1 };
+    const { client, invalidate, result } = renderActions({
+      list: listOf(note("a", false)),
+      stats,
+    });
+    const cancel = vi.spyOn(client, "cancelQueries").mockRejectedValue(new Error("cancel failed"));
+
+    await act(async () => {
+      result.current.deleteOne.mutate("a");
+    });
+
+    await waitFor(() => expect(result.current.deleteOne.isPending).toBe(false));
+    expect(cancel).toHaveBeenCalled();
+    expect(mocks.deleteOneFn).not.toHaveBeenCalled();
+    expect(client.getQueryData(mocks.keys.stats)).toEqual(stats);
+    expect(invalidate).not.toHaveBeenCalled();
+  });
+
+  it.each(["deleteOne", "markAs", "markAllAsRead"] as const)(
+    "does not roll back %s when onError receives no snapshot",
+    (name) => {
+      const stats = { read: 0, total: 1, unread: 1 };
+      const { client } = renderActions({ stats });
+      const options = mocks.builtOptions.get(`notification.${name}`);
+      if (options == null) {
+        throw new Error(`mutation options for ${name} were not built`);
+      }
+      const onError = options.onError as (
+        error: Error,
+        variables: undefined,
+        snapshot: undefined,
+      ) => void;
+
+      expect(() => onError(new Error("cancel failed"), undefined, undefined)).not.toThrow();
+      expect(client.getQueryData(mocks.keys.stats)).toEqual(stats);
+    },
+  );
+
+  it("treats a feed query that has not loaded yet as empty when resolving the target", async () => {
+    mocks.markAsFn.mockResolvedValue({ success: true });
+    const stats = { read: 0, total: 2, unread: 1 };
+    const { client, result } = renderActions({
+      list: listOf(note("b", true)),
+      stats,
+    });
+    client.getQueryCache().build(client, { queryKey: mocks.keys.feed });
+
+    await act(async () => {
+      result.current.markAs.mutate("ghost", true);
+    });
+
+    expect(sentPayload(mocks.markAsFn)).toEqual({ id: "ghost", isRead: true });
+    expect(client.getQueryData(mocks.keys.stats)).toEqual(stats);
   });
 });
