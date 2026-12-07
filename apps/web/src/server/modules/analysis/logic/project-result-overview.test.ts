@@ -422,4 +422,33 @@ describe("projectResultOverview: shrink order", () => {
     expect(parsed.stack.length).toBeGreaterThan(0);
     expect(parsed.stack.length).toBeLessThan(12);
   });
+
+  it("keeps the counts, scores and architecture style when escape-heavy values hit the cap", () => {
+    // Every JSON character here expands to six, so this is the worst serialized size a caller can inject.
+    const noise =
+      "\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\b\t\n\u000b\f\r\u000e\u000f".repeat(40);
+    const vulnerability = { file: noise, risk: noise };
+
+    const overview = projectResultOverview({
+      complexityScore: 87,
+      executive_summary: { architecture_style: noise, purpose: noise },
+      findings: [],
+      mainBottlenecks: [],
+      mostComplexFiles: [],
+      vulnerabilities: [vulnerability, vulnerability, vulnerability],
+    });
+
+    const parsed = JSON.parse(overview) as {
+      architecture_style: string;
+      counts: { vulnerabilities: number };
+      scores: { complexityScore: number };
+      topVulnerabilities: unknown[];
+    };
+
+    expect(overview.length).toBeLessThanOrEqual(4096);
+    expect(parsed.architecture_style).toBe(noise.slice(0, 200));
+    expect(parsed.scores.complexityScore).toBe(87);
+    expect(parsed.counts.vulnerabilities).toBe(3);
+    expect(parsed.topVulnerabilities.length).toBeLessThan(parsed.counts.vulnerabilities);
+  });
 });

@@ -147,6 +147,72 @@ describe("auditMapper.toDto", () => {
       });
       expect(auditMapper.toDto(log).targetName).toBe("System Entity");
     });
+
+    it("ApiKey uses data.name for the key an admin revoked", () => {
+      const log = makeAuditLog({
+        model: "ApiKey",
+        payload: { data: { name: "Deploy key" } },
+      });
+      expect(auditMapper.toDto(log).targetName).toBe("Deploy key");
+    });
+
+    it("ApiKey falls back to where.name, then to the generic label", () => {
+      expect(
+        auditMapper.toDto(
+          makeAuditLog({ model: "ApiKey", payload: { where: { name: "Legacy key" } } }),
+        ).targetName,
+      ).toBe("Legacy key");
+      expect(auditMapper.toDto(makeAuditLog({ model: "ApiKey", payload: {} })).targetName).toBe(
+        "API Key",
+      );
+    });
+
+    it("GithubInstallation uses the account login, then the generic label", () => {
+      expect(
+        auditMapper.toDto(
+          makeAuditLog({
+            model: "GithubInstallation",
+            payload: { data: { accountLogin: "acme" } },
+          }),
+        ).targetName,
+      ).toBe("acme");
+      expect(
+        auditMapper.toDto(makeAuditLog({ model: "GithubInstallation", payload: {} })).targetName,
+      ).toBe("GitHub Installation");
+    });
+
+    it("Analysis is labelled as a task, not by an id fragment", () => {
+      const log = makeAuditLog({
+        model: "Analysis",
+        payload: { where: { id: "01a12a4c-6405" } },
+      });
+      expect(auditMapper.toDto(log).targetName).toBe("Analysis Task");
+    });
+
+    it('Account without a provider reads as "Social login"', () => {
+      const log = makeAuditLog({ model: "Account", payload: {} });
+      expect(auditMapper.toDto(log).targetName).toBe("Social login");
+    });
+
+    it("a model without display config keeps its raw name and the database icon", () => {
+      const log = makeAuditLog({
+        model: "Document",
+        payload: { where: { id: "01a12a4c-6405" } },
+      });
+      const dto = auditMapper.toDto(log);
+
+      expect(dto.entityType).toBe("Document");
+      expect(dto.iconKey).toBe("database");
+      expect(dto.targetName).toBe("01a12a4c");
+    });
+
+    it("a malformed payload degrades to the model default instead of throwing", () => {
+      const log = makeAuditLog({ model: "Repo", payload: "not-an-object" });
+      const dto = auditMapper.toDto(log);
+
+      expect(dto.targetName).toBe("Repository");
+      expect(dto.details).toBeNull();
+    });
   });
 
   describe("details / device / browser", () => {
