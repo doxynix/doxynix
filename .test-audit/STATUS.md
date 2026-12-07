@@ -814,34 +814,26 @@ Decision recorded: stay on **jsdom**. A happy-dom migration was evaluated and re
 savings, high churn in the hand-stubbed observers/media/canvas/location behaviour); browser truth stays
 with Playwright, not a different unit environment.
 
-## Where we are — 2026-12-06 (money and logging branches)
+## Where we are — 2026-12-07 (hooks and extractors)
 
-Unit **489 files / 6956 tests**, integration **42 / 281**, coverage **97.00 / 94.82**, `validate` **7/7**,
+Unit **490 files / 7014 tests**, integration **42 / 281**, coverage **97.21 / 95.24**, `validate` **7/7**,
 `security:semgrep` clean.
 
-**Sixth and seventh real bugs fixed:**
+**Eighth real bug fixed: `isLocale` accepted Object prototype members.** The lookup was `value in
+LOCALE_CONFIG`, which walks the prototype chain, so `"constructor"`/`"toString"` passed as locales and
+`getOgLocale("constructor")` returned `undefined` from a function declared to return `string`. Now
+`Object.hasOwn`. Red proof: the two new cases fail on the old lookup.
 
-1. **A log-sink failure aborted the request.** `appLogger.info/warn/error` called pino/Axiom without a guard,
-   so a throwing sink propagated into the caller — including `withApiHandler`, where it would prevent the error
-   response from ever forming. The sink call is now wrapped; the failure is reported on `console.error` and the
-   request continues.
-2. **A malformed Stripe price retried forever.** `resolvePlanForPrice` threw a raw `TypeError` on
-   `price.currency.toLowerCase()` when the payload had no currency; `priceKnown` only converts
-   `BillingCatalogError` to "unknown price", so the event task retried the poison message indefinitely. A
-   non-string currency is now a catalog miss, which is the designed "unknown price" path.
+**Branches closed to 100/100:** `use-repo-map-hotkeys` (56 → 100; the command map is asserted exactly, and
+each of the five sequences routes to exactly one handler with `stopPropagation`), `use-notification-actions`
+(60 → 100 branch: a feed that has not loaded is empty, and an `onError` without a snapshot must not roll
+back), `agent.mapper` (50 → 100), `shortcuts` (72 → 83, with the rest proven unreachable), `locales` (0 → 100),
+and the five extractors (`tree-sitter-signals`, `regex-signals`, `regex-signal-specs`, `query-signals`,
+`ts-static-hints`) — each now pinning a matched and a non-matched input.
 
-Also: the sanitizer fallback dropped `msg`, so a failed sanitization logged the literal string `undefined`; the
-original message is carried over now.
+**Recorded, not changed:** `shortcuts.ts:99-101` and `:78-79` are unreachable after the anchored regex /
+`SHORTCUT_ORDER` coverage; `shortcuts.ts:137` leaves multi-character key names lowercase, so a new chord of
+that shape needs a `display` override.
 
-**Branch debt closed to 100/100:** `billing.admin`, `billing.invoices`, `billing.checkout`,
-`billing.plan-changes`, `billing.snapshot` (new file), `app-logger`, `task-logger`, `git/clone`,
-`with-api-handler`.
-
-**Recorded, not fixed:**
-- `git/clone.ts` has no timeout — `simpleGit().clone()` can hang, and the cleanup never runs. Needs a timeout
-  value and an `AbortSignal`, which is a product decision rather than a test fix.
-- `billing.checkout.ts` treats placeholder cleanup as best-effort: if the delete fails, the stale `pending:` row
-  blocks the next attempt for the 10-minute TTL, despite the comment. Pinned as behaviour.
-
-**Lesson:** `validate` does not run semgrep. Run `bun run security:semgrep` once per wave — it caught two
-real findings this session that `validate` never would have.
+**Next:** the never-campaigned backlog (219 of 447 colocated subjects) is now the main axis, plus
+`git/clone` timeout and the e2e block (Doppler).
