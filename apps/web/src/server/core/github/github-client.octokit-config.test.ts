@@ -14,10 +14,12 @@ type ThrottleHandler = (
 type FakeConfig = {
   auth: string | { installationId: number } | undefined;
   log: Record<LogLevel, (message: string) => void>;
+  retry: { doNotRetry: number[] };
   throttle: {
     onRateLimit: ThrottleHandler;
     onSecondaryRateLimit: ThrottleHandler;
   };
+  userAgent: string;
 };
 
 const mocks = vi.hoisted(() => ({
@@ -80,6 +82,22 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.configs.length = 0;
   mocks.getInstallation.mockReset();
+});
+
+describe("common configuration handed to Octokit", () => {
+  // breaks when: a 4xx auth/validation status is retried, burning quota on a request that cannot succeed.
+  it("never retries a client-error status", () => {
+    getPublicClient("token");
+
+    expect(latestConfig().retry.doNotRetry).toEqual([400, 401, 403, 429, 409, 422, 451, 404]);
+  });
+
+  // breaks when: GitHub receives an empty UA and cannot attribute the traffic to the app.
+  it("identifies the app in the user agent", () => {
+    getPublicClient("token");
+
+    expect(latestConfig().userAgent).toBe("Doxynix/9.9.9");
+  });
 });
 
 describe("rate-limit handlers handed to the throttling plugin", () => {

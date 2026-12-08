@@ -1,6 +1,6 @@
 # Test matrix
 
-Generated 2026-12-07 by `bun run test:matrix`. Do not hand-edit.
+Generated 2026-12-08 by `bun run test:matrix`. Do not hand-edit.
 
 - MSI is Stryker's own score: `killed / total mutants`; no-coverage counts against it.
 - Coverage is per **source file** (Vitest reports per source, not per test). `N/A` means the
@@ -148,8 +148,8 @@ Generated 2026-12-07 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/core/git/parse-url.test.ts` | `apps/web/src/server/core/git/parse-url.ts` | 9 | 91.1% | 88.2% | N/A (not run) | N/A
 | `apps/web/src/server/core/github/github-access-token.test.ts` | `apps/web/src/server/core/github/github-access-token.ts` | 18 | 100.0% | 100.0% | 82 / 25 / 0 | 107 total
 | `apps/web/src/server/core/github/github-api.test.ts` | `apps/web/src/server/core/github/github-api.ts` | 51 | 100.0% | 99.0% | 286 / 76 / 1 | 363 total
-| `apps/web/src/server/core/github/github-client.octokit-config.test.ts` | — | 6 | N/A | N/A | N/A (not run) | N/A
-| `apps/web/src/server/core/github/github-client.test.ts` | `apps/web/src/server/core/github/github-client.ts` | 19 | 100.0% | 100.0% | 81 / 16 / 18 | 115 total
+| `apps/web/src/server/core/github/github-client.octokit-config.test.ts` | — | 8 | N/A | N/A | N/A (not run) | N/A
+| `apps/web/src/server/core/github/github-client.test.ts` | `apps/web/src/server/core/github/github-client.ts` | 22 | 100.0% | 100.0% | 81 / 16 / 18 | 115 total
 | `apps/web/src/server/core/github/github-content.test.ts` | `apps/web/src/server/core/github/github-content.ts` | 21 | 100.0% | 100.0% | 86 / 17 / 0 | 103 total
 | `apps/web/src/server/core/history/retention.test.ts` | `apps/web/src/server/core/history/retention.ts` | 10 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/core/path-classify/score.test.ts` | `apps/web/src/server/core/path-classify/score.ts` | 16 | 96.8% | 96.4% | N/A (not run) | N/A

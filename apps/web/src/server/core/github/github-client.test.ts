@@ -134,6 +134,17 @@ describe("getClientContext priority", () => {
     expect(mocks.appAuthOptions.at(-1)?.installationId).toBe(456);
   });
 
+  // breaks when: an unpinned lookup is treated as pinned, letting an installation outrank the user's own token.
+  it("prefers a stored OAuth token over an installation when no owner is pinned", async () => {
+    prismaMocks.githubInstallation.findFirst.mockResolvedValue({ id: "456" });
+    mocks.getValidToken.mockResolvedValue("oauth-token");
+
+    const context = await getClientContext(prismaMock, USER_ID);
+
+    expect(context).toMatchObject({ hasUserToken: true, type: "oauth" });
+    expect(prismaMocks.githubInstallation.findFirst).not.toHaveBeenCalled();
+  });
+
   it("does not borrow another installation when the pinned owner has none", async () => {
     prismaMocks.githubInstallation.findFirst.mockResolvedValue(null);
     mocks.getValidToken.mockResolvedValue(null);
@@ -142,6 +153,20 @@ describe("getClientContext priority", () => {
       GitHubAuthRequiredError,
     );
     expect(prismaMocks.githubInstallation.findFirst).toHaveBeenCalledTimes(1);
+  });
+
+  // breaks when: the error loses its message or name, and the 401 path logs or serializes an empty string.
+  it("carries a message and a name a 401 handler can act on", async () => {
+    prismaMocks.githubInstallation.findFirst.mockResolvedValue(null);
+    mocks.getValidToken.mockResolvedValue(null);
+
+    const error = await getClientContext(prismaMock, USER_ID).catch((error_: unknown) => error_);
+
+    expect(error).toBeInstanceOf(GitHubAuthRequiredError);
+    expect((error as Error).message).toBe(
+      "No valid GitHub authorization found. Please connect your GitHub account or install the app.",
+    );
+    expect((error as Error).name).toBe("GitHubAuthRequiredError");
   });
 
   it("throws GitHubAuthRequiredError when no installation and no token exist", async () => {
@@ -227,6 +252,16 @@ describe("resolveClientContext fallbacks", () => {
     );
   });
 
+  // breaks when: `options` is treated as required, so a caller without fallbacks gets a TypeError instead of the auth error.
+  it("works when the caller passes no options at all", async () => {
+    prismaMocks.githubInstallation.findFirst.mockResolvedValue(null);
+    mocks.getValidToken.mockResolvedValue(null);
+
+    await expect(resolveClientContext(prismaMock, USER_ID)).rejects.toBeInstanceOf(
+      GitHubAuthRequiredError,
+    );
+  });
+
   it("does not swallow unrelated failures behind a fallback", async () => {
     prismaMocks.githubInstallation.findFirst.mockResolvedValue(null);
     mocks.getValidToken.mockRejectedValue(new Error("token store unavailable"));
@@ -269,6 +304,8 @@ describe("parseUrl", () => {
       messageCode: MessageCode.FIELD_REQUIRED,
     });
     expect((error as AppError).status).toBe(400);
+    // breaks when: the user is shown an empty or generic string instead of what to fix.
+    expect((error as AppError).publicMessage).toBe("Field cannot be empty");
   });
 
   it("reports a whitespace-only field as a bad request", () => {
@@ -291,6 +328,10 @@ describe("parseUrl", () => {
         messageCode: MessageCode.REPO_FORMAT_INVALID,
       });
       expect((error as AppError).status).toBe(400);
+      // breaks when: the user is told nothing about the accepted formats.
+      expect((error as AppError).publicMessage).toBe(
+        "Invalid format. Enter 'owner/repo' or repository URL",
+      );
     },
   );
 });

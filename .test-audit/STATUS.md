@@ -814,6 +814,28 @@ Decision recorded: stay on **jsdom**. A happy-dom migration was evaluated and re
 savings, high churn in the hand-stubbed observers/media/canvas/location behaviour); browser truth stays
 with Playwright, not a different unit environment.
 
+## Where we are — 2026-12-08 (campaigns: stripe-client and github-client)
+
+Unit **492 files / 7059 tests**, integration **42 / 281**, coverage **97.47 / 95.64**, `validate` **7/7**,
+`security:semgrep` clean, ledger **264 rows**.
+
+**The point of this day was not coverage — it was proving the previous wave's tests bite.**
+
+- `stripe-client` — first campaign: **17 mutants, 17 killed, 100% MSI**. The namespace, the blank-key refusal
+  and the client cache are all load-bearing.
+- `github-client` — re-run: **70.43% → 100% MSI**, survivors **16 → 0**, no-coverage **18 → 0**. The old
+  survivors sat exactly in the throttle/log/`getInstallationInfo` regions the contracts wave had covered, so
+  this result is the direct proof that those tests are not decorative. Eleven survived the first pass; all
+  eleven were real decisions and were killed by new cases rather than declared equivalent:
+  - `retry.doNotRetry` and `userAgent` — retrying a 4xx burns quota on a request that cannot succeed, and an
+    empty UA stops GitHub attributing the traffic to the app.
+  - the auth error's `message` and `name` — the 401 path logs and serializes them.
+  - `owner != null` — without it an unpinned lookup lets an installation outrank the user's own OAuth token.
+  - the three `options?.` accesses — `resolveClientContext`'s third argument is optional; a required-options
+    mutant turns a clean `GitHubAuthRequiredError` into a `TypeError`.
+  - both `parseUrl` public messages — the copy the user is shown.
+
+Both HTML reports are in `apps/web/reports/testing/mutation/` (gitignored).
 ## Where we are — 2026-12-07 (money, proxy and analysis contracts)
 
 Unit **492 files / 7054 tests**, integration **42 / 281**, coverage **97.47 / 95.64**, `validate` **7/7**,
