@@ -8,7 +8,7 @@ import type { DbClient } from "@/server/core/db";
 import { getWorkspaceEntitlement } from "@/server/core/entitlements";
 
 import { resolvePlanForPrice } from "./billing.catalog";
-import { runBillingOperation } from "./billing.operations";
+import { lookupBillingOperation, runBillingOperation } from "./billing.operations";
 
 export type ProrationBehavior = "always_invoice" | "create_prorations";
 
@@ -131,6 +131,16 @@ function prorationFor(quantity: number, currentQuantity: number): ProrationBehav
   return quantity >= currentQuantity ? "always_invoice" : "create_prorations";
 }
 
+function storedProration(stored: unknown, fallback: ProrationBehavior): ProrationBehavior {
+  return typeof stored === "object" &&
+    stored != null &&
+    "prorationBehavior" in stored &&
+    (stored.prorationBehavior === "always_invoice" ||
+      stored.prorationBehavior === "create_prorations")
+    ? stored.prorationBehavior
+    : fallback;
+}
+
 async function assertSeatFloor(db: DbClient, workspaceId: string, quantity: number): Promise<void> {
   const members = await db.workspaceMember.count({ where: { workspaceId } });
 
@@ -167,8 +177,30 @@ export async function previewPlanChange(input: PreviewPlanChangeInput): Promise<
 export async function changeSeats(input: PlanChangeInput): Promise<SeatChangeResult> {
   const current = await loadChangeableSubscription(input.db, input.workspaceId);
 
-  // Nothing to bill: no Stripe call, no operation row.
+  // Nothing to bill: no Stripe call, no operation row. A retried request still has to replay the
+  // operation it created before the mirror caught up, and still has to reject a changed body.
   if (input.quantity === current.quantity) {
+    const existing = await lookupBillingOperation(input.db, {
+      actorUserId: input.actorUserId,
+      operation: "SUBSCRIPTION_UPDATE",
+      requestBody: { quantity: input.quantity, workspaceId: input.workspaceId },
+      requestId: input.requestId,
+      workspaceId: input.workspaceId,
+    });
+
+    if (existing?.state === "completed") {
+      return {
+        changed: true,
+        operationId: existing.operation.id,
+        prorationBehavior: storedProration(
+          existing.result,
+          prorationFor(input.quantity, current.quantity),
+        ),
+        quantity: input.quantity,
+        replayed: true,
+      };
+    }
+
     return { changed: false, quantity: input.quantity };
   }
 
@@ -221,15 +253,10 @@ export async function changeSeats(input: PlanChangeInput): Promise<SeatChangeRes
   });
 
   // A replay returns the stored behavior; recomputing from the current quantity would flip it.
-  const stored = run.result;
-  const prorationBehavior =
-    typeof stored === "object" &&
-    stored != null &&
-    "prorationBehavior" in stored &&
-    (stored.prorationBehavior === "always_invoice" ||
-      stored.prorationBehavior === "create_prorations")
-      ? stored.prorationBehavior
-      : prorationFor(input.quantity, current.quantity);
+  const prorationBehavior = storedProration(
+    run.result,
+    prorationFor(input.quantity, current.quantity),
+  );
 
   return {
     changed: true,

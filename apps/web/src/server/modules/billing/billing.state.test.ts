@@ -66,6 +66,12 @@ const STATUS_CASES: Array<StatusCase> = [
     remote: { graceEndsAt: null, status: "past_due" },
   },
   {
+    current: "ACTIVE",
+    expected: "SUSPENDED",
+    name: "paused with a future grace deadline",
+    remote: { graceEndsAt: FUTURE, status: "paused" },
+  },
+  {
     current: "GRACE",
     expected: "SUSPENDED",
     name: "past_due with an expired grace",
@@ -188,6 +194,59 @@ describe("decideAccessState", () => {
 
     expect(decision.accessState).toBe("ACTIVE");
   });
+});
+
+type DerivedState = Exclude<AccessState, "NO_SUBSCRIPTION">;
+
+// One snapshot per derivable access state. NO_SUBSCRIPTION is a starting point, never a target:
+// deriveAccessState cannot produce it.
+const DERIVED: Record<DerivedState, Partial<RemoteSubscriptionSnapshot>> = {
+  ACTIVE: { status: "active" },
+  CANCELED: { status: "canceled" },
+  GRACE: { graceEndsAt: FUTURE, status: "past_due" },
+  PENDING: { status: "incomplete" },
+  REVIEW: { status: "a_status_stripe_does_not_have" },
+  SUSPENDED: { status: "unpaid" },
+};
+
+// Section 5 of the plan, written out independently of ALLOWED_TRANSITIONS.
+const ALLOWED: Record<AccessState, ReadonlyArray<DerivedState>> = {
+  ACTIVE: ["ACTIVE", "CANCELED", "GRACE", "REVIEW", "SUSPENDED"],
+  CANCELED: ["ACTIVE", "CANCELED", "PENDING", "REVIEW"],
+  GRACE: ["ACTIVE", "CANCELED", "GRACE", "REVIEW", "SUSPENDED"],
+  NO_SUBSCRIPTION: ["ACTIVE", "CANCELED", "PENDING", "REVIEW"],
+  PENDING: ["ACTIVE", "CANCELED", "PENDING", "REVIEW", "SUSPENDED"],
+  REVIEW: ["ACTIVE", "CANCELED", "GRACE", "PENDING", "REVIEW", "SUSPENDED"],
+  SUSPENDED: ["ACTIVE", "CANCELED", "REVIEW", "SUSPENDED"],
+};
+
+const TRANSITION_CASES = (Object.keys(ALLOWED) as Array<AccessState>).flatMap((current) =>
+  (Object.keys(DERIVED) as Array<DerivedState>).map((target) =>
+    ALLOWED[current].includes(target)
+      ? {
+          current,
+          expected: target,
+          expectedReason: target === "REVIEW" ? "UNKNOWN_STATUS" : null,
+          target,
+        }
+      : {
+          current,
+          expected: "REVIEW",
+          expectedReason: `UNEXPECTED_TRANSITION:${current}->${target}`,
+          target,
+        },
+  ),
+);
+
+describe("decideAccessState transition contract", () => {
+  it.each(TRANSITION_CASES)(
+    "$current -> $target",
+    ({ current, expected, expectedReason, target }) => {
+      const decision = decideAccessState({ current, now: NOW, remote: remote(DERIVED[target]) });
+
+      expect(decision).toEqual({ accessState: expected, reviewReason: expectedReason });
+    },
+  );
 });
 
 describe("hasAccess", () => {

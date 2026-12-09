@@ -49,12 +49,52 @@ function mirror(overrides: Record<string, unknown> = {}) {
 }
 
 function createFakeDb(
-  options: { entitlementState?: string; lock?: boolean; members?: number; mirror?: unknown } = {},
+  options: {
+    entitlementState?: string;
+    lock?: boolean;
+    members?: number;
+    mirror?: unknown;
+    noEntitlement?: boolean;
+  } = {},
 ) {
   let members = options.members ?? 2;
+  let currentMirror: unknown = options.mirror === undefined ? mirror() : options.mirror;
   let operationCount = 0;
   const operations = new Map<string, OperationRow>();
   const queryRaw = vi.fn(async () => [{ locked: options.lock ?? true }]);
+
+  // Behaves like the scoped table: only the current subscription of this workspace is visible, and
+  // only the selected columns come back, so a query that drifts from the contract cannot pass.
+  const subscriptionFindFirst = vi.fn(
+    async (args?: {
+      select?: Record<string, boolean>;
+      where?: { isCurrent?: boolean; workspaceId?: string };
+    }) => {
+      if (currentMirror == null) {
+        return null;
+      }
+
+      if (args?.where?.isCurrent !== true || args.where.workspaceId !== WORKSPACE_ID) {
+        return null;
+      }
+
+      const row = currentMirror as Record<string, unknown>;
+
+      if (args.select == null) {
+        return row;
+      }
+
+      const projected: Record<string, unknown> = {};
+
+      for (const [field, selected] of Object.entries(args.select)) {
+        if (selected) {
+          projected[field] = row[field];
+        }
+      }
+
+      return projected;
+    },
+  );
 
   const db = {
     billingOperation: {
@@ -113,25 +153,33 @@ function createFakeDb(
       updateMany: vi.fn(async () => ({ count: 0 })),
     },
     billingSubscription: {
-      findFirst: vi.fn().mockResolvedValue(options.mirror ?? mirror()),
+      findFirst: subscriptionFindFirst,
     },
     workspaceEntitlement: {
-      findUnique: vi.fn().mockResolvedValue({
-        accessState: options.entitlementState ?? "ACTIVE",
-        aiTokensPerMonth: null,
-        analysesPerMonth: null,
-        autoResync: true,
-        graceEndsAt: null,
-        planCode: "PRO",
-        privateReposAllowed: true,
-        prReviews: true,
-        reposLimit: null,
-        revision: BigInt(1),
-        seatLimit: 5,
-      }),
+      findUnique: vi.fn(async () =>
+        options.noEntitlement === true
+          ? null
+          : {
+              accessState: options.entitlementState ?? "ACTIVE",
+              aiTokensPerMonth: null,
+              analysesPerMonth: null,
+              autoResync: true,
+              graceEndsAt: null,
+              planCode: "PRO",
+              privateReposAllowed: true,
+              prReviews: true,
+              reposLimit: null,
+              revision: BigInt(1),
+              seatLimit: 5,
+            },
+      ),
       upsert: vi.fn(),
     },
-    workspaceMember: { count: vi.fn(async () => members) },
+    workspaceMember: {
+      count: vi.fn(async (args?: { where?: { workspaceId?: string } }) =>
+        args?.where?.workspaceId === WORKSPACE_ID ? members : Number.MAX_SAFE_INTEGER,
+      ),
+    },
     workspaceUsage: { findUnique: vi.fn().mockResolvedValue(null) },
   };
 
@@ -149,6 +197,10 @@ function createFakeDb(
     setMembers: (value: number) => {
       members = value;
     },
+    setMirror: (value: unknown) => {
+      currentMirror = value;
+    },
+    subscriptionFindFirst,
   };
 }
 
@@ -169,6 +221,16 @@ function previewInput(fake: ReturnType<typeof createFakeDb>, quantity: number) {
     quantity,
     workspaceId: WORKSPACE_ID,
   };
+}
+
+function storedOperation(fake: ReturnType<typeof createFakeDb>) {
+  const stored = fake.operations.get(`${WORKSPACE_ID}:${REQUEST_ID}`);
+
+  if (stored == null) {
+    throw new Error("fixture must persist the seat-change operation");
+  }
+
+  return stored;
 }
 
 describe("previewPlanChange", () => {
@@ -221,6 +283,19 @@ describe("previewPlanChange", () => {
       }),
     );
   });
+
+  it("previews an unchanged quantity as always_invoice", async () => {
+    const fake = createFakeDb();
+
+    const preview = await previewPlanChange(previewInput(fake, 2));
+
+    expect(preview.prorationBehavior).toBe("always_invoice");
+    expect(stripeMock.invoices.createPreview).toHaveBeenCalledWith(
+      expect.objectContaining({
+        subscription_details: expect.objectContaining({ proration_behavior: "always_invoice" }),
+      }),
+    );
+  });
 });
 
 describe("changeSeats", () => {
@@ -270,9 +345,40 @@ describe("changeSeats", () => {
     const fake = createFakeDb({ members: 3, mirror: mirror({ quantity: 5 }) });
 
     await expect(changeSeats(changeInput(fake, 2))).rejects.toMatchObject({
+      code: "CONFLICT",
       message: "SEATS_BELOW_MEMBERS",
     });
     expect(stripeMock.subscriptions.update).not.toHaveBeenCalled();
+  });
+
+  it("only applies the seat floor to a downgrade", async () => {
+    const fake = createFakeDb({ members: 5, mirror: mirror({ quantity: 2 }) });
+
+    const result = await changeSeats(changeInput(fake, 3));
+
+    expect(result).toEqual({
+      changed: true,
+      operationId: "op_1",
+      prorationBehavior: "always_invoice",
+      quantity: 3,
+      replayed: false,
+    });
+    expect(stripeMock.subscriptions.update).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not apply the floor when the locked re-read already matches the request", async () => {
+    const fake = createFakeDb({ members: 6, mirror: mirror({ quantity: 4 }) });
+    // The first read sees the old quantity; the read under the lock sees the concurrent update.
+    fake.subscriptionFindFirst.mockResolvedValueOnce(mirror({ quantity: 3 }));
+
+    const result = await changeSeats(changeInput(fake, 4));
+
+    expect(result).toMatchObject({
+      changed: true,
+      prorationBehavior: "always_invoice",
+      quantity: 4,
+    });
+    expect(stripeMock.subscriptions.update).toHaveBeenCalledTimes(1);
   });
 
   it("rejects a delinquent subscription", async () => {
@@ -292,6 +398,26 @@ describe("changeSeats", () => {
     });
   });
 
+  it("rejects a workspace with no entitlement row", async () => {
+    const fake = createFakeDb({ noEntitlement: true });
+
+    await expect(changeSeats(changeInput(fake, 3))).rejects.toMatchObject({
+      code: "CONFLICT",
+      message: "BILLING_NOT_CHANGEABLE",
+    });
+    expect(stripeMock.subscriptions.update).not.toHaveBeenCalled();
+  });
+
+  it("rejects a workspace with no current subscription row", async () => {
+    const fake = createFakeDb({ mirror: null });
+
+    await expect(changeSeats(changeInput(fake, 3))).rejects.toMatchObject({
+      code: "CONFLICT",
+      message: "BILLING_NOT_CHANGEABLE",
+    });
+    expect(stripeMock.subscriptions.update).not.toHaveBeenCalled();
+  });
+
   it("does not call Stripe twice for a repeated request id", async () => {
     const fake = createFakeDb();
 
@@ -301,6 +427,47 @@ describe("changeSeats", () => {
     expect(stripeMock.subscriptions.update).toHaveBeenCalledTimes(1);
     expect(first).toMatchObject({ replayed: false });
     expect(second).toMatchObject({ replayed: true });
+  });
+
+  // breaks when: the no-op check runs before replay detection, so a retry after the mirror
+  // converged loses the completed operation and its stored proration.
+  it("replays a completed seat change after the mirror has converged", async () => {
+    const fake = createFakeDb({ members: 1 });
+
+    const first = await changeSeats(changeInput(fake, 1));
+    // The webhook projection catches up to the new quantity before the client retries.
+    fake.setMirror(mirror({ quantity: 1 }));
+
+    const replay = await changeSeats(changeInput(fake, 1));
+
+    expect(first).toMatchObject({
+      changed: true,
+      prorationBehavior: "create_prorations",
+      replayed: false,
+    });
+    expect(replay).toEqual({
+      changed: true,
+      operationId: "op_1",
+      prorationBehavior: "create_prorations",
+      quantity: 1,
+      replayed: true,
+    });
+    expect(stripeMock.subscriptions.update).toHaveBeenCalledTimes(1);
+  });
+
+  // breaks when: the no-op check skips the request-hash comparison, so reusing a request id with a
+  // different quantity is silently accepted instead of reported as an idempotency conflict.
+  it("rejects a reused request id when the converged quantity differs from the stored request", async () => {
+    const fake = createFakeDb({ members: 1 });
+
+    await changeSeats(changeInput(fake, 1));
+    fake.setMirror(mirror({ quantity: 3 }));
+
+    await expect(changeSeats(changeInput(fake, 3))).rejects.toMatchObject({
+      code: "CONFLICT",
+      message: "BILLING_IDEMPOTENCY_CONFLICT",
+    });
+    expect(stripeMock.subscriptions.update).toHaveBeenCalledTimes(1);
   });
 
   it("returns changed:false without calling Stripe when the quantity is unchanged", async () => {
@@ -348,6 +515,17 @@ describe("changeSeats", () => {
     ]);
   });
 
+  it("refuses the change when the advisory lock query returns no row", async () => {
+    const fake = createFakeDb({ lock: true });
+    fake.queryRaw.mockResolvedValueOnce([]);
+
+    await expect(changeSeats(changeInput(fake, 3))).rejects.toMatchObject({
+      code: "CONFLICT",
+      message: "CONCURRENT_SEAT_CHANGE",
+    });
+    expect(stripeMock.subscriptions.update).not.toHaveBeenCalled();
+  });
+
   it("refuses a price that is not in the catalog", async () => {
     const fake = createFakeDb({ mirror: mirror({ externalPriceId: "price_unknown" }) });
 
@@ -380,6 +558,110 @@ describe("changeSeats", () => {
       prorationBehavior: "create_prorations",
       quantity: 1,
       replayed: true,
+    });
+    expect(stripeMock.subscriptions.update).toHaveBeenCalledTimes(1);
+  });
+
+  it("replays the stored always_invoice behavior instead of recomputing it", async () => {
+    const fake = createFakeDb();
+
+    const first = await changeSeats(changeInput(fake, 4));
+    expect(first).toMatchObject({ prorationBehavior: "always_invoice", replayed: false });
+
+    // Stripe has since moved past the requested quantity, so a recompute would flip the answer.
+    fake.setMirror(mirror({ quantity: 5 }));
+
+    const replay = await changeSeats(changeInput(fake, 4));
+
+    expect(replay).toEqual({
+      changed: true,
+      operationId: "op_1",
+      prorationBehavior: "always_invoice",
+      quantity: 4,
+      replayed: true,
+    });
+    expect(stripeMock.subscriptions.update).toHaveBeenCalledTimes(1);
+  });
+
+  it("replays the stored create_prorations behavior instead of recomputing it", async () => {
+    const fake = createFakeDb({ members: 1, mirror: mirror({ quantity: 5 }) });
+
+    const first = await changeSeats(changeInput(fake, 3));
+    expect(first).toMatchObject({ prorationBehavior: "create_prorations", replayed: false });
+
+    // Stripe has since dropped below the requested quantity, so a recompute would flip the answer.
+    fake.setMirror(mirror({ quantity: 2 }));
+
+    const replay = await changeSeats(changeInput(fake, 3));
+
+    expect(replay).toEqual({
+      changed: true,
+      operationId: "op_1",
+      prorationBehavior: "create_prorations",
+      quantity: 3,
+      replayed: true,
+    });
+    expect(stripeMock.subscriptions.update).toHaveBeenCalledTimes(1);
+  });
+
+  it("recomputes the behavior when a replay stored an unknown value", async () => {
+    const fake = createFakeDb();
+    await changeSeats(changeInput(fake, 3));
+
+    storedOperation(fake).resultJson = { prorationBehavior: "sometimes", quantity: 3 };
+
+    const replay = await changeSeats(changeInput(fake, 3));
+
+    expect(replay).toEqual({
+      changed: true,
+      operationId: "op_1",
+      prorationBehavior: "always_invoice",
+      quantity: 3,
+      replayed: true,
+    });
+  });
+
+  it("recomputes the behavior when a replay stored null", async () => {
+    const fake = createFakeDb();
+    await changeSeats(changeInput(fake, 3));
+
+    storedOperation(fake).resultJson = null;
+
+    const replay = await changeSeats(changeInput(fake, 3));
+
+    expect(replay).toEqual({
+      changed: true,
+      operationId: "op_1",
+      prorationBehavior: "always_invoice",
+      quantity: 3,
+      replayed: true,
+    });
+  });
+
+  it("recomputes the behavior when a replay stored a non-object", async () => {
+    const fake = createFakeDb();
+    await changeSeats(changeInput(fake, 3));
+
+    storedOperation(fake).resultJson = "create_prorations";
+
+    const replay = await changeSeats(changeInput(fake, 3));
+
+    expect(replay).toEqual({
+      changed: true,
+      operationId: "op_1",
+      prorationBehavior: "always_invoice",
+      quantity: 3,
+      replayed: true,
+    });
+  });
+
+  it("rejects a replayed request id when the requested body changed", async () => {
+    const fake = createFakeDb();
+    await changeSeats(changeInput(fake, 3));
+
+    await expect(changeSeats(changeInput(fake, 4))).rejects.toMatchObject({
+      code: "CONFLICT",
+      message: "BILLING_IDEMPOTENCY_CONFLICT",
     });
     expect(stripeMock.subscriptions.update).toHaveBeenCalledTimes(1);
   });

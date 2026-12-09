@@ -814,6 +814,46 @@ Decision recorded: stay on **jsdom**. A happy-dom migration was evaluated and re
 savings, high churn in the hand-stubbed observers/media/canvas/location behaviour); browser truth stays
 with Playwright, not a different unit environment.
 
+## Where we are — 2026-12-08/09 (money campaigns: four modules triaged)
+
+Unit **492 files / 7135 tests**, integration **42 / 281**, coverage **97.48 / 95.64**, `validate` **7/7**,
+`security:semgrep` clean, ledger **269 rows**.
+
+**Coverage is no longer the metric, and this wave is the proof:** four money modules at 100% line/branch
+coverage started at 65–83% MSI.
+
+| Module | MSI before | MSI after | Survivors |
+| --- | ---: | ---: | ---: |
+| `billing.checkout` | 74.76% | **96.12%** | 52 → 8 (all equivalent) |
+| `billing.plan-changes` | 65.00% | **100.00%** | 42 → 0 |
+| `billing.invoices` | 81.73% | **100.00%** | 13 → 0, no-cov 6 → 0 |
+| `billing.state` | 83.45% | **98.62%** | 24 → 2 (equivalent) |
+| `billing.operations` (re-run) | 95.65% | 95.74% | 11 → 11 (pre-existing sanitizer verdicts) |
+
+**Ninth real bug fixed: a retried seat change lost its idempotency.** `changeSeats` returned
+`{ changed: false }` whenever `quantity === current.quantity`, *before* `runBillingOperation`. After the webhook
+projected the new quantity, a client retrying the same `requestId` got no `operationId` and no stored
+`prorationBehavior` — and, worse, reusing that `requestId` with a *different* quantity skipped the request-hash
+comparison entirely, so a body mismatch passed silently instead of raising `BILLING_IDEMPOTENCY_CONFLICT`. Fixed
+with a read-only `lookupBillingOperation` in `billing.operations.ts` (same parse, same hash rule, same
+`existingOperationState`, now shared with the insert path) and `storedProration()` so both replay branches read
+the stored behaviour identically. Red proof: both new cases failed on the old code with exactly
+`expected { changed: false, quantity: 1 } to deeply equal { changed: true, … }` and `promise resolved instead of
+rejecting`.
+
+**A survivor outside the reported list.** The `checkout` re-run still had two live mutants; tracing them showed
+`ensureCustomer`'s `findFirst` without its `where` clause returns **another workspace's Stripe customer**. The
+fixture had no foreign row, which is why the mutant lived. A case now seeds `cus_other` in a different workspace
+and asserts a new customer is created; with the `where` dropped, `customers.create` is called zero times.
+
+**Equivalent verdicts written down** (so the next campaign starts from a documented baseline): `checkout`'s
+`kind` ternary is only read as `kind === "open"`, its `.catch(() => null)` chain cannot distinguish null from
+undefined, and its `customerId` initialiser is overwritten before any read; `state`'s `previousStatus != null` is
+redundant because `Set.has(null)` is already false, and `NO_SUBSCRIPTION` is unreachable as a target.
+
+**Process note:** subagents prove a kill by applying the exact mutation from the dump, running only their test
+file, and restoring with `git checkout`. That is faster than a Stryker round-trip and keeps the orchestrator's
+campaigns serial (`inPlace`). The orchestrator re-runs the campaign afterwards to confirm the numbers.
 ## Where we are — 2026-12-08 (campaigns: stripe-client and github-client)
 
 Unit **492 files / 7059 tests**, integration **42 / 281**, coverage **97.47 / 95.64**, `validate` **7/7**,
