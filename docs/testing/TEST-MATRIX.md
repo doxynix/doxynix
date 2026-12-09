@@ -68,7 +68,7 @@ Generated 2026-12-09 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/features/agent/ui/agent-stack-trace.test.ts` | — | 2 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/features/auth/model/magic-link.test.ts` | `apps/web/src/features/auth/model/magic-link.ts` | 3 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/features/auth/model/passkey.test.ts` | `apps/web/src/features/auth/model/passkey.ts` | 9 | 100.0% | 100.0% | 25 / 3 / 0 | 28 total
-| `apps/web/src/features/auth/model/two-factor-code.test.ts` | `apps/web/src/features/auth/model/two-factor-code.ts` | 3 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/features/auth/model/two-factor-code.test.ts` | `apps/web/src/features/auth/model/two-factor-code.ts` | 3 | 100.0% | 100.0% | 1 / 0 / 0 | 1 total
 | `apps/web/src/features/auth/model/use-sign-in-submission.test.ts` | `apps/web/src/features/auth/model/use-sign-in-submission.ts` | 18 | 100.0% | 100.0% | 70 / 14 / 0 | 85 total
 | `apps/web/src/features/auth/model/use-two-factor-verification.test.ts` | `apps/web/src/features/auth/model/use-two-factor-verification.ts` | 13 | 100.0% | 100.0% | 44 / 2 / 0 | 46 total
 | `apps/web/src/features/high-five/model/high-five-filters.test.ts` | `apps/web/src/features/high-five/model/high-five-filters.ts` | 6 | 100.0% | 100.0% | N/A (not run) | N/A
@@ -141,9 +141,9 @@ Generated 2026-12-09 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/core/field-encryption/config.test.ts` | `apps/web/src/server/core/field-encryption/config.ts` | 7 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/server/core/field-encryption/extension.test.ts` | `apps/web/src/server/core/field-encryption/extension.ts` | 15 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/core/field-encryption/field-encryption.surface.test.ts` | — | 6 | N/A | N/A | N/A (not run) | N/A
-| `apps/web/src/server/core/field-encryption/keyring.test.ts` | `apps/web/src/server/core/field-encryption/keyring.ts` | 6 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/core/field-encryption/keyring.test.ts` | `apps/web/src/server/core/field-encryption/keyring.ts` | 7 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/core/field-encryption/rewrite.test.ts` | `apps/web/src/server/core/field-encryption/rewrite.ts` | 69 | 95.8% | 91.5% | N/A (not run) | N/A
-| `apps/web/src/server/core/field-encryption/traverse.test.ts` | `apps/web/src/server/core/field-encryption/traverse.ts` | 4 | 96.5% | 95.0% | N/A (not run) | N/A
+| `apps/web/src/server/core/field-encryption/traverse.test.ts` | `apps/web/src/server/core/field-encryption/traverse.ts` | 8 | 96.5% | 95.0% | N/A (not run) | N/A
 | `apps/web/src/server/core/git/clone.test.ts` | `apps/web/src/server/core/git/clone.ts` | 9 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/core/git/parse-url.test.ts` | `apps/web/src/server/core/git/parse-url.ts` | 9 | 91.1% | 88.2% | N/A (not run) | N/A
 | `apps/web/src/server/core/github/github-access-token.test.ts` | `apps/web/src/server/core/github/github-access-token.ts` | 18 | 100.0% | 100.0% | 82 / 25 / 0 | 107 total
@@ -245,6 +245,7 @@ Generated 2026-12-09 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/modules/analysis/engine/extractors/query-signals.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/query-signals.ts` | 20 | 100.0% | 89.7% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/engine/extractors/regex-signal-specs.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/regex-signal-specs.ts` | 40 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/engine/extractors/regex-signals.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/regex-signals.ts` | 28 | 100.0% | 94.3% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/extractors/security-signals.cleanup.test.ts` | — | 2 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/engine/extractors/security-signals.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/security-signals.ts` | 9 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/engine/extractors/tree-sitter-signals.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/tree-sitter-signals.ts` | 21 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/engine/extractors/ts-static-hints.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/ts-static-hints.ts` | 8 | 100.0% | 94.7% | N/A (not run) | N/A

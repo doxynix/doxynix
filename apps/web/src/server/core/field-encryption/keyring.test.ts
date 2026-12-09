@@ -38,6 +38,16 @@ describe("field-encryption keyring", () => {
     expect(() => findKeyForMessage("00000000", keychain)).toThrow(/No key available/);
   });
 
+  // breaks when: the failure stops naming the env var an operator has to change, leaving a
+  // decryption failure with no remediation.
+  it("names the env var that must gain the missing key", () => {
+    const keychain = makeKeychain([COMPAT_FIXTURE.KEY]);
+
+    expect(() => findKeyForMessage("00000000", keychain)).toThrow(
+      /Add it to PRISMA_FIELD_ENCRYPTION_DECRYPTION_KEYS\./,
+    );
+  });
+
   it("de-duplicates repeated keys and keeps insertion order", () => {
     const keychain = makeKeychain([COMPAT_FIXTURE.KEY, COMPAT_FIXTURE.KEY]);
 

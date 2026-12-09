@@ -814,6 +814,35 @@ Decision recorded: stay on **jsdom**. A happy-dom migration was evaluated and re
 savings, high churn in the hand-stubbed observers/media/canvas/location behaviour); browser truth stays
 with Playwright, not a different unit environment.
 
+## Where we are — 2026-12-09 (security detection and field encryption)
+
+Unit **493 files / 7188 tests**, integration **42 / 281**, coverage **97.51 / 95.76**, `validate` **7/7**,
+`security:semgrep` clean, ledger **281 rows**.
+
+| Subject | MSI before | MSI after | Survivors |
+| --- | ---: | ---: | ---: |
+| `extractors/security-signals` | 95.12% | **97.56%** | 2 → 1 |
+| `field-encryption/keyring` | 88.89% | **100.00%** | 1 → 0 |
+| `features/auth/two-factor-code` | — | **100.00%** | 0 (1 mutant) |
+| `field-encryption/traverse` | 67.74% | **90.32%** | 19 → 6, no-cov 1 → 0 |
+
+`security-signals` pins the wasm tree lifetime: `finally { tree?.delete() }` is the only thing stopping a leak of
+one tree per scanned file, and it is now asserted on the success path and on a failing query compilation. The
+remaining survivor (`spec == null` with a non-null `querySource`) is unreachable: every extension in
+`SECURITY_QUERY_SPECS` is also in `SPECS`.
+
+`traverse` is the encryption/decryption walk. The new cases pin the 64-segment depth cap (a `>` vs `>=` mutant
+changes the maximum depth to 63), the classification of every Prisma value kind, the root node's empty key/path,
+and a cyclic walk with an exact visited set plus a **visit budget that throws** — so a mutant that keeps doing
+work fails fast instead of grinding. Two mutants genuinely do no observable work (`while (stack.length >= 0)`,
+an erased loop body): no callback runs, no host API is touched, so only the runner's process timeout can detect
+them. A `pop` spy was considered and rejected — that couples the test to the implementation.
+
+**Latent gap reported, not patched:** `traverse.ts:35-38` plus `rewrite.ts:42` mean an *aliased* object in a
+Prisma payload (`const shared = {accessToken}; {create: shared, update: shared}`) is visited once, so only one
+alias is rewritten and the other stays plaintext. Ordinary Prisma results and args are trees, so this is
+unreachable today; the `seen` set is a cycle guard. Worth a decision if the traversal is ever reused for
+arbitrary JSON.
 ## Where we are — 2026-12-09 (access and auth campaigns)
 
 Unit **492 files / 7181 tests**, integration **42 / 281**, coverage **97.50 / 95.75**, `validate` **7/7**,
