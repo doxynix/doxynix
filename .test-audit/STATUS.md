@@ -814,6 +814,40 @@ Decision recorded: stay on **jsdom**. A happy-dom migration was evaluated and re
 savings, high churn in the hand-stubbed observers/media/canvas/location behaviour); browser truth stays
 with Playwright, not a different unit environment.
 
+## Where we are — 2026-12-09 (inbound webhooks and the billing catalog)
+
+Unit **493 files / 7220 tests**, integration **42 / 281**, coverage **97.53 / 95.83**, `validate` **7/7**,
+`security:semgrep` clean, ledger **286 rows**.
+
+| Subject | MSI before | MSI after | Survivors |
+| --- | ---: | ---: | ---: |
+| `webhooks/issue-comment-webhook-handler` | 50.00% | **97.67%** | 27 → 2, no-cov 16 → 0 |
+| `webhooks/review-comment-webhook-handler` | 41.18% | **100.00%** | 15 → 0, no-cov 5 → 0 |
+| `billing/billing.catalog` | 49.09% | **100.00%** | 21 → 0, no-cov 7 → 0 |
+| `core/billing/seat-preview` | 68.42% | **100.00%** | 12 → 0 |
+| `billing/billing.snapshot` | 93.94% | **96.97%** | 4 → 2 |
+| `users/owned-subscription` | — | **100.00%** | 0 (43/43) |
+
+The inbound webhooks were the weakest subjects in the suite and the ones where a gap is a security bug, not a
+missing assertion. What was entirely unexecuted before this wave: the **bot guard** (our own comment must not
+start an analysis — otherwise a bot can loop), a comment from a *different* App bot (must still be answered), a
+human account that happens to use the bot's login (must not be treated as the bot), the `created` vs `edited`
+guard, an empty repository set, and the **CONFLICT on the mirror insert** — a duplicate delivery must return null
+without revalidating or publishing.
+
+`billing.catalog` decides which plan a Stripe price maps to. It now pins the full entitlement record per plan
+from the plan constants (not recomputed), the empty/whitespace price guard, a missing currency rejected as a
+catalog error instead of a `TypeError`, and error messages that name the rejected price/currency/interval.
+
+**A vacuous test, caught and fixed.** The first version of the `billing.snapshot` rethrow case used a throwing
+`currency` getter. It passed under every mutant, because `currency` is read in `fromStripeSubscription`'s object
+literal *before* `priceKnown`'s `try`, so the `TypeError` escaped the guard entirely. Switching to `recurring`,
+which is read only inside the `try`, made the mutant red. A test that cannot fail is worse than no test: it
+looks like coverage.
+
+**Equivalents recorded** (6 in total this wave): two `?? ""` fallbacks in the issue-comment handler that only feed
+`repoById.get(...)` where ids are uuidv7, and two string-type checks in `billing.snapshot` that the following
+`invoice.status !== "paid"` already covers.
 ## Where we are — 2026-12-09 (security detection and field encryption)
 
 Unit **493 files / 7188 tests**, integration **42 / 281**, coverage **97.51 / 95.76**, `validate` **7/7**,

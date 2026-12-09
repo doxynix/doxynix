@@ -116,4 +116,38 @@ describe("previewSeatAddition", () => {
       quantity: 2,
     });
   });
+
+  it("scopes the subscription lookup to the current subscription of the workspace", async () => {
+    arrange({ members: 1, quantity: 1 });
+
+    await preview();
+
+    expect(dbMock.billingSubscription.findFirst).toHaveBeenCalledWith({
+      select: { externalStatus: true, externalSubscriptionId: true, quantity: true },
+      where: { isCurrent: true, workspaceId: WORKSPACE_ID },
+    });
+  });
+
+  it("counts only the members of the workspace being previewed", async () => {
+    arrange({ members: 1, quantity: 1 });
+
+    await preview();
+
+    expect(dbMock.workspaceMember.count).toHaveBeenCalledWith({
+      where: { workspaceId: WORKSPACE_ID },
+    });
+  });
+
+  it("keeps the charge but reports no amount or period when Stripe returns no line item", async () => {
+    arrange({ members: 1, quantity: 1 });
+    stripeMock.subscriptions.retrieve.mockResolvedValue({ items: { data: [] } });
+
+    await expect(preview()).resolves.toEqual({
+      amountPerSeatCents: null,
+      currency: null,
+      needsCharge: true,
+      periodEnd: null,
+      quantity: 2,
+    });
+  });
 });

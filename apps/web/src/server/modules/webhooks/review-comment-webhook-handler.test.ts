@@ -61,4 +61,51 @@ describe("handleReviewCommentEvent", () => {
     await expect(handleReviewCommentEvent(makePayload("nice"))).resolves.toStrictEqual([]);
     expect(mocks.findManyRepos).not.toHaveBeenCalled();
   });
+
+  it("ignores our own bot's comment so the reply cannot loop", async () => {
+    const payload = {
+      ...makePayload(),
+      sender: { avatar_url: "https://avatars.doxynix", login: "doxynix[bot]", type: "Bot" },
+    } as unknown as PullRequestReviewCommentPayload;
+
+    await expect(handleReviewCommentEvent(payload)).resolves.toStrictEqual([]);
+    expect(mocks.findManyRepos).not.toHaveBeenCalled();
+  });
+
+  it("ignores a comment that was edited rather than created", async () => {
+    const payload = {
+      ...makePayload(),
+      action: "edited" as const,
+    } as unknown as PullRequestReviewCommentPayload;
+
+    await expect(handleReviewCommentEvent(payload)).resolves.toStrictEqual([]);
+    expect(mocks.findManyRepos).not.toHaveBeenCalled();
+  });
+
+  it("answers another bot's mention", async () => {
+    const payload = {
+      ...makePayload(),
+      sender: { avatar_url: "https://avatars.dependabot", login: "dependabot[bot]", type: "Bot" },
+    } as unknown as PullRequestReviewCommentPayload;
+
+    await expect(handleReviewCommentEvent(payload)).resolves.toHaveLength(1);
+  });
+
+  it("does not treat a human account named like the bot as the bot", async () => {
+    const payload = {
+      ...makePayload(),
+      sender: { avatar_url: "https://avatars.impostor", login: "doxynix[bot]", type: "User" },
+    } as unknown as PullRequestReviewCommentPayload;
+
+    await expect(handleReviewCommentEvent(payload)).resolves.toHaveLength(1);
+  });
+
+  it("looks the repository up by its GitHub id and reads only the fields it needs", async () => {
+    await handleReviewCommentEvent(makePayload());
+
+    expect(mocks.findManyRepos).toHaveBeenCalledWith({
+      select: { createdByUserId: true, defaultBranch: true, id: true, workspaceId: true },
+      where: { githubId: 4242 },
+    });
+  });
 });

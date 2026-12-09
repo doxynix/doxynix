@@ -66,6 +66,52 @@ describe("fromStripeSubscription", () => {
     });
   });
 
+  // breaks when: an unpaid invoice whose transitions still carry a paid_at becomes proof of payment.
+  it("does not take paid_at from an invoice that is not paid", () => {
+    const snapshot = fromStripeSubscription(
+      subscription({
+        latest_invoice: {
+          id: "in_open",
+          status: "open",
+          status_transitions: { paid_at: PAID_AT },
+        },
+      }) as never,
+    );
+
+    expect(snapshot.paidAt).toBeNull();
+    expect(snapshot.latestInvoiceStatus).toBe("open");
+  });
+
+  // breaks when: every failure is swallowed as "unknown price", hiding a real defect behind a retry.
+  it("rethrows a price failure that is not a catalog miss", () => {
+    // `recurring` is read only inside `priceKnown`'s try; `currency` and `id` are read earlier.
+    const price = {
+      currency: "usd",
+      id: proPlan().priceId,
+      get recurring(): { interval: string } {
+        throw new TypeError("recurring exploded");
+      },
+    };
+
+    expect(() =>
+      fromStripeSubscription(
+        subscription({
+          items: {
+            data: [
+              {
+                current_period_end: PERIOD_END,
+                current_period_start: PERIOD_START,
+                id: "si_1",
+                price,
+                quantity: 2,
+              },
+            ],
+          },
+        }) as never,
+      ),
+    ).toThrow(TypeError);
+  });
+
   it("keeps a bare invoice id from wiping the stored status", () => {
     const snapshot = fromStripeSubscription(
       subscription({

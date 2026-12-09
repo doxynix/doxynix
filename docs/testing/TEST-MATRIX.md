@@ -126,7 +126,7 @@ Generated 2026-12-09 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/core/auth/resolve-session.test.ts` | `apps/web/src/server/core/auth/resolve-session.ts` | 9 | 100.0% | 91.7% | N/A (not run) | N/A
 | `apps/web/src/server/core/auth/sign-in-guard.test.ts` | — | 15 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/server/core/auth/verify-api-key.test.ts` | `apps/web/src/server/core/auth/verify-api-key.ts` | 17 | 96.5% | 90.9% | 79 / 3 / 1 | 83 total
-| `apps/web/src/server/core/billing/seat-preview.test.ts` | `apps/web/src/server/core/billing/seat-preview.ts` | 5 | 100.0% | 83.3% | N/A (not run) | N/A
+| `apps/web/src/server/core/billing/seat-preview.test.ts` | `apps/web/src/server/core/billing/seat-preview.ts` | 8 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/core/billing/seat-sync.test.ts` | `apps/web/src/server/core/billing/seat-sync.ts` | 14 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/core/billing/stripe-client.test.ts` | `apps/web/src/server/core/billing/stripe-client.ts` | 5 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/core/db.audit.test.ts` | — | 15 | N/A | N/A | N/A (not run) | N/A
@@ -143,7 +143,7 @@ Generated 2026-12-09 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/core/field-encryption/field-encryption.surface.test.ts` | — | 6 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/server/core/field-encryption/keyring.test.ts` | `apps/web/src/server/core/field-encryption/keyring.ts` | 7 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/core/field-encryption/rewrite.test.ts` | `apps/web/src/server/core/field-encryption/rewrite.ts` | 69 | 95.8% | 91.5% | N/A (not run) | N/A
-| `apps/web/src/server/core/field-encryption/traverse.test.ts` | `apps/web/src/server/core/field-encryption/traverse.ts` | 8 | 96.5% | 95.0% | N/A (not run) | N/A
+| `apps/web/src/server/core/field-encryption/traverse.test.ts` | `apps/web/src/server/core/field-encryption/traverse.ts` | 8 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/core/git/clone.test.ts` | `apps/web/src/server/core/git/clone.ts` | 9 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/core/git/parse-url.test.ts` | `apps/web/src/server/core/git/parse-url.ts` | 9 | 91.1% | 88.2% | N/A (not run) | N/A
 | `apps/web/src/server/core/github/github-access-token.test.ts` | `apps/web/src/server/core/github/github-access-token.ts` | 18 | 100.0% | 100.0% | 82 / 25 / 0 | 107 total
@@ -343,14 +343,14 @@ Generated 2026-12-09 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/modules/banned-emails/banned-email.schemas.test.ts` | `apps/web/src/server/modules/banned-emails/banned-email.schemas.ts` | 5 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/banned-emails/banned-email.service.test.ts` | `apps/web/src/server/modules/banned-emails/banned-email.service.ts` | 20 | 100.0% | 100.0% | 75 / 0 / 0 | 75 total
 | `apps/web/src/server/modules/billing/billing.admin.test.ts` | `apps/web/src/server/modules/billing/billing.admin.ts` | 22 | 100.0% | 97.8% | N/A (not run) | N/A
-| `apps/web/src/server/modules/billing/billing.catalog.test.ts` | `apps/web/src/server/modules/billing/billing.catalog.ts` | 6 | 95.0% | 90.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/billing/billing.catalog.test.ts` | `apps/web/src/server/modules/billing/billing.catalog.ts` | 16 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/billing/billing.checkout.test.ts` | `apps/web/src/server/modules/billing/billing.checkout.ts` | 34 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/billing/billing.events.faults.test.ts` | — | 2 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/server/modules/billing/billing.events.test.ts` | `apps/web/src/server/modules/billing/billing.events.ts` | 32 | 99.0% | 95.2% | 295 / 12 / 4 | 311 total
 | `apps/web/src/server/modules/billing/billing.fixtures.test.ts` | — | 6 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/server/modules/billing/billing.invoices.test.ts` | `apps/web/src/server/modules/billing/billing.invoices.ts` | 21 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/billing/billing.ledger.test.ts` | `apps/web/src/server/modules/billing/billing.ledger.ts` | 6 | 100.0% | 100.0% | 16 / 0 / 0 | 16 total
-| `apps/web/src/server/modules/billing/billing.operations.test.ts` | `apps/web/src/server/modules/billing/billing.operations.ts` | 26 | 98.0% | 97.7% | 242 / 11 / 0 | 253 total
+| `apps/web/src/server/modules/billing/billing.operations.test.ts` | `apps/web/src/server/modules/billing/billing.operations.ts` | 26 | 98.2% | 97.7% | 242 / 11 / 0 | 253 total
 | `apps/web/src/server/modules/billing/billing.ownership.test.ts` | `apps/web/src/server/modules/billing/billing.ownership.ts` | 12 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/billing/billing.plan-changes.test.ts` | `apps/web/src/server/modules/billing/billing.plan-changes.ts` | 29 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/billing/billing.portal.test.ts` | `apps/web/src/server/modules/billing/billing.portal.ts` | 14 | 100.0% | 100.0% | N/A (not run) | N/A
@@ -358,10 +358,10 @@ Generated 2026-12-09 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/modules/billing/billing.resolver.test.ts` | `apps/web/src/server/modules/billing/billing.resolver.ts` | 29 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/billing/billing.risk.test.ts` | `apps/web/src/server/modules/billing/billing.risk.ts` | 32 | 100.0% | 97.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/billing/billing.router.test.ts` | `apps/web/src/server/modules/billing/billing.router.ts` | 3 | 42.9% | 100.0% | N/A (not run) | N/A
-| `apps/web/src/server/modules/billing/billing.snapshot.test.ts` | `apps/web/src/server/modules/billing/billing.snapshot.ts` | 9 | 94.4% | 96.3% | N/A (not run) | N/A
+| `apps/web/src/server/modules/billing/billing.snapshot.test.ts` | `apps/web/src/server/modules/billing/billing.snapshot.ts` | 11 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/billing/billing.state.test.ts` | `apps/web/src/server/modules/billing/billing.state.ts` | 8 | 100.0% | 100.0% | N/A (not run) | N/A
-| `apps/web/src/server/modules/billing/billing.subscriptions.test.ts` | `apps/web/src/server/modules/billing/billing.subscriptions.ts` | 58 | 95.2% | 90.4% | N/A (not run) | N/A
-| `apps/web/src/server/modules/billing/billing.tax.test.ts` | `apps/web/src/server/modules/billing/billing.tax.ts` | 18 | 96.2% | 90.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/billing/billing.subscriptions.test.ts` | `apps/web/src/server/modules/billing/billing.subscriptions.ts` | 58 | 100.0% | 97.4% | N/A (not run) | N/A
+| `apps/web/src/server/modules/billing/billing.tax.test.ts` | `apps/web/src/server/modules/billing/billing.tax.ts` | 18 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/billing/billing.view.test.ts` | `apps/web/src/server/modules/billing/billing.view.ts` | 10 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/billing/billing.webhook.test.ts` | `apps/web/src/server/modules/billing/billing.webhook.ts` | 15 | 100.0% | 95.8% | N/A (not run) | N/A
 | `apps/web/src/server/modules/billing/tasks/process-stripe-event.task.test.ts` | `apps/web/src/server/modules/billing/tasks/process-stripe-event.task.ts` | 8 | 100.0% | 100.0% | N/A (not run) | N/A
@@ -392,10 +392,10 @@ Generated 2026-12-09 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/modules/users/user.schemas.test.ts` | `apps/web/src/server/modules/users/user.schemas.ts` | 2 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/users/user.service.test.ts` | `apps/web/src/server/modules/users/user.service.ts` | 41 | 100.0% | 96.9% | 222 / 5 / 0 | 227 total
 | `apps/web/src/server/modules/webhooks/installation-webhook-handler.test.ts` | `apps/web/src/server/modules/webhooks/installation-webhook-handler.ts` | 10 | 100.0% | 100.0% | N/A (not run) | N/A
-| `apps/web/src/server/modules/webhooks/issue-comment-webhook-handler.test.ts` | `apps/web/src/server/modules/webhooks/issue-comment-webhook-handler.ts` | 7 | 97.1% | 86.4% | N/A (not run) | N/A
+| `apps/web/src/server/modules/webhooks/issue-comment-webhook-handler.test.ts` | `apps/web/src/server/modules/webhooks/issue-comment-webhook-handler.ts` | 19 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/webhooks/push-webhook-handler.test.ts` | `apps/web/src/server/modules/webhooks/push-webhook-handler.ts` | 10 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/webhooks/repository-webhook-handler.test.ts` | `apps/web/src/server/modules/webhooks/repository-webhook-handler.ts` | 8 | 100.0% | 100.0% | N/A (not run) | N/A
-| `apps/web/src/server/modules/webhooks/review-comment-webhook-handler.test.ts` | `apps/web/src/server/modules/webhooks/review-comment-webhook-handler.ts` | 3 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/webhooks/review-comment-webhook-handler.test.ts` | `apps/web/src/server/modules/webhooks/review-comment-webhook-handler.ts` | 8 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/webhooks/sync-repo-metadata.test.ts` | `apps/web/src/server/modules/webhooks/sync-repo-metadata.ts` | 16 | 100.0% | 100.0% | 41 / 5 / 0 | 46 total
 | `apps/web/src/server/modules/webhooks/webhook-delivery-failure.test.ts` | `apps/web/src/server/modules/webhooks/webhook-delivery-failure.ts` | 5 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/workspaces/workspace.router.test.ts` | `apps/web/src/server/modules/workspaces/workspace.router.ts` | 7 | 70.6% | 100.0% | N/A (not run) | N/A
