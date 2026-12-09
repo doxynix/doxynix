@@ -32,6 +32,25 @@ describe("resolveRequestUserId", () => {
     expect(auth.getSession).not.toHaveBeenCalled();
   });
 
+  // breaks when: the token keeps the scheme prefix or its surrounding whitespace, so a valid key is
+  // handed to the verifier in a form that can never match.
+  it("passes only the trimmed token to the verifier", async () => {
+    verifyAndUseApiKey.mockResolvedValue(keyRecord([ApiKeyScope.FULL]));
+
+    await expect(resolveRequestUserId(bearer("  dxnx_valid  "), ApiKeyScope.CLI)).resolves.toBe(
+      "user-1",
+    );
+    expect(verifyAndUseApiKey).toHaveBeenCalledWith("dxnx_valid");
+  });
+
+  // breaks when: the cookie lookup drops the request headers and resolves an anonymous session.
+  it("hands the request headers to the cookie session lookup", async () => {
+    const headers = new Headers({ cookie: "session=abc" });
+
+    await expect(resolveRequestUserId(headers, ApiKeyScope.CLI)).resolves.toBeNull();
+    expect(auth.getSession).toHaveBeenCalledWith({ headers });
+  });
+
   it("falls back to the cookie session when the bearer token is rejected", async () => {
     verifyAndUseApiKey.mockResolvedValue(null);
     auth.getSession.mockResolvedValue({ user: { id: "user-2" } });

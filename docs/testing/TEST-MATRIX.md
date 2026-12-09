@@ -42,7 +42,7 @@ Generated 2026-12-09 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/app/api/webhooks/stripe/route.wiring.test.ts` | — | 1 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/app/llms-full.txt/route.test.ts` | `apps/web/src/app/llms-full.txt/route.ts` | 3 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/app/llms.txt/route.test.ts` | `apps/web/src/app/llms.txt/route.ts` | 3 | 100.0% | 100.0% | N/A (not run) | N/A
-| `apps/web/src/entities/api-key/model/api-keys.utils.test.ts` | `apps/web/src/entities/api-key/model/api-keys.utils.ts` | 3 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/entities/api-key/model/api-keys.utils.test.ts` | `apps/web/src/entities/api-key/model/api-keys.utils.ts` | 3 | 100.0% | 100.0% | 12 / 0 / 0 | 12 total
 | `apps/web/src/entities/notification/model/notification-filters.utils.test.ts` | `apps/web/src/entities/notification/model/notification-filters.utils.ts` | 5 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/entities/repo/model/editor-extensions.test.ts` | `apps/web/src/entities/repo/model/editor-extensions.ts` | 2 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/entities/repo/model/editor-language-loader.test.ts` | `apps/web/src/entities/repo/model/editor-language-loader.ts` | 3 | 100.0% | 83.3% | N/A (not run) | N/A
@@ -59,7 +59,7 @@ Generated 2026-12-09 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/entities/repo/model/use-repo-params.test.ts` | `apps/web/src/entities/repo/model/use-repo-params.ts` | 7 | 100.0% | 100.0% | 11 / 0 / 0 | 11 total
 | `apps/web/src/entities/repo/model/use-repo-selection.test.ts` | `apps/web/src/entities/repo/model/use-repo-selection.ts` | 16 | 100.0% | 100.0% | 47 / 0 / 0 | 47 total
 | `apps/web/src/entities/repo/model/use-repo-tree-data.test.ts` | `apps/web/src/entities/repo/model/use-repo-tree-data.ts` | 9 | 100.0% | 100.0% | 4 / 0 / 0 | 4 total
-| `apps/web/src/features/admin/model/next-role.test.ts` | `apps/web/src/features/admin/model/next-role.ts` | 1 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/features/admin/model/next-role.test.ts` | `apps/web/src/features/admin/model/next-role.ts` | 1 | 100.0% | 100.0% | 7 / 0 / 0 | 7 total
 | `apps/web/src/features/admin/model/use-admin-user-actions.test.ts` | `apps/web/src/features/admin/model/use-admin-user-actions.ts` | 8 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/features/admin/model/use-banned-email-actions.test.ts` | `apps/web/src/features/admin/model/use-banned-email-actions.ts` | 4 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/features/agent/model/history-window.test.ts` | `apps/web/src/features/agent/model/history-window.ts` | 15 | 100.0% | 100.0% | N/A (not run) | N/A
@@ -123,7 +123,7 @@ Generated 2026-12-09 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/core/auth/email.test.ts` | — | 4 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/server/core/auth/hooks.test.ts` | — | 29 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/server/core/auth/magic-link-send.test.ts` | — | 9 | N/A | N/A | N/A (not run) | N/A
-| `apps/web/src/server/core/auth/resolve-session.test.ts` | `apps/web/src/server/core/auth/resolve-session.ts` | 7 | 100.0% | 91.7% | N/A (not run) | N/A
+| `apps/web/src/server/core/auth/resolve-session.test.ts` | `apps/web/src/server/core/auth/resolve-session.ts` | 9 | 100.0% | 91.7% | N/A (not run) | N/A
 | `apps/web/src/server/core/auth/sign-in-guard.test.ts` | — | 15 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/server/core/auth/verify-api-key.test.ts` | `apps/web/src/server/core/auth/verify-api-key.ts` | 17 | 96.5% | 90.9% | 79 / 3 / 1 | 83 total
 | `apps/web/src/server/core/billing/seat-preview.test.ts` | `apps/web/src/server/core/billing/seat-preview.ts` | 5 | 100.0% | 83.3% | N/A (not run) | N/A

@@ -814,6 +814,32 @@ Decision recorded: stay on **jsdom**. A happy-dom migration was evaluated and re
 savings, high churn in the hand-stubbed observers/media/canvas/location behaviour); browser truth stays
 with Playwright, not a different unit environment.
 
+## Where we are — 2026-12-09 (access and auth campaigns)
+
+Unit **492 files / 7181 tests**, integration **42 / 281**, coverage **97.50 / 95.75**, `validate` **7/7**,
+`security:semgrep` clean, ledger **277 rows**.
+
+| Subject | MSI | Survivors |
+| --- | ---: | ---: |
+| `core/auth/api-key-scopes` | **100.00%** | 0 (13/13) |
+| `core/auth/resolve-session` | 76.92% → **92.31%** | 6 → 2 (equivalent) |
+| `entities/api-key/api-keys.utils` | **100.00%** | 0 (12/12) |
+| `features/admin/next-role` | **100.00%** | 0 (7/7) |
+
+`resolve-session` is the one that mattered: it decides whether a request is an API key, a cookie session, or
+anonymous. The survivors let the token keep the `Bearer ` prefix or its surrounding whitespace, and let the
+cookie lookup run with no headers at all. All are now asserted through the exact argument handed to the
+verifier and to `getSession`.
+
+**A lesson about "equivalent".** Two mutants looked like a real gap — `if (token.length > 0)` forced to `true`
+would spend a verification on an empty token. It cannot happen: WHATWG `Headers` strips trailing whitespace, so
+any value that still satisfies `startsWith("Bearer ")` has a non-whitespace character after the prefix. A test
+was written for the empty token, proved unfalsifiable under any mutation, and was removed rather than kept as
+decoration. That is the difference between covering a line and constraining a decision.
+
+Skipped in this batch: `sign-in-guard.test.ts` and `magic-link-send.test.ts` do not have a matching colocated
+source module (they exercise `server/core/auth/index.ts` and the email guard), so a scoped campaign there would
+measure a 300-line auth config through two narrow test files. Left for a dedicated pass.
 ## Where we are — 2026-12-09 (money campaigns: subscriptions, tax, portal, ownership)
 
 Unit **492 files / 7179 tests**, integration **42 / 281**, coverage **97.50 / 95.75**, `validate` **7/7**,
