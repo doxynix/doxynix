@@ -352,15 +352,15 @@ Generated 2026-12-09 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/modules/billing/billing.operations.test.ts` | `apps/web/src/server/modules/billing/billing.operations.ts` | 26 | 98.0% | 97.7% | 242 / 11 / 0 | 253 total
 | `apps/web/src/server/modules/billing/billing.ownership.test.ts` | `apps/web/src/server/modules/billing/billing.ownership.ts` | 12 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/billing/billing.plan-changes.test.ts` | `apps/web/src/server/modules/billing/billing.plan-changes.ts` | 29 | 100.0% | 100.0% | N/A (not run) | N/A
-| `apps/web/src/server/modules/billing/billing.portal.test.ts` | `apps/web/src/server/modules/billing/billing.portal.ts` | 12 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/billing/billing.portal.test.ts` | `apps/web/src/server/modules/billing/billing.portal.ts` | 14 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/billing/billing.reconciliation.test.ts` | `apps/web/src/server/modules/billing/billing.reconciliation.ts` | 71 | 97.6% | 96.3% | N/A (not run) | N/A
 | `apps/web/src/server/modules/billing/billing.resolver.test.ts` | `apps/web/src/server/modules/billing/billing.resolver.ts` | 29 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/billing/billing.risk.test.ts` | `apps/web/src/server/modules/billing/billing.risk.ts` | 32 | 100.0% | 97.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/billing/billing.router.test.ts` | `apps/web/src/server/modules/billing/billing.router.ts` | 3 | 42.9% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/billing/billing.snapshot.test.ts` | `apps/web/src/server/modules/billing/billing.snapshot.ts` | 9 | 94.4% | 96.3% | N/A (not run) | N/A
 | `apps/web/src/server/modules/billing/billing.state.test.ts` | `apps/web/src/server/modules/billing/billing.state.ts` | 8 | 100.0% | 100.0% | N/A (not run) | N/A
-| `apps/web/src/server/modules/billing/billing.subscriptions.test.ts` | `apps/web/src/server/modules/billing/billing.subscriptions.ts` | 31 | 95.2% | 90.4% | N/A (not run) | N/A
-| `apps/web/src/server/modules/billing/billing.tax.test.ts` | `apps/web/src/server/modules/billing/billing.tax.ts` | 9 | 96.2% | 90.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/billing/billing.subscriptions.test.ts` | `apps/web/src/server/modules/billing/billing.subscriptions.ts` | 58 | 95.2% | 90.4% | N/A (not run) | N/A
+| `apps/web/src/server/modules/billing/billing.tax.test.ts` | `apps/web/src/server/modules/billing/billing.tax.ts` | 18 | 96.2% | 90.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/billing/billing.view.test.ts` | `apps/web/src/server/modules/billing/billing.view.ts` | 10 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/billing/billing.webhook.test.ts` | `apps/web/src/server/modules/billing/billing.webhook.ts` | 15 | 100.0% | 95.8% | N/A (not run) | N/A
 | `apps/web/src/server/modules/billing/tasks/process-stripe-event.task.test.ts` | `apps/web/src/server/modules/billing/tasks/process-stripe-event.task.ts` | 8 | 100.0% | 100.0% | N/A (not run) | N/A

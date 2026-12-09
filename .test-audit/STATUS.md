@@ -814,6 +814,37 @@ Decision recorded: stay on **jsdom**. A happy-dom migration was evaluated and re
 savings, high churn in the hand-stubbed observers/media/canvas/location behaviour); browser truth stays
 with Playwright, not a different unit environment.
 
+## Where we are — 2026-12-09 (money campaigns: subscriptions, tax, portal, ownership)
+
+Unit **492 files / 7179 tests**, integration **42 / 281**, coverage **97.50 / 95.75**, `validate` **7/7**,
+`security:semgrep` clean, ledger **273 rows**.
+
+| Module | MSI before | MSI after | Survivors |
+| --- | ---: | ---: | ---: |
+| `billing.ownership` | — | **100.00%** | 64/64 |
+| `billing.subscriptions` | 48.15% | **97.22%** | 138 → 9, no-cov 30 → 0 |
+| `billing.tax` | 54.88% | **98.78%** | 32 → 1 |
+| `billing.portal` | 84.00% | **100.00%** | 8 → 0 |
+
+`billing.subscriptions` was the weakest module in the suite at **48%** despite 95/90 coverage. Its 30 no-coverage
+mutants turned out to be unasserted by **every** colocated test file, not just the scoped one — a null
+entitlement state, an unknown stored state, `CUSTOMER_MAPPING_MISSING`, the `active || trialing` activation guard
+(and the negative: a paid invoice alone must not set `activatedAt`), the sticky-revival review, TEAM
+preservation, and each of the seven per-limit `planStale` comparisons now have cases.
+
+`billing.tax` matters more than its size: it decides whether a sale may start. The suite now refuses an empty
+jurisdiction list (a production empty list means zero tax collected), requires both `status === "active"` **and**
+a head office for readiness, treats an empty `missing_fields` as nothing missing, lists only active registrations,
+returns without an issue for `total <= 0` or a null `total_taxes`, defers on `requires_location_inputs`, and
+asserts the issue row whole.
+
+**No new production bug in this wave** — every mutated decision already behaved correctly; the gaps were
+assertions, not defects. One test-hygiene defect was fixed: a `tax` case silently depended on a sibling
+`describe`'s mock state and threw when run alone, which would have produced a false kill.
+
+**Nine equivalent verdicts** recorded per mutant: the `planChanged`/`planStale` cluster (forcing either writes
+limit values that already equal the row), two `graceEndsAt` optional chains, `existing?.isCurrent ?? null`, and
+the tax reduce sign.
 ## Where we are — 2026-12-08/09 (money campaigns: four modules triaged)
 
 Unit **492 files / 7135 tests**, integration **42 / 281**, coverage **97.48 / 95.64**, `validate` **7/7**,
