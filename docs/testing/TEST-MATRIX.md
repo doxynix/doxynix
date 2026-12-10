@@ -182,7 +182,7 @@ Generated 2026-12-10 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/modules/analysis/ai/ai-pipeline.order.test.ts` | — | 2 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/ai/ai-pipeline.test.ts` | `apps/web/src/server/modules/analysis/ai/ai-pipeline.ts` | 12 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/ai/architect-stage.test.ts` | `apps/web/src/server/modules/analysis/ai/architect-stage.ts` | 9 | 100.0% | 100.0% | N/A (not run) | N/A
-| `apps/web/src/server/modules/analysis/ai/llm-limiter.test.ts` | `apps/web/src/server/modules/analysis/ai/llm-limiter.ts` | 13 | 94.9% | 86.7% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/ai/llm-limiter.test.ts` | `apps/web/src/server/modules/analysis/ai/llm-limiter.ts` | 28 | 94.9% | 86.7% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/ai/mapper-stage.test.ts` | `apps/web/src/server/modules/analysis/ai/mapper-stage.ts` | 8 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/ai/prompts-refactored.test.ts` | `apps/web/src/server/modules/analysis/ai/prompts-refactored.ts` | 28 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/ai/safety-context.test.ts` | `apps/web/src/server/modules/analysis/ai/safety-context.ts` | 26 | 98.6% | 97.8% | N/A (not run) | N/A
@@ -299,7 +299,7 @@ Generated 2026-12-10 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/modules/analysis/logic/repo-file-action-preview.test.ts` | `apps/web/src/server/modules/analysis/logic/repo-file-action-preview.ts` | 9 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/repo-file-action-state.test.ts` | `apps/web/src/server/modules/analysis/logic/repo-file-action-state.ts` | 6 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/repo-file-scanner.test.ts` | `apps/web/src/server/modules/analysis/logic/repo-file-scanner.ts` | 22 | 97.0% | 90.9% | N/A (not run) | N/A
-| `apps/web/src/server/modules/analysis/logic/section-graph-linker.test.ts` | `apps/web/src/server/modules/analysis/logic/section-graph-linker.ts` | 30 | 100.0% | 97.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/logic/section-graph-linker.test.ts` | `apps/web/src/server/modules/analysis/logic/section-graph-linker.ts` | 32 | 100.0% | 97.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/semantics.test.ts` | `apps/web/src/server/modules/analysis/logic/semantics.ts` | 75 | 96.8% | 97.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/signals.test.ts` | `apps/web/src/server/modules/analysis/logic/signals.ts` | 3 | 94.9% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/structure-context.test.ts` | `apps/web/src/server/modules/analysis/logic/structure-context.ts` | 19 | 98.5% | 97.0% | 195 / 48 / 4 | 247 total

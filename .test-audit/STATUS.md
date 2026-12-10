@@ -814,6 +814,37 @@ Decision recorded: stay on **jsdom**. A happy-dom migration was evaluated and re
 savings, high churn in the hand-stubbed observers/media/canvas/location behaviour); browser truth stays
 with Playwright, not a different unit environment.
 
+## Where we are — 2026-12-10 (LLM limiter and doc linking)
+
+Unit **493 files / 7280 tests**, integration **42 / 281**, coverage **97.55 / 95.90**, `validate` **7/7**,
+`security:semgrep` clean, ledger **294 rows**.
+
+| Subject | MSI before | MSI after | Survivors |
+| --- | ---: | ---: | ---: |
+| `ai/llm-limiter` | 71.58% | **93.99%** | 47 → 8, no-cov 5 → 3 |
+| `logic/section-graph-linker` | 89.88% | 88.20% (kills 150 → **156**) | 17 → 21 |
+| `logic/graph-navigator` | 95.28% | 95.28% | 19 (all inert) |
+
+**Tenth real bug: a prose path mention never linked.** `"See the file src/app.ts."` produced no graph link,
+because the capture `[^\s"'>]+` swallowed the sentence punctuation and compared `src/app.ts.` against
+`src/app.ts`. Same for `,` and `)`. Trailing `[.,;:!?)\]]` is stripped now, and the case includes two marks in a
+row so a single-character strip cannot pass. The linker's MSI percentage fell only because the fix added ten
+mutants to the denominator: absolute kills rose 150 → 156, and every remaining survivor is a previously
+classified equivalent.
+
+**Eleventh real bug: a `null` rejection became a `TypeError`.** `llm-limiter` classified the rejection value as
+`Record<string, unknown>` and read `.status` immediately, so a task rejecting with `null` surfaced
+`TypeError: Cannot read properties of null` — the real rejection was lost, and the caller could not tell what
+happened. `(error ?? {})` fixes it; the red test asserted exactly that `TypeError`.
+
+**Rejected as not real:** the report also claimed the backoff could become `NaN` (`parseFloat(".")`), but
+`parseGoogleRetryAfter` already returns `null` for an unparseable capture — `null ?? 15_000` holds. Recorded so
+nobody "fixes" a non-bug.
+
+`llm-limiter`'s 41 kills cover the spend invariants: the 230k sliding-window bucket, the deterministic jitter and
+`reset−now` clamp, the admission log only on a retry, the 429 paths (headers as object/callable, HTTP-date
+`Retry-After`, callable error objects), and the "never admitted after 14 denials" rejection. Its 62 timeouts are
+timer-based and count as detected.
 ## Where we are — 2026-12-10 (analysis selection and fix generation)
 
 Unit **493 files / 7263 tests**, integration **42 / 281**, coverage **97.54 / 95.86**, `validate` **7/7**,

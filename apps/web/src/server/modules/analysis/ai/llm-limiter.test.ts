@@ -1,15 +1,25 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockLimit, MockRatelimit } = vi.hoisted(() => {
+const { mockLimit, MockRatelimit, ratelimitConfigs, slidingWindowArgs } = vi.hoisted(() => {
   const mockLimit = vi.fn();
+  const ratelimitConfigs: Record<string, unknown>[] = [];
+  const slidingWindowArgs: unknown[][] = [];
 
   class MockRatelimit {
     limit = mockLimit;
 
-    static slidingWindow = vi.fn(() => ({ type: "sliding-window" }));
+    static slidingWindow = vi.fn((...args: unknown[]) => {
+      slidingWindowArgs.push(args);
+
+      return { type: "sliding-window" };
+    });
+
+    constructor(config: Record<string, unknown>) {
+      ratelimitConfigs.push(config);
+    }
   }
 
-  return { MockRatelimit, mockLimit };
+  return { MockRatelimit, mockLimit, ratelimitConfigs, slidingWindowArgs };
 });
 
 vi.mock("@upstash/ratelimit", () => ({
@@ -44,6 +54,16 @@ describe("llm-limiter", () => {
     vi.restoreAllMocks();
   });
 
+  // breaks when: the rejection value is dereferenced before it is classified, turning a null
+  // rejection into a TypeError that hides what the task actually threw.
+  it("rethrows a null rejection untouched", async () => {
+    const task = vi.fn(async () => {
+      throw null;
+    });
+
+    await expect(llmLimiter.schedule({ id: "null-rejection", weight: 1 }, task)).rejects.toBeNull();
+  });
+
   describe("validation", () => {
     it("accepts valid work with a positive weight", async () => {
       await expect(llmLimiter.schedule({ id: "demo", weight: 12 }, async () => "ok")).resolves.toBe(
@@ -73,6 +93,19 @@ describe("llm-limiter", () => {
       await llmLimiter.schedule({ id: "heavy", weight: 500_000 }, async () => "done");
 
       expect(mockLimit).toHaveBeenCalledWith("global-llm-tpm", { rate: 230_000 });
+    });
+
+    it("buckets spend in a 60s sliding window under a dedicated namespace", () => {
+      expect(ratelimitConfigs).toEqual([
+        {
+          analytics: false,
+          limiter: { type: "sliding-window" },
+          prefix: "@doxynix/ratelimit/llm-tpm",
+          redis: {},
+          timeout: 3000,
+        },
+      ]);
+      expect(slidingWindowArgs).toEqual([[230_000, "60 s"]]);
     });
   });
 
@@ -121,6 +154,62 @@ describe("llm-limiter", () => {
       );
       expect(task).not.toHaveBeenCalled();
     });
+
+    it("holds the next attempt until the reset window plus jitter has elapsed", async () => {
+      vi.spyOn(Math, "random").mockReturnValue(0.125);
+      mockLimit
+        .mockResolvedValueOnce({ reset: Date.now() + 1000, success: false })
+        .mockResolvedValueOnce({ reset: Date.now() + 1000, success: true });
+
+      const task = vi.fn().mockResolvedValue("after-backoff");
+      const schedulePromise = llmLimiter.schedule({ id: "backoff-task", weight: 500 }, task);
+      void schedulePromise.catch(() => {});
+
+      await vi.advanceTimersByTimeAsync(3599);
+      expect(mockLimit).toHaveBeenCalledTimes(1);
+
+      await vi.runAllTimersAsync();
+      await expect(schedulePromise).resolves.toBe("after-backoff");
+
+      expect(appLogger.warn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          msg: expect.stringContaining("Backing off for 4s..."),
+        }),
+      );
+    });
+
+    it("does not announce an admission when the first attempt is admitted", async () => {
+      const task = vi.fn().mockResolvedValue("first-try");
+
+      await expect(llmLimiter.schedule({ id: "first-try", weight: 100 }, task)).resolves.toBe(
+        "first-try",
+      );
+
+      expect(mockLimit).toHaveBeenCalledTimes(1);
+      expect(appLogger.info).not.toHaveBeenCalled();
+    });
+
+    it("correlates every attempt's log line with a per-request id", async () => {
+      vi.spyOn(Math, "random").mockReturnValue(0.123456789);
+      mockLimit
+        .mockResolvedValueOnce({ reset: Date.now() + 4000, success: false })
+        .mockResolvedValueOnce({ reset: Date.now() + 4000, success: true });
+
+      const schedulePromise = llmLimiter.schedule(
+        { id: "corr-task", weight: 500 },
+        async () => "ok",
+      );
+      void schedulePromise.catch(() => {});
+
+      await vi.advanceTimersByTimeAsync(10_000);
+      await expect(schedulePromise).resolves.toBe("ok");
+
+      expect(appLogger.warn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          requestId: expect.stringMatching(/^corr-task-\d+-[a-z0-9]{6}$/),
+        }),
+      );
+    });
   });
 
   describe("fail-open and error handling", () => {
@@ -165,6 +254,25 @@ describe("llm-limiter", () => {
           msg: expect.stringContaining("Activating Fail-Open bypass"),
         }),
       );
+    });
+
+    it("refuses to run the task when the final attempt errors without ever admitting", async () => {
+      for (let index = 0; index < 14; index++) {
+        mockLimit.mockResolvedValueOnce({ reset: Date.now() + 4000, success: false });
+      }
+      mockLimit.mockRejectedValueOnce(new Error("Redis connection reset"));
+
+      const task = vi.fn().mockResolvedValue("never");
+      const schedulePromise = llmLimiter.schedule({ id: "never-authorized", weight: 300 }, task);
+      void schedulePromise.catch(() => {});
+
+      await vi.runAllTimersAsync();
+
+      await expect(schedulePromise).rejects.toThrow(
+        "LLM task execution blocked: rate limiter did not authorize the request.",
+      );
+      expect(task).not.toHaveBeenCalled();
+      expect(mockLimit).toHaveBeenCalledTimes(15);
     });
   });
 
@@ -278,6 +386,183 @@ describe("llm-limiter", () => {
 
       const result = await schedulePromise;
       expect(result).toBe("success-after-pattern");
+    });
+
+    it("parses 'retry after Xs' without the progressive form", async () => {
+      const task = vi
+        .fn()
+        .mockRejectedValueOnce({ message: "Google API: retry after 2.5s", statusCode: 429 })
+        .mockResolvedValueOnce("success-after-plain-retry");
+
+      const schedulePromise = llmLimiter.schedule({ id: "plain-retry", weight: 500 }, task);
+      void schedulePromise.catch(() => {});
+
+      await vi.advanceTimersByTimeAsync(16_000);
+      await expect(schedulePromise).resolves.toBe("success-after-plain-retry");
+
+      expect(appLogger.warn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          baseRequestId: "plain-retry",
+          msg: expect.stringContaining("Retrying after parsed backoff of 3s"),
+        }),
+      );
+    });
+
+    it("retries when only the error message reports RESOURCE_EXHAUSTED", async () => {
+      const task = vi
+        .fn()
+        .mockRejectedValueOnce(new Error("429 RESOURCE_EXHAUSTED: quota exceeded, retry in 2s"))
+        .mockResolvedValueOnce("recovered-by-message");
+
+      const schedulePromise = llmLimiter.schedule({ id: "message-only", weight: 500 }, task);
+      void schedulePromise.catch(() => {});
+
+      await vi.advanceTimersByTimeAsync(2000);
+
+      await expect(schedulePromise).resolves.toBe("recovered-by-message");
+      expect(task).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe("hostile upstream error shapes", () => {
+    it("ignores retry-after headers when the error is not a 429", async () => {
+      const task = vi
+        .fn()
+        .mockRejectedValueOnce({
+          headers: { "retry-after": "7" },
+          message: "RESOURCE_EXHAUSTED",
+          status: 500,
+        })
+        .mockResolvedValueOnce("recovered-after-fallback");
+
+      const schedulePromise = llmLimiter.schedule({ id: "status-500", weight: 500 }, task);
+      void schedulePromise.catch(() => {});
+
+      await vi.advanceTimersByTimeAsync(16_000);
+
+      await expect(schedulePromise).resolves.toBe("recovered-after-fallback");
+      expect(appLogger.warn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          msg: expect.stringContaining("Retrying after parsed backoff of 15s"),
+        }),
+      );
+    });
+
+    it("does not read retry hints off a callable error object", async () => {
+      const callableError = Object.assign(() => undefined, {
+        headers: { get: () => "7" },
+        message: "RESOURCE_EXHAUSTED, retry in 9s",
+        status: 429,
+      });
+
+      const task = vi.fn().mockRejectedValueOnce(callableError).mockResolvedValueOnce("recovered");
+
+      const schedulePromise = llmLimiter.schedule({ id: "callable-error", weight: 500 }, task);
+      void schedulePromise.catch(() => {});
+
+      await vi.advanceTimersByTimeAsync(16_000);
+
+      await expect(schedulePromise).resolves.toBe("recovered");
+      expect(appLogger.warn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          msg: expect.stringContaining("Retrying after parsed backoff of 15s"),
+        }),
+      );
+    });
+
+    it("falls back to the default wait when a 429 carries null headers", async () => {
+      const task = vi
+        .fn()
+        .mockRejectedValueOnce({ headers: null, message: "RESOURCE_EXHAUSTED", status: 429 })
+        .mockResolvedValueOnce("recovered-from-null-headers");
+
+      const schedulePromise = llmLimiter.schedule({ id: "null-headers", weight: 500 }, task);
+      void schedulePromise.catch(() => {});
+
+      await vi.advanceTimersByTimeAsync(16_000);
+
+      await expect(schedulePromise).resolves.toBe("recovered-from-null-headers");
+      expect(appLogger.warn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          msg: expect.stringContaining("Retrying after parsed backoff of 15s"),
+        }),
+      );
+    });
+
+    it("does not treat a callable headers value as a header container", async () => {
+      const headers = Object.assign(() => undefined, { get: () => "7", "retry-after": "7" });
+      const task = vi
+        .fn()
+        .mockRejectedValueOnce({ headers, message: "RESOURCE_EXHAUSTED", status: 429 })
+        .mockResolvedValueOnce("recovered-from-callable-headers");
+
+      const schedulePromise = llmLimiter.schedule({ id: "callable-headers", weight: 500 }, task);
+      void schedulePromise.catch(() => {});
+
+      await vi.advanceTimersByTimeAsync(16_000);
+
+      await expect(schedulePromise).resolves.toBe("recovered-from-callable-headers");
+      expect(appLogger.warn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          msg: expect.stringContaining("Retrying after parsed backoff of 15s"),
+        }),
+      );
+    });
+
+    it("does not call .includes on a non-string error message", async () => {
+      const malformedError = { message: 42 };
+      const task = vi.fn().mockRejectedValue(malformedError);
+
+      await expect(
+        llmLimiter.schedule({ id: "malformed-message", weight: 100 }, task),
+      ).rejects.toBe(malformedError);
+      expect(task).toHaveBeenCalledTimes(1);
+    });
+
+    it("uses the retry-after seconds from a plain headers dictionary", async () => {
+      const task = vi
+        .fn()
+        .mockRejectedValueOnce({
+          headers: { "retry-after": "6.2" },
+          message: "RESOURCE_EXHAUSTED",
+          status: 429,
+        })
+        .mockResolvedValueOnce("recovered-from-seconds");
+
+      const schedulePromise = llmLimiter.schedule({ id: "retry-after-seconds", weight: 500 }, task);
+      void schedulePromise.catch(() => {});
+
+      await vi.advanceTimersByTimeAsync(7000);
+
+      await expect(schedulePromise).resolves.toBe("recovered-from-seconds");
+      expect(appLogger.warn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          msg: expect.stringContaining("Retrying after parsed backoff of 6s"),
+        }),
+      );
+    });
+
+    it("falls back to the default wait when retry-after is an HTTP date", async () => {
+      const task = vi
+        .fn()
+        .mockRejectedValueOnce({
+          headers: { "retry-after": "Wed, 21 Oct 2015 07:28:00 GMT" },
+          message: "RESOURCE_EXHAUSTED",
+          status: 429,
+        })
+        .mockResolvedValueOnce("recovered-from-http-date");
+
+      const schedulePromise = llmLimiter.schedule({ id: "http-date", weight: 500 }, task);
+      void schedulePromise.catch(() => {});
+
+      await vi.advanceTimersByTimeAsync(16_000);
+
+      await expect(schedulePromise).resolves.toBe("recovered-from-http-date");
+      expect(appLogger.warn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          msg: expect.stringContaining("Retrying after parsed backoff of 15s"),
+        }),
+      );
     });
   });
 });

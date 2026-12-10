@@ -30,6 +30,9 @@ const HEADING_REGEX = /^#+\s+/;
 const SPACES_REGEX = /\s+/g;
 const WORD_SPLIT_REGEX = /[\s-_]+/;
 
+// Prose ends a path with punctuation; the capture class cannot know where the path stops.
+const TRAILING_PUNCTUATION_REGEX = /[.,;:!?)\]]+$/;
+
 const MENTION_PATTERNS = [
   /(?:component|module|service|class)\s+(?:named\s+)?["']?(\w+)["']?/gi,
   /(?:file|path)\s+["']?([^\s"'>]+)["']?/gi,
@@ -121,8 +124,10 @@ class DocumentGraphLinker {
       pattern.lastIndex = 0;
       let match;
       while ((match = pattern.exec(content)) !== null) {
-        if (match[1] != null) {
-          mentionedNames.add(match[1].toLowerCase());
+        const mentioned = match[1]?.replace(TRAILING_PUNCTUATION_REGEX, "");
+
+        if (mentioned != null && mentioned.length > 0) {
+          mentionedNames.add(mentioned.toLowerCase());
         }
       }
     }

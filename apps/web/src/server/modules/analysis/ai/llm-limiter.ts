@@ -162,7 +162,8 @@ export const llmLimiter = {
     try {
       return await task();
     } catch (error) {
-      const err = error as Record<string, unknown>;
+      // A task may reject with anything, including null; classifying it must not dereference it.
+      const err = (error ?? {}) as Record<string, unknown>;
 
       const isRateLimitError =
         err.status === 429 ||

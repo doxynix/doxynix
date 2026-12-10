@@ -256,6 +256,30 @@ describe("DocumentFormatter.withGraphLinks", () => {
     expect(sections[0]?.graphNodeIds).toEqual(["app-node"]);
   });
 
+  // breaks when: the capture swallows the sentence punctuation that follows a path, so prose
+  // mentions ("See the file src/app.ts.") never link to the node they name.
+  it("links a file mention followed by sentence punctuation", () => {
+    const graph = { nodes: [{ id: "app-node", name: "src/app.ts" }] };
+
+    for (const line of [
+      "See the file src/app.ts.",
+      "The file src/app.ts, which wraps it.",
+      "The path src/app.ts) is wrong here.",
+      // Two trailing marks in a row: stripping only one leaves the path unmatchable.
+      "See the file src/app.ts).",
+    ]) {
+      const sections = DocumentFormatter.withGraphLinks(
+        `# Entry
+${line}`,
+        graph,
+        "README",
+        "1",
+      ).sections;
+
+      expect(sections[0]?.graphNodeIds).toEqual(["app-node"]);
+    }
+  });
+
   // breaks when: the `### component: Name` shape loses its whitespace handling or capture width.
   it("links the '### component:' mention shape", () => {
     const graph = { nodes: [{ id: "widget-node", label: "Widget" }] };
@@ -378,5 +402,19 @@ describe("DocumentFormatter.withGraphLinks", () => {
     const sections = DocumentFormatter.withGraphLinks("# \nBody", graph, "README", "1").sections;
 
     expect(sections[0]?.graphNodeIds).toEqual([]);
+  });
+
+  // breaks when: content is folded to upper case before matching, because 'Straße' becomes 'STRASSE'.
+  it("matches a body mention whose name folds differently in upper case", () => {
+    const graph = { nodes: [{ id: "strasse-node", name: "Straße" }] };
+
+    const sections = DocumentFormatter.withGraphLinks(
+      "# Files\nThe file Straße is the entry.",
+      graph,
+      "README",
+      "1",
+    ).sections;
+
+    expect(sections[0]?.graphNodeIds).toEqual(["strasse-node"]);
   });
 });
