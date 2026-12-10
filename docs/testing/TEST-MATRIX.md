@@ -273,13 +273,13 @@ Generated 2026-12-10 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/modules/analysis/logic/comment-poster.test.ts` | `apps/web/src/server/modules/analysis/logic/comment-poster.ts` | 29 | 100.0% | 94.0% | 221 / 18 / 0 | 239 total
 | `apps/web/src/server/modules/analysis/logic/context-manager.test.ts` | `apps/web/src/server/modules/analysis/logic/context-manager.ts` | 20 | 99.2% | 99.2% | 296 / 9 / 2 | 307 total
 | `apps/web/src/server/modules/analysis/logic/diff-node-mapper.test.ts` | `apps/web/src/server/modules/analysis/logic/diff-node-mapper.ts` | 7 | 97.0% | 94.4% | N/A (not run) | N/A
-| `apps/web/src/server/modules/analysis/logic/differential-analyzer.test.ts` | `apps/web/src/server/modules/analysis/logic/differential-analyzer.ts` | 25 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/logic/differential-analyzer.test.ts` | `apps/web/src/server/modules/analysis/logic/differential-analyzer.ts` | 33 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/doc-priority.test.ts` | `apps/web/src/server/modules/analysis/logic/doc-priority.ts` | 7 | 100.0% | 75.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/doc-section-matcher.test.ts` | `apps/web/src/server/modules/analysis/logic/doc-section-matcher.ts` | 15 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/document-file-preview.test.ts` | `apps/web/src/server/modules/analysis/logic/document-file-preview.ts` | 12 | 100.0% | 91.7% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/document-surgical-edit.test.ts` | `apps/web/src/server/modules/analysis/logic/document-surgical-edit.ts` | 5 | 85.7% | 75.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/edge-builder.test.ts` | `apps/web/src/server/modules/analysis/logic/edge-builder.ts` | 29 | 96.4% | 95.3% | N/A (not run) | N/A
-| `apps/web/src/server/modules/analysis/logic/fix-generator.test.ts` | `apps/web/src/server/modules/analysis/logic/fix-generator.ts` | 32 | 94.8% | 89.8% | 161 / 58 / 7 | 228 total
+| `apps/web/src/server/modules/analysis/logic/fix-generator.test.ts` | `apps/web/src/server/modules/analysis/logic/fix-generator.ts` | 36 | 94.8% | 89.8% | 161 / 58 / 7 | 228 total
 | `apps/web/src/server/modules/analysis/logic/git-diff-parser.test.ts` | `apps/web/src/server/modules/analysis/logic/git-diff-parser.ts` | 3 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/graph-navigator.test.ts` | `apps/web/src/server/modules/analysis/logic/graph-navigator.ts` | 39 | 99.3% | 97.3% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/logic/impact-file-mapper.test.ts` | `apps/web/src/server/modules/analysis/logic/impact-file-mapper.ts` | 19 | 100.0% | 100.0% | N/A (not run) | N/A

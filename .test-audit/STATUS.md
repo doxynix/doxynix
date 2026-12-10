@@ -814,6 +814,35 @@ Decision recorded: stay on **jsdom**. A happy-dom migration was evaluated and re
 savings, high churn in the hand-stubbed observers/media/canvas/location behaviour); browser truth stays
 with Playwright, not a different unit environment.
 
+## Where we are — 2026-12-10 (analysis selection and fix generation)
+
+Unit **493 files / 7263 tests**, integration **42 / 281**, coverage **97.54 / 95.86**, `validate` **7/7**,
+`security:semgrep` clean, ledger **291 rows**.
+
+| Subject | MSI before | MSI after | Survivors |
+| --- | ---: | ---: | ---: |
+| `logic/differential-analyzer` | 84.67% | **99.62%** | 40 → 1 |
+| `logic/fix-generator` | 84.65% | 86.84% | 28 → 23, no-cov 7 |
+| `logic/project-result-overview` | 74.42% | 75.35% | 29 → 27, no-cov 26 |
+
+`differential-analyzer` decides which changed files are analysed, so its boundaries are now exact: a file with
+exactly 1000 changed lines stays in, exactly 300 added lines is **not** dense, the AI dedupe key is the first 30
+characters of the message, and severity maps at the CRITICAL/HIGH/MEDIUM/LOW thresholds. The near-miss that
+justified the work: `meanBy([])` in es-toolkit is `0/0 = NaN`, not zero — without the empty guard a run with no
+findings would report `riskScore: NaN`.
+
+`fix-generator` could only be raised to 86.84%, and the reason is a **structural finding**: `FixRecommendation`'s
+`diffs` and `description` are computed on every call and then dropped by `createFixFromAnalysis`, so 12 mutants
+have no observable effect. A one-line fix to a CRLF file also returns a whole-file rewrite, because
+`applySearchReplace` always normalises to LF — pinned as current behaviour, but it can ship a noisy patch.
+
+Deleted-data candidates now stack up: `fix-generator.ts:116-121` + `:138/:143/:148/:153/:161` (built then
+dropped), `fix-generator.ts:45-56` (unreachable zero-diff branch), `code-counter.ts:190-207` (unreachable
+delimiter fallback). Deleting them removes unkillable mutants instead of leaving permanent gaps.
+
+Re-run confirmations (identical survivors, existing verdicts stand, new rows only where the number moved):
+`optimizers` 59.32%, `use-profile-actions` 82.05%, `use-map-layout` 89.33%, `billing.events` 94.86%,
+`date-utils` 83.72%.
 ## Where we are — 2026-12-10 (admin money console and code metrics)
 
 Unit **493 files / 7251 tests**, integration **42 / 281**, coverage **97.54 / 95.86**, `validate` **7/7**,

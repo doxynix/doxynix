@@ -6,7 +6,7 @@ hunted. A test exists only if it can fail for the reason its name states.
 
 ## Where we are (2026-11-28)
 
-- 493 unit files / 7251 tests; 42 integration files / 281 tests.
+- 493 unit files / 7263 tests; 42 integration files / 281 tests.
 - Unit coverage 97.54% lines / 95.86% branches (was 71.57 / 69.73 at the start of the hook/logic
   batches); integration raises the union further.
 - Mutation ledger: 262 rows. Hooks, analysis tasks/logic, AI stages and writers, webhook routes,

@@ -100,6 +100,21 @@ const b = 3;
     expect(apply(original, response)).toBe("const a = 2;\nconst b = 3;");
   });
 
+  it("normalises CRLF inside the search and replace blocks", () => {
+    const original = "const a = 1;\nconst b = 2;";
+    const response = [
+      "<<<<<<< SEARCH",
+      "const a = 1;",
+      "const b = 2;",
+      "=======",
+      "const a = 2;",
+      "const b = 3;",
+      ">>>>>>> REPLACE",
+    ].join("\r\n");
+
+    expect(apply(original, response)).toBe("const a = 2;\nconst b = 3;");
+  });
+
   it("falls back to a fuzzy line match when one token drifted", () => {
     const original = `function calculateTotal(items) {\n    return items.reduce((sum, item) => sum + prize, 0);\n}`;
     const response = `<<<<<<< SEARCH
@@ -538,6 +553,33 @@ D
       },
     ]);
   });
+
+  it("counts a changed line whose own text ends in three plus or minus signs", async () => {
+    const fileContents = { "src/a.ts": "// -----\nconst a = 1;" };
+    mocks.callWithFallback.mockResolvedValue(`<file path="src/a.ts">
+<<<<<<< SEARCH
+// -----
+=======
+// +++++
+>>>>>>> REPLACE
+</file>`);
+
+    const result = await new FixService().createFixFromAnalysis({
+      fileContents,
+      findings,
+      repoContext: { language: "English" },
+      repoId: "repo-1",
+    });
+
+    expect(result.diffs).toEqual([
+      {
+        additions: 1,
+        deletions: 1,
+        filePath: "src/a.ts",
+        patch: expect.stringContaining("+// +++++"),
+      },
+    ]);
+  });
 });
 
 describe("FixService.applySearchReplace logging", () => {
@@ -709,6 +751,56 @@ const token = "safe";
         repoId: "repo-1",
       }),
     ).rejects.toThrow("AI failed to generate any fixed file content");
+  });
+
+  it("accepts extra whitespace between the tag name and the path attribute", async () => {
+    mocks.callWithFallback.mockResolvedValue(`<file  path="src/a.ts">
+${replacementBlock}
+</file>`);
+
+    const result = await new FixService().createFixFromAnalysis({
+      fileContents,
+      findings,
+      repoContext: { language: "English" },
+      repoId: "repo-1",
+    });
+
+    expect(result.fixedFiles).toEqual([
+      { filePath: "src/a.ts", newContent: 'const token = "safe";' },
+    ]);
+  });
+
+  it("drops a file whose SEARCH block matched nothing instead of shipping it unchanged", async () => {
+    const twoFiles = { "src/a.ts": 'const token = "secret";', "src/b.ts": "const b = 2;" };
+    mocks.callWithFallback.mockResolvedValue(`<file path="src/a.ts">
+<<<<<<< SEARCH
+const token = "secret";
+=======
+const token = "safe";
+>>>>>>> REPLACE
+</file>
+<file path="src/b.ts">
+<<<<<<< SEARCH
+const absent = true;
+=======
+const absent = false;
+>>>>>>> REPLACE
+</file>`);
+
+    const result = await new FixService().createFixFromAnalysis({
+      fileContents: twoFiles,
+      findings: [
+        { file: "src/a.ts", line: 1, type: "security" },
+        { file: "src/b.ts", line: 1, type: "security" },
+      ],
+      repoContext: { language: "English" },
+      repoId: "repo-1",
+    });
+
+    expect(result.fixedFiles).toEqual([
+      { filePath: "src/a.ts", newContent: 'const token = "safe";' },
+    ]);
+    expect(result.diffs.map((entry) => entry.filePath)).toEqual(["src/a.ts"]);
   });
 });
 
