@@ -171,3 +171,124 @@ const port = 3000; // TODO: inline
     expect(stats.todos).toBe(3);
   });
 });
+
+describe("countSourceStats counter boundaries", () => {
+  const cases = [
+    {
+      content: "  // note\n",
+      expected: { comments: 1, empty: 1, source: 0, todos: 0, total: 2 },
+      ext: "ts",
+      name: "trims leading indentation before classifying a comment line",
+    },
+    {
+      content: "const a = 1;\n\nconst b = 2;",
+      expected: { comments: 0, empty: 1, source: 2, todos: 0, total: 3 },
+      ext: "ts",
+      name: "counts a blank line between two code lines",
+    },
+    {
+      content: "/*\n\n*/\nconst x = 1;",
+      expected: { comments: 3, empty: 1, source: 1, todos: 0, total: 4 },
+      ext: "ts",
+      name: "counts a blank line inside a block comment as both empty and comment",
+    },
+    {
+      content: "/*\n*/ const x = 1;",
+      expected: { comments: 2, empty: 0, source: 1, todos: 0, total: 2 },
+      ext: "ts",
+      name: "counts code after a multi-line block comment closes on the same line",
+    },
+    {
+      content: "const x = 1; /* note */",
+      expected: { comments: 1, empty: 0, source: 1, todos: 0, total: 1 },
+      ext: "ts",
+      name: "counts code before a block comment opens on the same line",
+    },
+    {
+      content: "/* note */",
+      expected: { comments: 1, empty: 0, source: 0, todos: 0, total: 1 },
+      ext: "ts",
+      name: "does not add a source line for a block comment with nothing after it",
+    },
+    {
+      content: "/* note */ code",
+      expected: { comments: 1, empty: 0, source: 1, todos: 0, total: 1 },
+      ext: "ts",
+      name: "counts code after a one-line block comment",
+    },
+    {
+      content: "/*\nTODO: close */ code",
+      expected: { comments: 2, empty: 0, source: 1, todos: 1, total: 2 },
+      ext: "ts",
+      name: "counts a marker before a block comment closes on the same line",
+    },
+    {
+      content: "/*\n*/ // TODO: after",
+      expected: { comments: 2, empty: 0, source: 1, todos: 0, total: 2 },
+      ext: "ts",
+      name: "ignores a marker after a block comment closes on the same line",
+    },
+    {
+      content: "/* note */",
+      expected: { comments: 0, empty: 0, source: 1, todos: 0, total: 1 },
+      ext: "c.ss",
+      name: "strips only a leading dot from the extension",
+    },
+    {
+      content: "//TODO: first",
+      expected: { comments: 1, empty: 0, source: 0, todos: 1, total: 1 },
+      ext: "ts",
+      name: "counts a marker that starts the comment body",
+    },
+    {
+      content: 'const s = "TODO: x"; // note',
+      expected: { comments: 1, empty: 0, source: 1, todos: 0, total: 1 },
+      ext: "ts",
+      name: "does not count a marker that sits before a trailing comment",
+    },
+    {
+      content: "x//TODO",
+      expected: { comments: 1, empty: 0, source: 1, todos: 1, total: 1 },
+      ext: "ts",
+      name: "keeps the marker when the comment delimiter starts one column in",
+    },
+    {
+      content: "/* note */\nSELECT 1;",
+      expected: { comments: 1, empty: 0, source: 1, todos: 0, total: 2 },
+      ext: "sql",
+      name: "closes a SQL block comment and counts the code after it",
+    },
+    {
+      content: "/* note */\nbody {}",
+      expected: { comments: 1, empty: 0, source: 1, todos: 0, total: 2 },
+      ext: "css",
+      name: "closes a CSS block comment and counts the code after it",
+    },
+    {
+      content: "x--TODO",
+      expected: { comments: 1, empty: 0, source: 1, todos: 1, total: 1 },
+      ext: "lua",
+      name: "counts a Lua trailing comment and its marker",
+    },
+    {
+      content: "--[[\nTODO: x\n--]]\ncode",
+      expected: { comments: 3, empty: 0, source: 1, todos: 1, total: 4 },
+      ext: "lua",
+      name: "counts a multi-line Lua block comment and the code after it",
+    },
+  ];
+
+  it.each(cases)("$name", ({ content, ext, expected }) => {
+    expect(countSourceStats(content, ext)).toEqual(expected);
+  });
+
+  it("returns zeroed stats for a non-string runtime value", () => {
+    expect(countSourceStats(undefined as unknown as string, "ts")).toEqual({
+      comments: 0,
+      empty: 0,
+      source: 0,
+      todos: 0,
+      total: 0,
+    });
+  });
+});

@@ -1,6 +1,6 @@
 # Test matrix
 
-Generated 2026-12-09 by `bun run test:matrix`. Do not hand-edit.
+Generated 2026-12-10 by `bun run test:matrix`. Do not hand-edit.
 
 - MSI is Stryker's own score: `killed / total mutants`; no-coverage counts against it.
 - Coverage is per **source file** (Vitest reports per source, not per test). `N/A` means the
@@ -250,7 +250,7 @@ Generated 2026-12-09 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/modules/analysis/engine/extractors/tree-sitter-signals.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/tree-sitter-signals.ts` | 21 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/engine/extractors/ts-static-hints.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/ts-static-hints.ts` | 8 | 100.0% | 94.7% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/engine/extractors/typescript-signals.test.ts` | `apps/web/src/server/modules/analysis/engine/extractors/typescript-signals.ts` | 8 | 100.0% | 90.9% | N/A (not run) | N/A
-| `apps/web/src/server/modules/analysis/engine/metrics/code-counter.test.ts` | `apps/web/src/server/modules/analysis/engine/metrics/code-counter.ts` | 18 | 95.6% | 92.5% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/metrics/code-counter.test.ts` | `apps/web/src/server/modules/analysis/engine/metrics/code-counter.ts` | 20 | 95.6% | 92.5% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/engine/metrics/code-metric-formulas.test.ts` | `apps/web/src/server/modules/analysis/engine/metrics/code-metric-formulas.ts` | 9 | 97.0% | 90.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/engine/metrics/code-metric-scan.test.ts` | `apps/web/src/server/modules/analysis/engine/metrics/code-metric-scan.ts` | 9 | 100.0% | 93.8% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/engine/metrics/code-metrics.test.ts` | `apps/web/src/server/modules/analysis/engine/metrics/code-metrics.ts` | 10 | 100.0% | 100.0% | N/A (not run) | N/A
@@ -342,7 +342,7 @@ Generated 2026-12-09 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/modules/audit-logs/audit.service.test.ts` | `apps/web/src/server/modules/audit-logs/audit.service.ts` | 9 | 100.0% | 100.0% | 22 / 0 / 0 | 22 total
 | `apps/web/src/server/modules/banned-emails/banned-email.schemas.test.ts` | `apps/web/src/server/modules/banned-emails/banned-email.schemas.ts` | 5 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/banned-emails/banned-email.service.test.ts` | `apps/web/src/server/modules/banned-emails/banned-email.service.ts` | 20 | 100.0% | 100.0% | 75 / 0 / 0 | 75 total
-| `apps/web/src/server/modules/billing/billing.admin.test.ts` | `apps/web/src/server/modules/billing/billing.admin.ts` | 22 | 100.0% | 97.8% | N/A (not run) | N/A
+| `apps/web/src/server/modules/billing/billing.admin.test.ts` | `apps/web/src/server/modules/billing/billing.admin.ts` | 34 | 100.0% | 97.8% | N/A (not run) | N/A
 | `apps/web/src/server/modules/billing/billing.catalog.test.ts` | `apps/web/src/server/modules/billing/billing.catalog.ts` | 16 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/billing/billing.checkout.test.ts` | `apps/web/src/server/modules/billing/billing.checkout.ts` | 34 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/billing/billing.events.faults.test.ts` | — | 2 | N/A | N/A | N/A (not run) | N/A

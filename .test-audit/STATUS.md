@@ -814,6 +814,38 @@ Decision recorded: stay on **jsdom**. A happy-dom migration was evaluated and re
 savings, high churn in the hand-stubbed observers/media/canvas/location behaviour); browser truth stays
 with Playwright, not a different unit environment.
 
+## Where we are — 2026-12-10 (admin money console and code metrics)
+
+Unit **493 files / 7251 tests**, integration **42 / 281**, coverage **97.54 / 95.86**, `validate` **7/7**,
+`security:semgrep` clean, ledger **288 rows**.
+
+| Subject | MSI before | MSI after | Survivors |
+| --- | ---: | ---: | ---: |
+| `billing/billing.admin` | 69.76% | **98.54%** | 62 → 3 |
+| `engine/metrics/code-counter` | 69.66% | **93.79%** | 38 → 7, no-cov 6 → 2 |
+
+`billing.admin` is the operator console for billing issues, so the new cases assert every read exactly
+(`select` + `where` id/`provider`/`workspaceId`) — an issue must not be healed against another workspace's row.
+The note sanitizer is pinned by one note with an address and a URL and the exact redacted output: operator free
+text must not carry PII or links into JSONB. The merge no longer accepts a string spread, the Stripe retrieve
+keeps `{expand: ["latest_invoice"]}`, and a 50-row final page must not emit a cursor.
+
+`code-counter` is now table-driven: 17 cases, each with a hand-computed counter object. The block-comment state
+machine is pinned at the edges that actually decide a metric — a blank line inside a block, code after the
+closer on the same line, a TODO before vs after the closer, and the one-line `/* note */` / `/* note */ code`
+split.
+
+Confirmed unchanged: `billing.events` (94.86%) and `date-utils` (83.72%) were campaigned earlier; the re-run
+produced identical survivors, so their existing verdicts stand and no new rows were added.
+
+**Open decision (recorded, not changed):** `billing.admin.ts:143-145` + `:209-211` — a `SUBSCRIPTION_REVIEW`
+issue that has `externalObjectId` but a null `workspaceId` returns `{resolved: true}`, writes `status: RESOLVED`
+and logs `billing.issue_resolved`, while `loadReviewProjection` short-circuits and nothing is recomputed. The
+operator is told the heal succeeded. Either fail loudly (`PRECONDITION_FAILED`) or emit an explicit warning —
+both the guard and its test change together.
+
+**Dead code candidate:** `code-counter.ts:190-207` (`if (syntax.blockEnd)` else plus the fallback) is unreachable
+with every entry in the delimiter tables; deleting it removes two permanently-no-coverage mutants.
 ## Where we are — 2026-12-09 (inbound webhooks and the billing catalog)
 
 Unit **493 files / 7220 tests**, integration **42 / 281**, coverage **97.53 / 95.83**, `validate` **7/7**,
