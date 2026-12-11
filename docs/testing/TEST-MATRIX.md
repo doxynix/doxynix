@@ -1,6 +1,6 @@
 # Test matrix
 
-Generated 2026-12-10 by `bun run test:matrix`. Do not hand-edit.
+Generated 2026-12-11 by `bun run test:matrix`. Do not hand-edit.
 
 - MSI is Stryker's own score: `killed / total mutants`; no-coverage counts against it.
 - Coverage is per **source file** (Vitest reports per source, not per test). `N/A` means the
@@ -190,7 +190,7 @@ Generated 2026-12-10 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/modules/analysis/ai/tokenizer.test.ts` | `apps/web/src/server/modules/analysis/ai/tokenizer.ts` | 8 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/ai/writer-orchestrator.test.ts` | `apps/web/src/server/modules/analysis/ai/writer-orchestrator.ts` | 30 | 100.0% | 98.9% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/ai/writer-runner.test.ts` | `apps/web/src/server/modules/analysis/ai/writer-runner.ts` | 10 | 100.0% | 75.0% | N/A (not run) | N/A
-| `apps/web/src/server/modules/analysis/ai/writer-tasks.test.ts` | `apps/web/src/server/modules/analysis/ai/writer-tasks.ts` | 18 | 100.0% | 81.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/ai/writer-tasks.test.ts` | `apps/web/src/server/modules/analysis/ai/writer-tasks.ts` | 25 | 100.0% | 81.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/analysis-docs.router.test.ts` | `apps/web/src/server/modules/analysis/analysis-docs.router.ts` | 3 | 54.5% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/analysis-latest.schemas.test.ts` | `apps/web/src/server/modules/analysis/analysis-latest.schemas.ts` | 11 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/analysis-pr-fixes.router.test.ts` | `apps/web/src/server/modules/analysis/analysis-pr-fixes.router.ts` | 3 | 31.3% | 100.0% | N/A (not run) | N/A
@@ -410,7 +410,7 @@ Generated 2026-12-10 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/utils/hash.test.ts` | `apps/web/src/server/utils/hash.ts` | 18 | 100.0% | 100.0% | 50 / 4 / 0 | 54 total
 | `apps/web/src/server/utils/language-metadata.collisions.test.ts` | — | 2 | N/A | N/A | N/A (not run) | N/A
 | `apps/web/src/server/utils/language-metadata.test.ts` | `apps/web/src/server/utils/language-metadata.ts` | 3 | 96.9% | 90.0% | N/A (not run) | N/A
-| `apps/web/src/server/utils/optimizers.test.ts` | `apps/web/src/server/utils/optimizers.ts` | 16 | 94.0% | 88.6% | 139 / 73 / N/A | 236 total
+| `apps/web/src/server/utils/optimizers.test.ts` | `apps/web/src/server/utils/optimizers.ts` | 45 | 94.0% | 88.6% | 139 → **215** / 73 → **20** / 23 → 0 | 236 total
 | `apps/web/src/server/utils/pagination.test.ts` | `apps/web/src/server/utils/pagination.ts` | 28 | 100.0% | 100.0% | 150 / 5 / 0 | 155 total
 | `apps/web/src/server/utils/path-operations.test.ts` | `apps/web/src/server/utils/path-operations.ts` | 14 | 100.0% | 100.0% | 17 / 0 / 0 | 17 total
 | `apps/web/src/server/utils/redis.test.ts` | `apps/web/src/server/utils/redis.ts` | 8 | 100.0% | 100.0% | 22 / 0 / 0 | 22 total

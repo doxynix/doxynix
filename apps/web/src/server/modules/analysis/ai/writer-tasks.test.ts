@@ -295,6 +295,27 @@ describe("executeArchitectureWriter", () => {
       "release/1.0",
     );
   });
+
+  it("labels the architecture result with its writer name", async () => {
+    // breaks when: the writer name passed to runWriterPrompt drifts from "architecture"
+    await expect(
+      executeArchitectureWriter(
+        "analysis-1",
+        PAYLOAD,
+        RISKS_PAYLOAD,
+        ONBOARDING_PAYLOAD,
+        MODULE_CONTEXT,
+        ENGINEERING_DOSSIER,
+        CONTEXT,
+        ALLOWED_PATHS,
+        "Russian",
+        "repo-1",
+        "user-1",
+        "workspace-1",
+        "release/1.0",
+      ),
+    ).resolves.toEqual({ content: "# Architecture", name: "architecture", status: "llm" });
+  });
 });
 
 describe("writer result normalization", () => {
@@ -571,5 +592,131 @@ describe("executeChangelogWriter", () => {
     await expect(
       executeChangelogWriter("analysis-1", AI_RESULT, "user-1", REPO, "English"),
     ).resolves.toEqual({ error: "quota exhausted", name: "changelog", status: "failed" });
+  });
+
+  it("formats commit authors and the first commit line, trimming both", async () => {
+    // breaks when: the message keeps its inline body, the first line is not trimmed, or the author is not trimmed
+    octokit.rest.repos.compareCommits.mockResolvedValue({
+      data: {
+        commits: [
+          { commit: { author: null, message: "ghost: no author" } },
+          {
+            commit: { author: { name: "  Padded Dev  " }, message: "  feat: padded\n\nbody text" },
+          },
+        ],
+        files: [],
+      },
+    });
+    octokit.rest.search.issuesAndPullRequests.mockResolvedValue({ data: { items: [] } });
+
+    await executeChangelogWriter("analysis-1", AI_RESULT, "user-1", REPO, "English");
+
+    expect(section(lastCall().prompt, "git_commits")).toBe(
+      "- unknown: ghost: no author\n- Padded Dev: feat: padded",
+    );
+  });
+
+  it("formats merged PR labels and trims the author", async () => {
+    // breaks when: empty labels still render a bracket, the author keeps padding, or rows lose their newline
+    octokit.rest.search.issuesAndPullRequests.mockResolvedValue({
+      data: {
+        items: [
+          { labels: [], number: 1, title: "No labels", user: { login: "carol" } },
+          {
+            labels: ["bug", { name: null }],
+            number: 2,
+            title: "Labeled work",
+            user: { login: "  bob  " },
+          },
+        ],
+      },
+    });
+
+    await executeChangelogWriter("analysis-1", AI_RESULT, "user-1", REPO, "English");
+
+    expect(section(lastCall().prompt, "pull_requests")).toBe(
+      "- PR-1 by carol: No labels\n- PR-2 [bug] by bob: Labeled work",
+    );
+  });
+
+  it("falls back to unknown when a searched PR has no author", async () => {
+    // breaks when: a missing PR author throws instead of rendering as unknown
+    octokit.rest.search.issuesAndPullRequests.mockResolvedValue({
+      data: {
+        items: [{ labels: [], number: 9, title: "Ghost PR", user: null }],
+      },
+    });
+
+    await executeChangelogWriter("analysis-1", AI_RESULT, "user-1", REPO, "English");
+
+    expect(section(lastCall().prompt, "pull_requests")).toBe("- PR-9 by unknown: Ghost PR");
+  });
+
+  it("drops empty and string labels in the closed-PR fallback", async () => {
+    // breaks when: the fallback label mapping stops filtering or stops accepting string labels
+    prisma.analysis.findFirst.mockResolvedValue(null);
+    octokit.rest.pulls.list.mockResolvedValue({
+      data: [
+        {
+          labels: ["bug", { name: "" }],
+          merged_at: "2026-01-03T00:00:00Z",
+          number: 20,
+          title: "Kept",
+          user: { login: "alice" },
+        },
+        {
+          labels: [],
+          merged_at: null,
+          number: 21,
+          title: "Open",
+          user: { login: "carol" },
+        },
+      ],
+    });
+    octokit.rest.repos.listCommits.mockResolvedValue({ data: [] });
+
+    await executeChangelogWriter("analysis-1", AI_RESULT, "user-1", REPO, "English");
+
+    expect(section(lastCall().prompt, "pull_requests")).toBe("- PR-20 [bug] by alice: Kept");
+  });
+
+  it("renders a closed PR with no author and commits with no author as unknown", async () => {
+    // breaks when: a missing fallback PR author or commit author throws instead of rendering as unknown
+    prisma.analysis.findFirst.mockResolvedValue(null);
+    octokit.rest.pulls.list.mockResolvedValue({
+      data: [
+        {
+          labels: [{ name: "feat" }],
+          merged_at: "2026-01-03T00:00:00Z",
+          number: 22,
+          title: "No author",
+          user: null,
+        },
+      ],
+    });
+    octokit.rest.repos.listCommits.mockResolvedValue({
+      data: [{ commit: { author: null, message: "chore: ghost\n\nbody" } }],
+    });
+
+    await executeChangelogWriter("analysis-1", AI_RESULT, "user-1", REPO, "English");
+
+    const { prompt } = lastCall();
+    expect(section(prompt, "pull_requests")).toBe("- PR-22 [feat] by unknown: No author");
+    expect(section(prompt, "git_commits")).toBe("- unknown: chore: ghost");
+  });
+
+  it("reports an empty diff summary when the comparison has no file list", async () => {
+    // breaks when: a missing files array throws instead of counting zero changes
+    octokit.rest.repos.compareCommits.mockResolvedValue({
+      data: { commits: [], files: undefined },
+    });
+    octokit.rest.search.issuesAndPullRequests.mockResolvedValue({ data: { items: [] } });
+
+    await executeChangelogWriter("analysis-1", AI_RESULT, "user-1", REPO, "English");
+
+    const delta = JSON.parse(section(lastCall().prompt, "static_analysis_delta")) as {
+      diff_summary: { files_changed: number; top_modified_files: string[] };
+    };
+    expect(delta.diff_summary).toEqual({ files_changed: 0, top_modified_files: [] });
   });
 });

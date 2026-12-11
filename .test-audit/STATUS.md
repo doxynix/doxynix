@@ -814,6 +814,30 @@ Decision recorded: stay on **jsdom**. A happy-dom migration was evaluated and re
 savings, high churn in the hand-stubbed observers/media/canvas/location behaviour); browser truth stays
 with Playwright, not a different unit environment.
 
+## Where we are — 2026-12-11 (LLM context optimiser and writer stage)
+
+Unit **493 files / 7316 tests**, integration **42 / 281**, coverage **97.59 / 96.02**, `validate` **7/7**,
+`security:semgrep` clean, ledger **297 rows**.
+
+| Subject | MSI before | MSI after | Survivors |
+| --- | ---: | ---: | ---: |
+| `server/utils/optimizers` | 59.32% | **91.53%** | 73 → 20, no-cov 23 → 0 |
+| `ai/writer-tasks` | 82.72% | **96.34%** | 27 → 6, no-cov 6 → 1 |
+| `ai/writer-runner` | 75.86% | 75.86% | 7 (all log/no-op) |
+
+**The optimiser lesson: a verdict is not evidence until the mutation has been applied.** Five entries the
+2026-11-22 pass had called "equivalent" were reachable and are now killed — the non-TS body node types
+(`.py`/`.c`/`.rb`/`.swift`), the optional chaining that matters when `getRuntime` rejects or a 5 MB input yields
+a null tree, the `Date`/`RegExp` guards (a `Date` with a `text` field, a null-prototype object with `text`), and
+`isAiTextLike(...)` → `true`. The old pass reasoned from the module's shape; this one applied each mutation and
+watched the test.
+
+`writer-runner` produced **zero** kills and that is the honest result: `clearTimeout` on an already-settled
+promise and log text cannot change an outcome. Writing a test for the log string would pin a literal, not a
+behaviour.
+
+Recorded, not changed: the second OR operand at `optimizers.ts:63` is unreachable (all six extensions already
+come from `TREE_SITTER_SUPPORTED_EXTENSIONS`).
 ## Where we are — 2026-12-10 (LLM limiter and doc linking)
 
 Unit **493 files / 7280 tests**, integration **42 / 281**, coverage **97.55 / 95.90**, `validate` **7/7**,
