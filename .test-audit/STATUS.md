@@ -814,6 +814,30 @@ Decision recorded: stay on **jsdom**. A happy-dom migration was evaluated and re
 savings, high churn in the hand-stubbed observers/media/canvas/location behaviour); browser truth stays
 with Playwright, not a different unit environment.
 
+## Where we are — 2026-12-11 (analysis helper bag closed)
+
+Unit **493 files / 7394 tests**, integration **42 / 281**, coverage **97.61 / 96.22**, `validate` **7/7**,
+`security:semgrep` clean, ledger **301 rows**.
+
+| Subject | MSI before | MSI after | Survivors |
+| --- | ---: | ---: | ---: |
+| `analysis/analysis.mapper` | 87.06% | **98.71%** | 40 → 4 |
+
+The mapper produces the DTO the customer reads, so the 36 kills are asserted as exact objects rather than partial
+matches: findings-to-node scoping, the ten group-marker defaults, zone api/risk markers, the cache key and tags
+with the `unknown` fallback, `selectPrimaryFile` scoring and tie-break, `analysisRef`, and the `scores`/`signals`
+payloads. The 4 survivors are unreachable: a node group is never empty, a null `zoneId` group is always dropped
+by the lookup, and `i <= changedFiles.length` reads `undefined` that the existing guard continues past.
+
+**Today's total:** `optimizers` 59.32 → 91.53, `analysis.utils` 73.23 → 96.90, `evidence-derived` 70.23 → 97.21,
+`writer-tasks` 82.72 → 96.34, `evidence-support` 92.38 → 99.05, `analysis.mapper` 87.06 → 98.71,
+`writer-runner` unchanged (all survivors are log text or a `clearTimeout` on a settled promise).
+
+**Two lessons worth carrying:**
+1. **A verdict is not evidence until the mutation has been applied.** On `optimizers`, five entries the
+   2026-11-22 pass had called "equivalent" were reachable and are now killed.
+2. **Zero kills can be the correct answer.** `writer-runner` has nothing observable left; a test asserting the
+   log string would pin a literal, not a behaviour.
 ## Where we are — 2026-12-11 (analysis helpers and evidence)
 
 Unit **493 files / 7382 tests**, integration **42 / 281**, coverage **97.61 / 96.22**, `validate` **7/7**,
