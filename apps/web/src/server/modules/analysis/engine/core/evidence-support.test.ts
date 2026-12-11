@@ -37,6 +37,44 @@ describe("buildRouteInventory", () => {
   });
 });
 
+describe("buildRouteInventory filtering", () => {
+  // breaks when: the primary-surface filter is dropped and a test file's route is counted as an endpoint.
+  it("ignores routes outside the primary API surface", () => {
+    const inventory = buildRouteInventory({
+      frameworkFacts: [],
+      routes: [
+        makeRoute({ kind: "http", method: "GET", path: "/items", sourcePath: "src/api/items.ts" }),
+        makeRoute({
+          kind: "http",
+          method: "GET",
+          path: "/debug",
+          sourcePath: "src/api/items.test.ts",
+        }),
+      ],
+    });
+
+    expect(inventory.httpRoutes).toEqual([
+      { method: "GET", path: "/items", sourcePath: "src/api/items.ts" },
+    ]);
+    expect(inventory.estimatedOperations).toBe(1);
+    expect(inventory.sourceFiles).toEqual(["src/api/items.ts"]);
+  });
+
+  // breaks when: the `kind === "http"` guard is removed and an rpc route with a method is listed as http.
+  it("does not count an rpc route as an http route", () => {
+    const inventory = buildRouteInventory({
+      frameworkFacts: [],
+      routes: [
+        makeRoute({ kind: "rpc", method: "GET", path: "/x", sourcePath: "src/api/trpc.ts" }),
+      ],
+    });
+
+    expect(inventory.httpRoutes).toEqual([]);
+    expect(inventory.rpcProcedures).toBe(1);
+    expect(inventory.estimatedOperations).toBe(1);
+  });
+});
+
 describe("buildEvidenceLookups", () => {
   it("normalizes paths and builds file set, complexity map, and base name buckets", () => {
     const lookups = buildEvidenceLookups(
@@ -52,6 +90,29 @@ describe("buildEvidenceLookups", () => {
     expect(lookups.complexityByFile.get("src/a.ts")).toBe(5);
     expect(lookups.filesByBaseName.get("a.ts")).toEqual(["src/a.ts"]);
     expect(lookups.filesByBaseName.get("c.ts")).toEqual(["lib/C.ts"]);
+  });
+});
+
+describe("buildEvidenceLookups bucketing", () => {
+  // breaks when: a second file with the same base name replaces the first, dropping a lookup target.
+  it("keeps every file that shares a base name", () => {
+    const lookups = buildEvidenceLookups(
+      [
+        { content: "", path: "src/a/index.ts" },
+        { content: "", path: "src/b/index.ts" },
+      ],
+      [],
+    );
+
+    expect(lookups.filesByBaseName.get("index.ts")).toEqual(["src/a/index.ts", "src/b/index.ts"]);
+  });
+
+  // breaks when: a path with no base name is bucketed under "" and every such file collides.
+  it("skips a file that has no base name instead of bucketing it under an empty key", () => {
+    const lookups = buildEvidenceLookups([{ content: "", path: "/" }], []);
+
+    expect(lookups.filesByBaseName.has("")).toBe(false);
+    expect(lookups.filesByBaseName.size).toBe(0);
   });
 });
 

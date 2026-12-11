@@ -814,6 +814,29 @@ Decision recorded: stay on **jsdom**. A happy-dom migration was evaluated and re
 savings, high churn in the hand-stubbed observers/media/canvas/location behaviour); browser truth stays
 with Playwright, not a different unit environment.
 
+## Where we are — 2026-12-11 (analysis helpers and evidence)
+
+Unit **493 files / 7382 tests**, integration **42 / 281**, coverage **97.61 / 96.22**, `validate` **7/7**,
+`security:semgrep` clean, ledger **300 rows**.
+
+| Subject | MSI before | MSI after | Survivors |
+| --- | ---: | ---: | ---: |
+| `analysis/analysis.utils` | 73.23% | **96.90%** | 111 → 14, no-cov 10 → 0 |
+| `engine/core/evidence-derived` | 70.23% | **97.21%** | 62 → 6, no-cov 2 → 0 |
+| `engine/core/evidence-support` | 92.38% | **99.05%** | 4 → 0, covered 100% |
+
+`analysis.utils` is the shared helper bag the whole pipeline leans on, so the 107 kills are boundary work: 15
+minification rows, 6 signal-count rows, exact prompt-guidance strings, exact section renders, scoring rows and
+dedupe. Its 14 equivalents are all guards already implied by their surroundings — six `?.join` calls inside
+`(x ?? []).length > 0`, an empty-haystack early return the loop also answers 0 from, and four es-toolkit `order`
+values that are all "not `asc`" and therefore descending.
+
+`evidence-support` closed the route-inventory filter entirely: a route living in a test file is not an endpoint,
+an rpc route carrying a method is not counted as http, two files sharing a base name keep both lookups, and a
+path with no basename is not bucketed under `""`. The single remaining uncovered mutant is
+`method: route.method ?? "GET"` — unreachable because the filter above guarantees a non-null method.
+
+Still queued: `analysis/analysis.mapper` (40 survivors, 87.06%) — not yet triaged.
 ## Where we are — 2026-12-11 (LLM context optimiser and writer stage)
 
 Unit **493 files / 7316 tests**, integration **42 / 281**, coverage **97.59 / 96.02**, `validate` **7/7**,
