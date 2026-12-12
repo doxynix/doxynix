@@ -134,17 +134,21 @@ describe("MUTATION_TOOLS", () => {
 
 describe("APPROVAL_TOOLS", () => {
   it("covers every high-risk tool with approval", () => {
-    for (const name of [
-      "createFix",
-      "stageFile",
-      "applyFix",
-      "openPullRequest",
-      "triggerRepositoryAnalysis",
-      "deleteRepository",
-    ]) {
-      expect(APPROVAL_TOOLS).toContain(name);
-      expect(MUTATION_TOOLS).toContain(name);
-    }
+    // breaks when: a high-risk name is dropped from APPROVAL_TOOLS, so the chat stops confirming it.
+    expect(new Set(APPROVAL_TOOLS)).toEqual(
+      new Set([
+        "applyFix",
+        "createFix",
+        "deleteRepository",
+        "documentFile",
+        "openPullRequest",
+        "quickFileAudit",
+        "registerRepository",
+        "stageFile",
+        "stageGeneratedFix",
+        "triggerRepositoryAnalysis",
+      ]),
+    );
   });
 
   it("does not require a modal for low-risk writes", () => {

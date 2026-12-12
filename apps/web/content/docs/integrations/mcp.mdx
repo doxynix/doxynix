@@ -78,9 +78,9 @@ change account settings.
 
 ## Scope
 
-The key is bound to a single workspace. Every tool call runs inside that workspace, so an agent can
-only reach its repositories, and it cannot escalate by passing a repository id from another
-workspace.
+The key is bound to a single workspace. Tools operate on the repositories and data the authenticated
+API key can access, and workspace-bound tools stay inside that key's workspace, so an agent cannot
+escalate by passing a repository id from another one.
 
 ## Troubleshooting
 

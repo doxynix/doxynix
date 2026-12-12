@@ -21,7 +21,7 @@ describe("filterAndPrepareTools", () => {
     expect(result[0]!.name).toBe("safeTool");
   });
 
-  it("should drop mutation tools, which need user approval in the agent", () => {
+  it("should drop withheld mutations and key-management tools", () => {
     for (const name of MUTATION_TOOLS) {
       const result = filterAndPrepareTools({
         [name]: { execute: () => {}, inputSchema: z.object({}) },
