@@ -820,14 +820,29 @@ describe("request body validation", () => {
 
   // breaks when: the schema accepts an unbounded message count, so the sanitizer can be forced to
   // walk an array far larger than a chat turn ever needs.
-  it("rejects more than 50 messages", async () => {
+  it("rejects more than 200 messages", async () => {
     const response = await POST(
-      makeRequest({ messages: Array.from({ length: 51 }, () => messages[0]) }),
+      makeRequest({ messages: Array.from({ length: 201 }, () => messages[0]) }),
     );
 
     expect(response.status).toBe(400);
     expect(mocks.sanitizeMessages).not.toHaveBeenCalled();
     expect(mocks.convertToModelMessages).not.toHaveBeenCalled();
+  });
+
+  // breaks when: the cap drops back below a real `useChat` transcript, rejecting a long session.
+  it("accepts a 51-message transcript past the old 50 cap", async () => {
+    const transcript = Array.from({ length: 51 }, (_, index) => ({
+      id: `msg-${index}`,
+      parts: [{ text: "Why is the login button broken?", type: "text" }],
+      role: "user",
+    }));
+
+    const { response } = await runChat({ messages: transcript, sessionId: SESSION_ID });
+
+    expect(response.status).toBe(200);
+    expect(mocks.sanitizeMessages).toHaveBeenCalledTimes(1);
+    expect(mocks.convertToModelMessages).toHaveBeenCalledTimes(1);
   });
 
   // breaks when: an oversized message reaches the quadratic strip loop.
@@ -843,5 +858,28 @@ describe("request body validation", () => {
     expect(response.status).toBe(400);
     expect(mocks.sanitizeMessages).not.toHaveBeenCalled();
     expect(mocks.convertToModelMessages).not.toHaveBeenCalled();
+  });
+
+  // breaks when: the budget serializes the whole message, so a legitimate attachment gets a 400.
+  it("accepts a file attachment whose data URL is over the prompt budget", async () => {
+    const attachment = {
+      id: "msg-1",
+      parts: [
+        { text: "What is this screenshot?", type: "text" },
+        {
+          filename: "shot.png",
+          mediaType: "image/png",
+          type: "file",
+          url: `data:image/png;base64,${"A".repeat(20_000)}`,
+        },
+      ],
+      role: "user",
+    };
+
+    const { response } = await runChat({ messages: [attachment], sessionId: SESSION_ID });
+
+    expect(response.status).toBe(200);
+    expect(mocks.sanitizeMessages).toHaveBeenCalledWith([attachment]);
+    expect(mocks.processMessageParts).toHaveBeenCalledWith(attachment.parts);
   });
 });

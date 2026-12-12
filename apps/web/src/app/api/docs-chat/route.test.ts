@@ -329,6 +329,30 @@ describe("POST /api/docs-chat", () => {
       expect(mocks.sanitizeMessages).not.toHaveBeenCalled();
       expect(mocks.convertToModelMessages).not.toHaveBeenCalled();
     });
+
+    it("accepts a file attachment whose data URL is over the prompt budget", async () => {
+      // breaks when: the budget serializes the whole message, so a legitimate attachment gets a 400
+      const messages = [
+        {
+          id: "msg-1",
+          parts: [
+            { text: "What is in this screenshot?", type: "text" },
+            {
+              filename: "shot.png",
+              mediaType: "image/png",
+              type: "file",
+              url: `data:image/png;base64,${"A".repeat(20_000)}`,
+            },
+          ],
+          role: "user",
+        },
+      ];
+
+      const res = await requestWith({ messages });
+
+      expect(res.status).toBe(200);
+      expect(mocks.sanitizeMessages).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe("rate limit", () => {

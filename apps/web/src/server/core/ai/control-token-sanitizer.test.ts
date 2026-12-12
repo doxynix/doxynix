@@ -140,6 +140,19 @@ describe("sanitizeUiMessageTextParts", () => {
     expect(messages[0]?.parts).toEqual([{ text: "<|think|>hello", type: "text" }]);
   });
 
+  it("leaves file attachment payloads untouched", () => {
+    // breaks when: the strip loop walks an attachment data URL instead of forwarding it
+    const dataUrl = `data:image/png;base64,${"<|think|>".repeat(2000)}`;
+    const filePart = { filename: "shot.png", mediaType: "image/png", type: "file", url: dataUrl };
+    const messages = [
+      { id: "m1", parts: [{ text: "<|think|>hello", type: "text" }, filePart], role: "user" },
+    ];
+
+    const [sanitized] = sanitizeUiMessageTextParts(messages);
+
+    expect(sanitized?.parts).toEqual([{ text: "hello", type: "text" }, filePart]);
+  });
+
   it("strips tokens nested six object levels deep", () => {
     // breaks when: the depth bound drops below real tool-payload nesting
     const messages = [
@@ -181,10 +194,37 @@ describe("sanitizeUiMessageTextParts", () => {
 });
 
 describe("isUiMessageOverBudget", () => {
-  it("flags a message above the serialized budget and accepts a normal one", () => {
+  it("flags a message whose prompt text is above the budget and accepts a normal one", () => {
     // breaks when: the route budget is dropped or raised past the quadratic risk it covers
-    expect(isUiMessageOverBudget({ parts: [{ text: "x".repeat(16_000) }] })).toBe(true);
+    expect(isUiMessageOverBudget({ parts: [{ text: "x".repeat(16_001) }] })).toBe(true);
+    expect(isUiMessageOverBudget({ parts: [{ text: "x".repeat(16_000) }] })).toBe(false);
     expect(isUiMessageOverBudget({ parts: [{ text: "hello" }] })).toBe(false);
     expect(isUiMessageOverBudget(null)).toBe(false);
+  });
+
+  it("ignores file attachment payloads", () => {
+    // breaks when: the budget serializes the whole message, so a >10 KB attachment gets a 400
+    const message = {
+      parts: [
+        { text: "What is this screenshot?", type: "text" },
+        {
+          data: "ignored",
+          filename: "shot.png",
+          mediaType: "image/png",
+          type: "file",
+          url: `data:image/png;base64,${"A".repeat(20_000)}`,
+        },
+      ],
+      role: "user",
+    };
+
+    expect(isUiMessageOverBudget(message)).toBe(false);
+  });
+
+  it("still walks parts of a message whose own type is `file`", () => {
+    // breaks when: the budget skips the whole object, letting a crafted message type hide its parts
+    expect(isUiMessageOverBudget({ parts: [{ text: "x".repeat(16_001) }], type: "file" })).toBe(
+      true,
+    );
   });
 });

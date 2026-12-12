@@ -5,12 +5,59 @@ const MODEL_CONTROL_TOKEN = /<\|(?:call|channel|response|think)(?:\|[a-z]+)?\|?>
 // Client parts are nested JSON; bound the walk so a hostile payload cannot recursion-bomb the route.
 // 16 leaves room for real tool payloads (about six levels) while staying bounded.
 const MAX_SANITIZE_DEPTH = 16;
-// The strip loop is quadratic on crafted splice chains, so routes reject a message over this size
-// before sanitizing it instead of paying that cost.
-const MAX_SERIALIZED_MESSAGE_CHARS = 16_000;
+// The strip loop is quadratic on crafted splice chains, so routes reject a message whose prompt text
+// is over this size before sanitizing it instead of paying that cost.
+const MAX_PROMPT_TEXT_CHARS = 16_000;
+
+// Attachments carry data URLs up to 10 MB (`agent-storage.ts`). They are forwarded untouched rather
+// than read as instructions, so neither the budget walk nor the strip loop opens a file payload.
+function isFilePart(value: object): boolean {
+  return (value as { type?: unknown }).type === "file";
+}
+
+function promptTextChars(value: unknown, depth: number): number {
+  if (typeof value === "string") {
+    return value.length;
+  }
+
+  if (depth >= MAX_SANITIZE_DEPTH || value == null || typeof value !== "object") {
+    return 0;
+  }
+
+  if (Array.isArray(value)) {
+    return value.reduce((total: number, entry) => total + promptTextChars(entry, depth + 1), 0);
+  }
+
+  if (isFilePart(value)) {
+    return 0;
+  }
+
+  const prototype: unknown = Object.getPrototypeOf(value);
+
+  if (prototype !== Object.prototype && prototype !== null) {
+    return 0;
+  }
+
+  return Object.values(value).reduce<number>(
+    (total, entry) => total + promptTextChars(entry, depth + 1),
+    0,
+  );
+}
 
 export function isUiMessageOverBudget(message: unknown): boolean {
-  return JSON.stringify(message ?? null).length > MAX_SERIALIZED_MESSAGE_CHARS;
+  const candidate: unknown = message;
+
+  if (candidate == null || typeof candidate !== "object") {
+    return false;
+  }
+
+  const { parts } = candidate as UiMessageLike;
+
+  if (!Array.isArray(parts)) {
+    return false;
+  }
+
+  return promptTextChars(parts, 0) > MAX_PROMPT_TEXT_CHARS;
 }
 
 // Repeat until stable: every changing pass drops at least one character, so the input length bounds
@@ -46,6 +93,10 @@ function sanitizeValue(value: unknown, depth: number): unknown {
 
   if (Array.isArray(value)) {
     return value.map((entry) => sanitizeValue(entry, depth + 1));
+  }
+
+  if (isFilePart(value)) {
+    return value;
   }
 
   const prototype: unknown = Object.getPrototypeOf(value);

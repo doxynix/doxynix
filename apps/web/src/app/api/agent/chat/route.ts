@@ -54,7 +54,7 @@ const AgentChatBodySchema = z.object({
     z.object({ name: z.optional(z.string()), owner: z.optional(z.string()) }),
   ),
   currentRepoId: z.optional(z.string()),
-  messages: z.array(z.unknown()).check(z.minLength(1), z.maxLength(50)),
+  messages: z.array(z.unknown()).check(z.minLength(1), z.maxLength(200)),
   sessionId: z.optional(z.string()),
 });
 
