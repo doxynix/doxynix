@@ -25,11 +25,13 @@ export async function runDocumentFilePreview(
   input: FileActionRequest,
 ): Promise<DocumentFilePreviewResult> {
   const rawContent = input.content.trim();
+  const reference = { analysisId: input.analysisId, commitSha: input.commitSha };
 
   if (rawContent.length === 0) {
     return buildDocumentFallback(
       input.path,
       `The file is empty, so there is nothing useful to document yet. ${describeContextQualifier(input.nodeContext)}`,
+      reference,
     );
   }
 
@@ -37,12 +39,13 @@ export async function runDocumentFilePreview(
     return buildDocumentFallback(
       input.path,
       `The file looks binary or non-textual, so documentation preview is not available. ${describeContextQualifier(input.nodeContext)}`,
+      reference,
     );
   }
 
   const nonActionableReason = getNonActionableReason(input.path, input.content, input.nodeContext);
   if (nonActionableReason != null) {
-    return buildDocumentFallback(input.path, nonActionableReason);
+    return buildDocumentFallback(input.path, nonActionableReason, reference);
   }
 
   const cleanedCode = await CodeOptimizer.cleanForTool(input.content);
@@ -102,6 +105,7 @@ export async function runDocumentFilePreview(
   }
 
   return {
+    ...reference,
     confidence: result.confidence,
     documentation: documentedCode,
     edits: result.edits,

@@ -101,6 +101,8 @@ export type QuickFileAuditResult = z.infer<typeof QuickFileAuditSchema> & {
 };
 
 export type DocumentFilePreviewResult = z.infer<typeof DocumentFilePreviewSchema> & {
+  analysisId?: string;
+  commitSha?: string;
   documentation: string;
   path: string;
 };

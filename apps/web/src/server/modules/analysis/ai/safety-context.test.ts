@@ -300,10 +300,10 @@ describe("SafetyContext.generateSafetyReport", () => {
 });
 
 describe("SafetyContext fluent configuration", () => {
-  it("returns the same instance from registerStrategy and setSafetyLevel", () => {
+  it("returns the same instance from setSafetyLevel and applies the new level", () => {
+    // breaks when: setSafetyLevel stops returning `this` or applies a different level
     const ctx = new SafetyContext("strict");
 
-    expect(ctx.registerStrategy("custom", "no-escape")).toBe(ctx);
     expect(ctx.setSafetyLevel("permissive")).toBe(ctx);
     expect(ctx.escape("<b>", "xml-text")).toBe("<b>");
   });

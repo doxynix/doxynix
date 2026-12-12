@@ -140,8 +140,18 @@ async function loadReviewProjection(
   db: DbClient,
   issue: { externalObjectId: null | string; workspaceId: null | string },
 ): Promise<null | ReviewProjection> {
-  if (issue.externalObjectId == null || issue.workspaceId == null) {
+  // An issue with no target at all was never actionable: closing it is honest. A half-identified
+  // issue cannot be healed, and reporting success would claim access was restored.
+  if (issue.externalObjectId == null && issue.workspaceId == null) {
     return null;
+  }
+
+  if (issue.externalObjectId == null || issue.workspaceId == null) {
+    throw new AppError({
+      code: "PRECONDITION_FAILED",
+      messageCode: MessageCode.BILLING_SUBSCRIPTION_UNREADABLE,
+      publicMessage: "BILLING_SUBSCRIPTION_UNREADABLE",
+    });
   }
 
   const customer = await db.billingCustomer.findFirst({

@@ -432,10 +432,15 @@ describe("FactCollector.collect", () => {
     expect(findFact(facts, "OpenAPI")).toBeUndefined();
   });
 
-  it("treats dependency lockfiles as package evidence", () => {
-    const facts = collectFiles([{ content: "", path: "yarn.lock" }]);
+  it("never derives a framework fact from a lockfile basename or its contents", () => {
+    // breaks when: a lockfile becomes a manifest handler again (a basename cannot name a framework)
+    const derivedNames = ["package-lock.json", "pnpm-lock.yaml", "yarn.lock"].flatMap((path) =>
+      collectFiles([{ content: '{"dependencies":{"hono":"^4.0.0"}}', path }]).map(
+        (fact) => fact.name,
+      ),
+    );
 
-    expect(facts).toEqual([]);
+    expect(derivedNames).not.toContain("Hono");
   });
 
   it("derives framework facts from discovered config files", () => {
@@ -512,7 +517,7 @@ describe("FactCollector manifest file-name gating", () => {
     expect(findFact(facts, "Laravel")).toBeUndefined();
   });
 
-  it("treats only dependency lockfile names as package evidence", () => {
+  it("does not infer a framework from an arbitrary config file name", () => {
     expect(
       findFact(collectFiles([{ content: "", path: "next.config.js" }]), "Next.js"),
     ).toBeUndefined();

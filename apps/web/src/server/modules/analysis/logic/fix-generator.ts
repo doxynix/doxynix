@@ -171,6 +171,7 @@ export class FixService {
     const blockRegex =
       /<{7} (SEARCH|ORIGINAL)\r?\n([\S\s]*?)\r?\n={7}\r?\n([\S\s]*?)\r?\n>{7} (REPLACE|UPDATED)/g;
 
+    const usesCrlf = original.includes("\r\n");
     let fileContent = original.replaceAll("\r\n", "\n");
     let match: RegExpExecArray | null = null;
 
@@ -208,7 +209,7 @@ export class FixService {
       fileContent = content;
     }
 
-    return fileContent;
+    return usesCrlf ? fileContent.replaceAll("\n", "\r\n") : fileContent;
   }
 
   private static parseFixedCodeResponse(

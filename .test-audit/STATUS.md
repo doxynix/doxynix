@@ -814,6 +814,61 @@ Decision recorded: stay on **jsdom**. A happy-dom migration was evaluated and re
 savings, high churn in the hand-stubbed observers/media/canvas/location behaviour); browser truth stays
 with Playwright, not a different unit environment.
 
+## Where we are — 2026-12-12 (decision fixes)
+
+Unit **493 files / 7470 tests**, integration **42 / 281**, coverage **97.67 / 96.31**, `validate` **7/7**,
+`security:semgrep` clean, ledger **316 rows**.
+
+Every open decision was either fixed or explicitly rejected. No prompt text was touched (the sentinel role is
+being rewritten by the owner).
+
+**Fixed**
+
+- **`billing.admin`** — a `SUBSCRIPTION_REVIEW` issue carrying only one of `externalObjectId`/`workspaceId`
+  rejected as `{resolved: true}` while nothing was recomputed. It now throws `PRECONDITION_FAILED` /
+  `BILLING_SUBSCRIPTION_UNREADABLE`; the both-null case still resolves, because it was never actionable. Two
+  tests that pinned the old behaviour were rewritten (red first).
+- **`billing.checkout`** — if deleting the placeholder failed, the fresh `pending` row blocked the next attempt
+  for the full TTL. On a failed delete the row is now marked `externalStatus: "failed"` (ignored by the
+  `["complete","open","pending"]` guard) and a warning is logged if even that fails. Also pinned that the
+  placeholder is **created** as `"pending"` — that is the status the concurrent-tab guard looks for.
+- **`git/clone`** — a stalled transfer now aborts via git's own `http.lowSpeedLimit=1000` /
+  `http.lowSpeedTime=60`. Deliberately a **stall** guard, not a total timeout: a partial clone of a large
+  monorepo can legitimately exceed a minute, while a transfer below 1 KB/s for 60 s is a hang.
+- **`document-file-preview`** — the preview now carries `analysisId`/`commitSha` (optional on
+  `DocumentFilePreviewResult`), including through every fallback, so a preview can be traced to its analysis.
+- **`fact-collector`** — deleted the dead lockfile handler. It matched `package-lock.json` / `pnpm-lock.yaml` /
+  `yarn.lock` and passed the basename as a framework token, but no catalog alias contains `lock`, so it could
+  only ever yield zero facts; a lockfile basename cannot identify a framework.
+- **`safety-context`** — deleted the write-only strategy registry (`strategies`, `registerStrategy`,
+  `setupDefaultStrategies`). Nothing read it, so the public method promised an effect it never had.
+- **`fix-generator`** — `applySearchReplace` now preserves CRLF, so a one-line fix to a CRLF file is no longer a
+  whole-file rewrite. Matching still runs on normalised LF.
+- **Changelog budget** — `selectedTokens: 25_000` extracted to a named constant in `writer.tasks.ts` (the
+  literal was never in `writer-tasks.ts`).
+- **Magic-link** — already fixed before this wave (`sendMagicLink` throws on a Resend `{ error }`); an existing
+  test pins it, and disabling the throw makes exactly that test red. The STATUS entry was stale.
+- **Dead code removed** — the redundant second OR operand in `optimizers.ts` (every extension already comes from
+  `TREE_SITTER_SUPPORTED_EXTENSIONS`) and the five unreachable signal blocks in `semantics.getStructureSeedScore`
+  (its only caller returns before the seed score for every strong signal and for config).
+
+**Rejected as not real**
+
+- **`traverse` aliasing.** The claim was that an aliased payload (`{create: shared, update: shared}`) leaves the
+  second alias in plaintext. It does not: `writePath` mutates in place and `cloneForRewrite` preserves aliasing,
+  so both aliases observe the ciphertext. A test now pins that; no encryption code changed.
+
+**Kept on purpose**
+
+- `code-counter.ts:190-207` and the clamp tail in `project-result-overview.ts` are unreachable **with the current
+  tables and caps**, but they are defensive fallbacks. Deleting them to remove two mutants would trade future
+  safety for a metric.
+- `billing.admin`'s `page.at(-1)?.id ?? null` stays: removing `?? null` does not type-check, and the value is
+  already guaranteed.
+
+**MSI after the fixes** (code changed, so every affected row was re-run): `semantics` 99.16, `safety-context`
+98.63, `billing.admin` 98.61, `billing.checkout` 95.79, `optimizers` 94.30, `fact-collector` 91.25,
+`fix-generator` 87.01.
 ## Where we are — 2026-12-12 (prompts, policy, resize hook)
 
 Unit **493 files / 7463 tests**, integration **42 / 281**, coverage **97.64 / 96.26**, `validate` **7/7**,

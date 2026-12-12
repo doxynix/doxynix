@@ -87,17 +87,21 @@ const b = 20;
     expect(apply(original, response)).toBe("const a = 10;\nconst b = 20;");
   });
 
-  it("normalises CRLF in both the file and the blocks before matching", () => {
-    const original = "const a = 1;\r\nconst b = 2;";
+  it("preserves CRLF line endings and leaves untouched lines byte-identical", () => {
+    // breaks when: the normalised LF buffer is returned without restoring the original CRLF endings
+    const original = "const a = 1;\r\nconst b = 2;\r\nconst c = 3;";
     const response = `<<<<<<< SEARCH
-const a = 1;
 const b = 2;
 =======
-const a = 2;
-const b = 3;
+const b = 20;
 >>>>>>> REPLACE`;
 
-    expect(apply(original, response)).toBe("const a = 2;\nconst b = 3;");
+    const result = apply(original, response) as string;
+
+    expect(result).toBe("const a = 1;\r\nconst b = 20;\r\nconst c = 3;");
+    expect(result).not.toMatch(/[^\r]\n/u);
+    const untouched = result.split("\r\n").filter((line) => line !== "const b = 20;");
+    expect(untouched).toEqual(["const a = 1;", "const c = 3;"]);
   });
 
   it("normalises CRLF inside the search and replace blocks", () => {

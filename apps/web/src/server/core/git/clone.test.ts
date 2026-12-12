@@ -64,6 +64,23 @@ describe("git utilities — Security & Performance", () => {
       );
     });
 
+    // breaks when: the low-speed guard is dropped and a hung transfer keeps the worker busy forever.
+    it("aborts a stalled transfer with git's own low-speed guard", async () => {
+      await cloneRepository(repo, null, "/tmp/dir");
+
+      expect(mockGit.clone).toHaveBeenCalledWith("https://github.com/doxynix/app.git", "/tmp/dir", [
+        "--filter=blob:none",
+        "--single-branch",
+        "--branch",
+        "main",
+        "--no-tags",
+        "-c",
+        "http.lowSpeedLimit=1000",
+        "-c",
+        "http.lowSpeedTime=60",
+      ]);
+    });
+
     it("clones the default branch with no credential header when no token is available", async () => {
       // breaks when: a null token is still sent as an empty Authorization header.
       await cloneRepository(repo, null, "/tmp/dir");
@@ -74,6 +91,10 @@ describe("git utilities — Security & Performance", () => {
         "--branch",
         "main",
         "--no-tags",
+        "-c",
+        "http.lowSpeedLimit=1000",
+        "-c",
+        "http.lowSpeedTime=60",
       ]);
       expect(mockGit.cwd).toHaveBeenCalledWith("/tmp/dir");
       expect(taskLogger.success).toHaveBeenCalledWith(
@@ -92,6 +113,10 @@ describe("git utilities — Security & Performance", () => {
         "--branch",
         "release/2.0",
         "--no-tags",
+        "-c",
+        "http.lowSpeedLimit=1000",
+        "-c",
+        "http.lowSpeedTime=60",
       ]);
     });
 

@@ -209,24 +209,10 @@ function getStructureSeedScore(params: {
   >;
 }) {
   const normalizedPath = normalize(params.path);
-  const signals = params.signalMap.get(normalizedPath) ?? new Set();
   let score = 0;
 
-  if (signals.has("entrypoint")) {
-    score += 5;
-  }
-  if (signals.has("api")) {
-    score += 4;
-  }
-  if (signals.has("hotspot") || signals.has("finding")) {
-    score += 4;
-  }
-  if (signals.has("fact") || signals.has("onboarding")) {
-    score += 3;
-  }
-  if (signals.has("config") && !ProjectPolicy.isLowSignalConfig(normalizedPath)) {
-    score += 1;
-  }
+  // `shouldKeepStructurePath` returns before this function for every strong signal and for config
+  // files, so only the path-shape signals below can contribute here.
 
   if (params.graphRelatedPaths.has(normalizedPath)) {
     score += 3;

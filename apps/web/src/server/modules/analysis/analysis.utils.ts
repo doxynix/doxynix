@@ -198,8 +198,14 @@ export function buildAuditFallback(path: string, summary: string): QuickFileAudi
   };
 }
 
-export function buildDocumentFallback(path: string, summary: string): DocumentFilePreviewResult {
+export function buildDocumentFallback(
+  path: string,
+  summary: string,
+  ref: { analysisId?: string; commitSha?: string } = {},
+): DocumentFilePreviewResult {
   return {
+    analysisId: ref.analysisId,
+    commitSha: ref.commitSha,
     confidence: "low",
     documentation: summary,
     edits: [],

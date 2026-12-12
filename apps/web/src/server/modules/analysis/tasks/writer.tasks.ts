@@ -13,6 +13,9 @@ import {
 } from "../ai/writer-tasks";
 import type { AIResult } from "../engine/core/analysis-result.schemas";
 
+// Tokens (not characters) the changelog writer reserves in the limiter; it has no packed repo context.
+const CHANGELOG_SELECTED_TOKENS = 25_000;
+
 export const readmeTask = task({
   id: "write-readme",
   ...TASK_CONFIGS.writers,
@@ -119,7 +122,7 @@ export const changelogTask = task({
         language: i.language,
         payload: "",
         repoId: i.repo.id,
-        selectedTokens: 25_000,
+        selectedTokens: CHANGELOG_SELECTED_TOKENS,
         userId: i.userId,
         workspaceId: i.repo.workspaceId,
       },

@@ -42,6 +42,20 @@ describe("encryptOnWrite", () => {
     expect((out.data as Record<string, unknown>).payload).toBe(Prisma.DbNull);
   });
 
+  // An aliased payload is legal JSON input; encrypting only the first path would ship the second
+  // alias as plaintext. The rewrite mutates in place, so every alias must observe the ciphertext.
+  it("encrypts a field reached through two aliases of the same object", () => {
+    const shared = { email: "user@example.com" };
+    const out = encryptOnWrite({ create: shared, update: shared }, "User", parsedKey);
+
+    const created = (out.create as Record<string, unknown>).email;
+    const updated = (out.update as Record<string, unknown>).email;
+
+    expect(created).not.toBe("user@example.com");
+    expect(updated).toBe(created);
+    expect(parseEncryptedString(created as string)).not.toBe(false);
+  });
+
   it("encrypts a plaintext field on create", () => {
     const out = encryptOnWrite({ data: { email: "user@example.com" } }, "User", parsedKey);
 

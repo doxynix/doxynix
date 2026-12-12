@@ -6,6 +6,7 @@ import { IS_PROD } from "@/shared/config/env.flags";
 import { DEFAULT_LOCALE } from "@/shared/config/locales";
 
 import { AppError } from "@/server/core/api-error";
+import { appLogger } from "@/server/core/app-logger";
 import { billingIdempotencyKey } from "@/server/core/billing/idempotency";
 import { getStripeClient, providerEnvironment } from "@/server/core/billing/stripe-client";
 import { type DbClient, withAdvisoryLock } from "@/server/core/db";
@@ -266,10 +267,25 @@ export async function createCheckoutSession(
           }),
         });
       } catch (error) {
-        // Never leave a placeholder behind: it would block the next attempt for its whole TTL.
+        // A leftover "pending" row blocks the next attempt for its whole TTL, so the delete must
+        // fail open: when it cannot run, flip the row to a status the guard ignores.
         await input.db.billingCheckoutSession
           .deleteMany({ where: { externalCheckoutSessionId: pendingSessionId } })
-          .catch(() => undefined);
+          .catch(async () => {
+            await input.db.billingCheckoutSession
+              .updateMany({
+                data: { externalStatus: "failed" },
+                where: { externalCheckoutSessionId: pendingSessionId },
+              })
+              .catch((fallbackError: unknown) => {
+                appLogger.warn({
+                  checkoutSessionId: pendingSessionId,
+                  error:
+                    fallbackError instanceof Error ? fallbackError.message : String(fallbackError),
+                  msg: "billing.checkout_placeholder_cleanup_failed",
+                });
+              });
+          });
 
         throw error;
       }

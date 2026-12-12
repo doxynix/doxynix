@@ -476,7 +476,9 @@ describe("resolveBillingIssue", () => {
     });
   });
 
-  it("closes a review issue with a subscription but no workspace without calling Stripe", async () => {
+  // breaks when: a half-identified review is closed as if it were healed, telling the operator
+  // that access was restored while nothing was recomputed.
+  it("refuses a review issue with a subscription but no workspace", async () => {
     const db = createDb();
     db.billingIssue.findUnique.mockResolvedValue({
       details: {},
@@ -486,17 +488,18 @@ describe("resolveBillingIssue", () => {
       workspaceId: null,
     });
 
-    const result = await resolveBillingIssue(asDb(db), {
-      actorUserId: "admin_1",
-      issueId: ISSUE_ID,
+    await expect(
+      resolveBillingIssue(asDb(db), { actorUserId: "admin_1", issueId: ISSUE_ID }),
+    ).rejects.toMatchObject({
+      code: "PRECONDITION_FAILED",
+      message: "BILLING_SUBSCRIPTION_UNREADABLE",
     });
-
-    expect(result).toEqual({ resolved: true });
     expect(db.billingCustomer.findFirst).not.toHaveBeenCalled();
     expect(stripeMock.subscriptions.retrieve).not.toHaveBeenCalled();
+    expect(db.billingIssue.update).not.toHaveBeenCalled();
   });
 
-  it("closes a review issue with a workspace but no subscription without calling Stripe", async () => {
+  it("refuses a review issue with a workspace but no subscription", async () => {
     const db = createDb();
     db.billingIssue.findUnique.mockResolvedValue({
       details: {},
@@ -506,14 +509,15 @@ describe("resolveBillingIssue", () => {
       workspaceId: WORKSPACE_ID,
     });
 
-    const result = await resolveBillingIssue(asDb(db), {
-      actorUserId: "admin_1",
-      issueId: ISSUE_ID,
+    await expect(
+      resolveBillingIssue(asDb(db), { actorUserId: "admin_1", issueId: ISSUE_ID }),
+    ).rejects.toMatchObject({
+      code: "PRECONDITION_FAILED",
+      message: "BILLING_SUBSCRIPTION_UNREADABLE",
     });
-
-    expect(result).toEqual({ resolved: true });
     expect(db.billingCustomer.findFirst).not.toHaveBeenCalled();
     expect(stripeMock.subscriptions.retrieve).not.toHaveBeenCalled();
+    expect(db.billingIssue.update).not.toHaveBeenCalled();
   });
 
   it("does not project a non-review issue that carries subscription identifiers", async () => {

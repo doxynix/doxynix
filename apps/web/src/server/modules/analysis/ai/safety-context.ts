@@ -1,15 +1,12 @@
 import { appLogger } from "@/server/core/app-logger";
 
 type SafetyLevel = "moderate" | "permissive" | "strict";
-type DataHandlingStrategy = "escape-json" | "escape-xml" | "no-escape" | "sanitize-html";
 
 export class SafetyContext {
   private level: SafetyLevel = "strict";
-  private strategies: Map<string, DataHandlingStrategy> = new Map();
 
   constructor(level: SafetyLevel = "strict") {
     this.level = level;
-    this.setupDefaultStrategies();
   }
 
   createEvidenceBlock(
@@ -119,11 +116,6 @@ export class SafetyContext {
     return escape ? this.escape(json, "xml-text") : json;
   }
 
-  registerStrategy(dataType: string, strategy: DataHandlingStrategy): this {
-    this.strategies.set(dataType, strategy);
-    return this;
-  }
-
   sanitizeUserInput(input: string): string {
     if (this.level === "strict") {
       const dangerous = [
@@ -173,13 +165,6 @@ export class SafetyContext {
     }
 
     return { invalid, valid };
-  }
-
-  private setupDefaultStrategies(): void {
-    this.strategies.set("xml", "escape-xml");
-    this.strategies.set("json", "escape-json");
-    this.strategies.set("html", "sanitize-html");
-    this.strategies.set("code", "no-escape");
   }
 }
 

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as EnvClient from "@/shared/config/env.client";
 
+import { appLogger } from "@/server/core/app-logger";
 import type { DbClient } from "@/server/core/db";
 
 import { createCheckoutSession } from "./billing.checkout";
@@ -99,6 +100,7 @@ type FakeDbOptions = {
   currentSubscription?: boolean;
   existingCustomerId?: string;
   failCleanup?: boolean;
+  failSessionUpdate?: boolean;
   foreignCustomerId?: string;
   foreignMembers?: number;
   members?: number;
@@ -209,6 +211,10 @@ function createFakeDb(options: FakeDbOptions = {}) {
   const sessions: Array<SessionRow> = [];
   const seedSessions: Array<SessionRow> = [];
   const lockArgs: Array<unknown> = [];
+  const sessionUpdates: Array<{
+    data: Partial<SessionRow>;
+    where: { externalCheckoutSessionId: string };
+  }> = [];
 
   if (options.recentSession != null) {
     seedSessions.push({
@@ -270,12 +276,12 @@ function createFakeDb(options: FakeDbOptions = {}) {
       return [];
     },
     billingCheckoutSession: {
-      create: async ({ data }: { data: Omit<SessionRow, "createdAt"> }) => {
+      create: vi.fn(async ({ data }: { data: Omit<SessionRow, "createdAt"> }) => {
         const row: SessionRow = { createdAt: new Date(), ...data };
         sessions.push(row);
 
         return row;
-      },
+      }),
       delete: async ({ where }: { where: { externalCheckoutSessionId: string } }) => {
         const index = sessions.findIndex(
           (row) => row.externalCheckoutSessionId === where.externalCheckoutSessionId,
@@ -341,6 +347,30 @@ function createFakeDb(options: FakeDbOptions = {}) {
         Object.assign(row, data);
 
         return row;
+      },
+      updateMany: async ({
+        data,
+        where,
+      }: {
+        data: Partial<SessionRow>;
+        where: { externalCheckoutSessionId: string };
+      }) => {
+        sessionUpdates.push({ data, where });
+
+        if (options.failSessionUpdate === true) {
+          throw new Error("checkout session fallback unavailable");
+        }
+
+        let count = 0;
+
+        for (const row of sessions) {
+          if (row.externalCheckoutSessionId === where.externalCheckoutSessionId) {
+            Object.assign(row, data);
+            count += 1;
+          }
+        }
+
+        return { count };
       },
     },
     billingCustomer: {
@@ -478,6 +508,7 @@ function createFakeDb(options: FakeDbOptions = {}) {
     lockArgs,
     operations,
     sessions,
+    sessionUpdates,
     setMembers: (value: number) => {
       memberCounts.set(WORKSPACE_ID, value);
     },
@@ -748,6 +779,18 @@ describe("createCheckoutSession", () => {
       message: "BILLING_CHECKOUT_RESULT_MISSING",
     });
     expect(stripeMock.checkout.sessions.create).toHaveBeenCalledTimes(1);
+  });
+
+  // breaks when: the placeholder is created with any status other than "pending", so the
+  // concurrent-tab guard no longer sees a live request and a second subscription can be opened.
+  it("records the placeholder as pending so a concurrent tab is blocked", async () => {
+    const fake = createFakeDb();
+
+    await createCheckoutSession(checkoutInput(fake));
+
+    expect(fake.db.billingCheckoutSession.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ externalStatus: "pending" }),
+    });
   });
 
   it("replaces an abandoned pending placeholder before creating a session", async () => {
@@ -1050,24 +1093,52 @@ describe("createCheckoutSession", () => {
     expect(stripeMock.checkout.sessions.create).not.toHaveBeenCalled();
   });
 
-  it("propagates the Stripe failure even when placeholder cleanup fails", async () => {
+  // breaks when: a failed placeholder delete leaves a "pending" row that blocks the next attempt
+  // for the whole placeholder TTL even though nothing is in flight.
+  it("marks the leftover placeholder failed when its delete fails", async () => {
     const fake = createFakeDb({ existingCustomerId: "cus_existing", failCleanup: true });
-    stripeMock.checkout.sessions.create.mockRejectedValue(new Error("checkout unavailable"));
+    stripeMock.checkout.sessions.create.mockRejectedValueOnce(new Error("checkout unavailable"));
 
     await expect(createCheckoutSession(checkoutInput(fake))).rejects.toThrow(
       "checkout unavailable",
     );
-    expect(fake.sessions.map((row) => row.externalCheckoutSessionId)).toEqual([
-      `pending:${REQUEST_ID}`,
+
+    expect(fake.sessionUpdates).toEqual([
+      {
+        data: { externalStatus: "failed" },
+        where: { externalCheckoutSessionId: `pending:${REQUEST_ID}` },
+      },
     ]);
     expect(fake.sessions).toMatchObject([
       {
         externalCheckoutSessionId: `pending:${REQUEST_ID}`,
         externalCustomerId: "",
-        externalStatus: "pending",
+        externalStatus: "failed",
         workspaceId: WORKSPACE_ID,
       },
     ]);
+  });
+
+  it("logs the placeholder id when both the delete and the fallback update fail", async () => {
+    const warn = vi.spyOn(appLogger, "warn").mockImplementation(() => undefined);
+    const fake = createFakeDb({
+      existingCustomerId: "cus_existing",
+      failCleanup: true,
+      failSessionUpdate: true,
+    });
+    stripeMock.checkout.sessions.create.mockRejectedValueOnce(new Error("checkout unavailable"));
+
+    try {
+      await expect(createCheckoutSession(checkoutInput(fake))).rejects.toThrow(
+        "checkout unavailable",
+      );
+
+      expect(warn).toHaveBeenCalledWith(
+        expect.objectContaining({ checkoutSessionId: `pending:${REQUEST_ID}` }),
+      );
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it("stores a null status when Stripe omits it", async () => {

@@ -58,10 +58,8 @@ export const CodeOptimizer = {
     processed = this.removeLicenseHeaders(processed);
     processed = this.redactSecrets(processed);
 
-    if (
-      TREE_SITTER_SUPPORTED_EXTENSIONS.includes(ext) ||
-      [".cts", ".js", ".jsx", ".mts", ".ts", ".tsx"].includes(ext)
-    ) {
+    // Every extension listed here already comes from `TREE_SITTER_SUPPORTED_EXTENSIONS`.
+    if (TREE_SITTER_SUPPORTED_EXTENSIONS.includes(ext)) {
       processed = await this.skeletonizePolyglot(processed, fileName);
     } else {
       processed = processed.length > 5000 ? skeletonizeCode(processed).slice(0, 5000) : processed;

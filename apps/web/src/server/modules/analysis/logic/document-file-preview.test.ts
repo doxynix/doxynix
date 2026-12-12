@@ -173,6 +173,39 @@ describe("runDocumentFilePreview", () => {
     expect(result.summary).toMatch(/lock|build metadata/i);
   });
 
+  // breaks when: analysisId/commitSha are dropped from the result, so a preview cannot be traced
+  // back to the analysis it came from.
+  it("carries the analysis reference on a model-produced preview", async () => {
+    const result = await runDocumentFilePreview(USER_ID, {
+      ...FILE_ACTION,
+      analysisId: "analysis-1",
+      commitSha: "a".repeat(40),
+    });
+
+    expect(result.analysisId).toBe("analysis-1");
+    expect(result.commitSha).toBe("a".repeat(40));
+  });
+
+  it("carries the analysis reference on a fallback preview", async () => {
+    const result = await runDocumentFilePreview(USER_ID, {
+      ...FILE_ACTION,
+      analysisId: "analysis-1",
+      commitSha: "a".repeat(40),
+      content: "\n \t ",
+    });
+
+    expect(callWithFallback).not.toHaveBeenCalled();
+    expect(result.analysisId).toBe("analysis-1");
+    expect(result.commitSha).toBe("a".repeat(40));
+  });
+
+  it("reports no analysis reference when the input has none", async () => {
+    const result = await runDocumentFilePreview(USER_ID, FILE_ACTION);
+
+    expect(result.analysisId).toBeUndefined();
+    expect(result.commitSha).toBeUndefined();
+  });
+
   it("returns a fallback for an env file without calling the model", async () => {
     const result = await runDocumentFilePreview(USER_ID, {
       ...FILE_ACTION,
