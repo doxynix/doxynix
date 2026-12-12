@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { sanitizeUiMessageTextParts, stripModelControlTokens } from "./control-token-sanitizer";
+import {
+  isUiMessageOverBudget,
+  sanitizeUiMessageTextParts,
+  stripModelControlTokens,
+} from "./control-token-sanitizer";
 
 describe("stripModelControlTokens", () => {
   it("removes known channel and think tokens", () => {
@@ -173,5 +177,14 @@ describe("sanitizeUiMessageTextParts", () => {
     const [sanitized] = sanitizeUiMessageTextParts(messages);
 
     expect(JSON.stringify(sanitized)).toContain("<|think|>deep");
+  });
+});
+
+describe("isUiMessageOverBudget", () => {
+  it("flags a message above the serialized budget and accepts a normal one", () => {
+    // breaks when: the route budget is dropped or raised past the quadratic risk it covers
+    expect(isUiMessageOverBudget({ parts: [{ text: "x".repeat(16_000) }] })).toBe(true);
+    expect(isUiMessageOverBudget({ parts: [{ text: "hello" }] })).toBe(false);
+    expect(isUiMessageOverBudget(null)).toBe(false);
   });
 });

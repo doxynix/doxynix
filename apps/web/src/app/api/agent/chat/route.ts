@@ -17,7 +17,10 @@ import { TOOL_APPROVAL_SECRET } from "@/shared/config/env.server";
 import { REALTIME_CONFIG } from "@/shared/config/realtime";
 
 import { getActiveModels } from "@/server/core/ai/ai-constants";
-import { sanitizeUiMessageTextParts } from "@/server/core/ai/control-token-sanitizer";
+import {
+  isUiMessageOverBudget,
+  sanitizeUiMessageTextParts,
+} from "@/server/core/ai/control-token-sanitizer";
 import { google } from "@/server/core/ai/google";
 import { AppError } from "@/server/core/api-error";
 import { appLogger } from "@/server/core/app-logger";
@@ -51,7 +54,7 @@ const AgentChatBodySchema = z.object({
     z.object({ name: z.optional(z.string()), owner: z.optional(z.string()) }),
   ),
   currentRepoId: z.optional(z.string()),
-  messages: z.array(z.unknown()),
+  messages: z.array(z.unknown()).check(z.minLength(1), z.maxLength(50)),
   sessionId: z.optional(z.string()),
 });
 
@@ -69,7 +72,14 @@ async function handler(req: Request) {
   const { currentRepo, currentRepoId, sessionId } = parsedBody.data;
   // The transport serialises UI messages; the array shape is checked, the element shape is the SDK's.
   const messages = parsedBody.data.messages as UIMessage[];
-  const safeMessages = sanitizeUiMessageTextParts(messages);
+
+  if (messages.some(isUiMessageOverBudget)) {
+    throw new AppError({
+      code: "BAD_REQUEST",
+      messageCode: MessageCode.REQUEST_BODY_INVALID,
+      publicMessage: "Invalid request body",
+    });
+  }
 
   const activeModels = await getActiveModels();
   const agentModelId = activeModels.AGENT[0];
@@ -107,6 +117,9 @@ async function handler(req: Request) {
   if (requestStore != null) {
     requestStore.workspaceId = workspace.id;
   }
+
+  // Stripping is quadratic on crafted splice chains, so it waits until the caller is identified.
+  const safeMessages = sanitizeUiMessageTextParts(messages);
 
   // The agent spends the same AI budget as analyses: a suspended or exhausted workspace must not
   // reach the model at all. The reservation happens together with this check, just before the

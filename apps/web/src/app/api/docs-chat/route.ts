@@ -11,7 +11,10 @@ import {
 import { docsSource } from "@/shared/lib/docs-source";
 
 import { getActiveModels } from "@/server/core/ai/ai-constants";
-import { sanitizeUiMessageTextParts } from "@/server/core/ai/control-token-sanitizer";
+import {
+  isUiMessageOverBudget,
+  sanitizeUiMessageTextParts,
+} from "@/server/core/ai/control-token-sanitizer";
 import { buildDocsChatSystemPrompt } from "@/server/core/ai/docs-chat.prompt";
 import { docsChatTools } from "@/server/core/ai/docs-chat.tool";
 import { google } from "@/server/core/ai/google";
@@ -90,17 +93,6 @@ async function handler(req: Request) {
     });
   }
 
-  const safeMessages = sanitizeUiMessageTextParts(messages);
-  const question = readQuestion(safeMessages);
-
-  if (question.trim().length === 0 || question.length > MAX_QUESTION_LENGTH) {
-    throw new AppError({
-      code: "BAD_REQUEST",
-      messageCode: MessageCode.REQUEST_INVALID,
-      publicMessage: "Invalid question",
-    });
-  }
-
   const ip = getIp(req);
 
   try {
@@ -128,6 +120,26 @@ async function handler(req: Request) {
       messageCode: MessageCode.AGENT_UNAVAILABLE,
       publicMessage: "The assistant is temporarily unavailable.",
       unexpected: true,
+    });
+  }
+
+  if (messages.some(isUiMessageOverBudget)) {
+    throw new AppError({
+      code: "BAD_REQUEST",
+      messageCode: MessageCode.REQUEST_INVALID,
+      publicMessage: "Invalid messages",
+    });
+  }
+
+  // Stripping is quadratic on crafted splice chains, so it waits until the caller is rate-limited.
+  const safeMessages = sanitizeUiMessageTextParts(messages);
+  const question = readQuestion(safeMessages);
+
+  if (question.trim().length === 0 || question.length > MAX_QUESTION_LENGTH) {
+    throw new AppError({
+      code: "BAD_REQUEST",
+      messageCode: MessageCode.REQUEST_INVALID,
+      publicMessage: "Invalid question",
     });
   }
 

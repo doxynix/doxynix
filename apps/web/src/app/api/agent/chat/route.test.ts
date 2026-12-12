@@ -2,6 +2,7 @@ import { ApiKeyScope } from "@doxynix/shared";
 import { Prisma } from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import type * as ControlTokenSanitizer from "@/server/core/ai/control-token-sanitizer";
 import { buildRequestStore, requestContext } from "@/server/utils/request-context";
 
 type StreamTextOptions = {
@@ -48,6 +49,7 @@ const mocks = vi.hoisted(() => ({
   reserveUsage: vi.fn(),
   resolveRequestUserId: vi.fn(),
   resolveWorkspace: vi.fn(),
+  sanitizeMessages: vi.fn(),
   settleUsage: vi.fn(),
   streamText: vi.fn((_options: StreamTextOptions) => ({ stream: {} })),
   toUIMessageStream: vi.fn(),
@@ -87,6 +89,17 @@ vi.mock("ai", () => ({
 }));
 
 vi.mock("@/server/core/ai/ai-constants", () => ({ getActiveModels: mocks.getActiveModels }));
+vi.mock("@/server/core/ai/control-token-sanitizer", async (importOriginal) => {
+  const actual = await importOriginal<typeof ControlTokenSanitizer>();
+
+  return {
+    ...actual,
+    sanitizeUiMessageTextParts: <T extends { parts?: unknown }>(messages: T[]) => {
+      mocks.sanitizeMessages(messages);
+      return actual.sanitizeUiMessageTextParts(messages);
+    },
+  };
+});
 vi.mock("@/server/core/ai/google", () => ({ google: mocks.google }));
 vi.mock("@/server/core/app-logger", () => ({ appLogger: mocks.appLogger }));
 vi.mock("@/server/core/auth/resolve-session", () => ({
@@ -213,6 +226,22 @@ describe("POST /api/agent/chat auth and quota gates", () => {
     expect(mocks.resolveRequestUserId).toHaveBeenCalledWith(expect.any(Headers), ApiKeyScope.CLI);
     expect(mocks.streamText).not.toHaveBeenCalled();
     expect(mocks.reserveUsage).not.toHaveBeenCalled();
+  });
+
+  it("answers 401 for an unauthenticated hostile history without converting it", async () => {
+    // breaks when: sanitization moves back ahead of authentication, so anonymous input pays the cost
+    mocks.resolveRequestUserId.mockResolvedValue(null);
+    const hostile = Array.from({ length: 40 }, (_, index) => ({
+      id: `msg-${index}`,
+      parts: [{ text: `${"<".repeat(500)}${"|think|>".repeat(500)}`, type: "text" }],
+      role: "user",
+    }));
+
+    const { response } = await runChat({ messages: hostile, sessionId: SESSION_ID });
+
+    expect(response.status).toBe(401);
+    expect(mocks.convertToModelMessages).not.toHaveBeenCalled();
+    expect(mocks.sanitizeMessages).not.toHaveBeenCalled();
   });
 
   it("fails closed at 500 with a bounded JSON body when no AGENT model is configured", async () => {
@@ -342,6 +371,7 @@ describe("POST /api/agent/chat request wiring", () => {
 
     await runChat({ messages: tainted, sessionId: SESSION_ID });
 
+    expect(mocks.sanitizeMessages).toHaveBeenCalledTimes(1);
     expect(mocks.convertToModelMessages).toHaveBeenCalledWith([
       { id: "msg-1", parts: [{ text: "explain this", type: "reasoning" }], role: "assistant" },
       { id: "msg-2", parts: [{ text: "hi", type: "text" }], role: "user" },
@@ -785,6 +815,33 @@ describe("request body validation", () => {
     const response = await POST(makeRequest({ messages: [null] }));
 
     expect(response.status).toBe(401);
+    expect(mocks.convertToModelMessages).not.toHaveBeenCalled();
+  });
+
+  // breaks when: the schema accepts an unbounded message count, so the sanitizer can be forced to
+  // walk an array far larger than a chat turn ever needs.
+  it("rejects more than 50 messages", async () => {
+    const response = await POST(
+      makeRequest({ messages: Array.from({ length: 51 }, () => messages[0]) }),
+    );
+
+    expect(response.status).toBe(400);
+    expect(mocks.sanitizeMessages).not.toHaveBeenCalled();
+    expect(mocks.convertToModelMessages).not.toHaveBeenCalled();
+  });
+
+  // breaks when: an oversized message reaches the quadratic strip loop.
+  it("rejects a message over the per-message budget", async () => {
+    const response = await POST(
+      makeRequest({
+        messages: [
+          { id: "big", parts: [{ text: "x".repeat(16_001), type: "text" }], role: "user" },
+        ],
+      }),
+    );
+
+    expect(response.status).toBe(400);
+    expect(mocks.sanitizeMessages).not.toHaveBeenCalled();
     expect(mocks.convertToModelMessages).not.toHaveBeenCalled();
   });
 });

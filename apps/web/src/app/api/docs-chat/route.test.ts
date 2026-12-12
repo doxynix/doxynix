@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import type * as ControlTokenSanitizer from "@/server/core/ai/control-token-sanitizer";
+
 type StreamTextOptions = {
   abortSignal: AbortSignal;
   instructions: string;
@@ -42,6 +44,7 @@ const mocks = vi.hoisted(() => {
     getPages: vi.fn(),
     google: vi.fn(),
     modelStream,
+    sanitizeMessages: vi.fn(),
     streamText: vi.fn(),
     toUIMessageStream: vi.fn(),
   };
@@ -55,6 +58,17 @@ vi.mock("ai", async (importOriginal) => ({
 }));
 
 vi.mock("@/server/core/ai/ai-constants", () => ({ getActiveModels: mocks.getActiveModels }));
+vi.mock("@/server/core/ai/control-token-sanitizer", async (importOriginal) => {
+  const actual = await importOriginal<typeof ControlTokenSanitizer>();
+
+  return {
+    ...actual,
+    sanitizeUiMessageTextParts: <T extends { parts?: unknown }>(messages: T[]) => {
+      mocks.sanitizeMessages(messages);
+      return actual.sanitizeUiMessageTextParts(messages);
+    },
+  };
+});
 vi.mock("@/server/core/ai/docs-chat.tool", () => ({ docsChatTools: mocks.docsChatTools }));
 vi.mock("@/server/core/ai/google", () => ({ google: mocks.google }));
 vi.mock("@/server/core/app-logger", () => ({ appLogger: mocks.appLogger }));
@@ -263,6 +277,9 @@ describe("POST /api/docs-chat", () => {
       await expect(res.json()).resolves.toMatchObject({
         error: { code: "BAD_REQUEST", message: "Invalid question" },
       });
+      // The limiter spends its token on the raw request before any sanitizing work happens.
+      expect(mocks.docsChatLimit).toHaveBeenCalled();
+      expect(mocks.sanitizeMessages).toHaveBeenCalledTimes(1);
       expect(mocks.convertToModelMessages).not.toHaveBeenCalled();
     });
 
@@ -299,6 +316,19 @@ describe("POST /api/docs-chat", () => {
       });
       expect(mocks.streamText).not.toHaveBeenCalled();
     });
+
+    it("answers 400 for a message over the per-message budget after the limiter", async () => {
+      // breaks when: an oversized message reaches the quadratic strip loop
+      const res = await requestWith({ messages: userSaid("x".repeat(16_001)) });
+
+      expect(res.status).toBe(400);
+      await expect(res.json()).resolves.toMatchObject({
+        error: { code: "BAD_REQUEST", message: "Invalid messages" },
+      });
+      expect(mocks.docsChatLimit).toHaveBeenCalled();
+      expect(mocks.sanitizeMessages).not.toHaveBeenCalled();
+      expect(mocks.convertToModelMessages).not.toHaveBeenCalled();
+    });
   });
 
   describe("rate limit", () => {
@@ -327,6 +357,9 @@ describe("POST /api/docs-chat", () => {
         },
       });
       expect(mocks.streamText).not.toHaveBeenCalled();
+      // The limiter decides before the history is sanitized or converted.
+      expect(mocks.sanitizeMessages).not.toHaveBeenCalled();
+      expect(mocks.convertToModelMessages).not.toHaveBeenCalled();
       expect(mocks.getActiveModels).not.toHaveBeenCalled();
     });
 
