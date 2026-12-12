@@ -882,4 +882,44 @@ describe("request body validation", () => {
     expect(mocks.sanitizeMessages).toHaveBeenCalledWith([attachment]);
     expect(mocks.processMessageParts).toHaveBeenCalledWith(attachment.parts);
   });
+
+  // breaks when: an unbounded concurrent upload runs before the attachment count is checked.
+  it("rejects more than five attachments before uploading any part", async () => {
+    const attachment = {
+      id: "msg-1",
+      parts: Array.from({ length: 6 }, () => ({
+        filename: "shot.png",
+        mediaType: "image/png",
+        type: "file",
+        url: "data:image/png;base64,AAAA",
+      })),
+      role: "user",
+    };
+
+    const { response } = await runChat({ messages: [attachment], sessionId: SESSION_ID });
+
+    expect(response.status).toBe(400);
+    expect(mocks.sanitizeMessages).not.toHaveBeenCalled();
+    expect(mocks.processMessageParts).not.toHaveBeenCalled();
+  });
+
+  // breaks when: attachment payloads are only counted per file, not across the message.
+  it("rejects an attachment aggregate over 10 MB before uploading any part", async () => {
+    const sixMb = `data:image/png;base64,${"A".repeat(6 * 1024 * 1024)}`;
+    const fiveMb = `data:image/png;base64,${"A".repeat(5 * 1024 * 1024)}`;
+    const attachment = {
+      id: "msg-1",
+      parts: [
+        { filename: "a.png", mediaType: "image/png", type: "file", url: sixMb },
+        { filename: "b.png", mediaType: "image/png", type: "file", url: fiveMb },
+      ],
+      role: "user",
+    };
+
+    const { response } = await runChat({ messages: [attachment], sessionId: SESSION_ID });
+
+    expect(response.status).toBe(400);
+    expect(mocks.sanitizeMessages).not.toHaveBeenCalled();
+    expect(mocks.processMessageParts).not.toHaveBeenCalled();
+  });
 });

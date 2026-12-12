@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  isUiMessageOverAttachmentBudget,
   isUiMessageOverBudget,
   sanitizeUiMessageTextParts,
   stripModelControlTokens,
@@ -226,5 +227,64 @@ describe("isUiMessageOverBudget", () => {
     expect(isUiMessageOverBudget({ parts: [{ text: "x".repeat(16_001) }], type: "file" })).toBe(
       true,
     );
+  });
+});
+
+describe("isUiMessageOverAttachmentBudget", () => {
+  const filePart = (url = "data:image/png;base64,AAAA") => ({ type: "file", url });
+
+  it("rejects a message with more than five attachments", () => {
+    // breaks when: `processMessageParts` is handed an unbounded concurrent part array
+    expect(
+      isUiMessageOverAttachmentBudget({ parts: Array.from({ length: 6 }, () => filePart()) }),
+    ).toBe(true);
+    expect(
+      isUiMessageOverAttachmentBudget({ parts: Array.from({ length: 5 }, () => filePart()) }),
+    ).toBe(false);
+  });
+
+  it("rejects an aggregate payload over 10 MB", () => {
+    // breaks when: only the count is capped and a message can upload oversized payloads
+    const sixMb = `data:image/png;base64,${"A".repeat(6 * 1024 * 1024)}`;
+    const fiveMb = `data:image/png;base64,${"A".repeat(5 * 1024 * 1024)}`;
+
+    expect(isUiMessageOverAttachmentBudget({ parts: [filePart(sixMb), filePart(fiveMb)] })).toBe(
+      true,
+    );
+    expect(isUiMessageOverAttachmentBudget({ parts: [filePart(sixMb), filePart("data:x")] })).toBe(
+      false,
+    );
+  });
+
+  it("counts a data payload alongside the url", () => {
+    // breaks when: the aggregate only measures `url`, so a base64 `data` field escapes the cap
+    const message = {
+      parts: [
+        {
+          data: "A".repeat(10 * 1024 * 1024 + 1),
+          type: "file",
+          url: "https://example.com/shot.png",
+        },
+      ],
+    };
+
+    expect(isUiMessageOverAttachmentBudget(message)).toBe(true);
+  });
+
+  it("accepts a single 9 MB data URL", () => {
+    // breaks when: the aggregate cap drops below the per-file limit it mirrors
+    const nineMb = `data:image/png;base64,${"A".repeat(9 * 1024 * 1024)}`;
+
+    expect(isUiMessageOverAttachmentBudget({ parts: [filePart(nineMb)] })).toBe(false);
+  });
+
+  it("still guards a message whose own type is `file`", () => {
+    // breaks when: the guard trusts the message-level type and skips its parts
+    const message = {
+      parts: Array.from({ length: 6 }, () => filePart()),
+      type: "file",
+    };
+
+    expect(isUiMessageOverAttachmentBudget(message)).toBe(true);
   });
 });

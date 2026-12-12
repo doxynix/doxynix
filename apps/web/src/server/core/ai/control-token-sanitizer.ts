@@ -8,10 +8,18 @@ const MAX_SANITIZE_DEPTH = 16;
 // The strip loop is quadratic on crafted splice chains, so routes reject a message whose prompt text
 // is over this size before sanitizing it instead of paying that cost.
 const MAX_PROMPT_TEXT_CHARS = 16_000;
+// One message can upload every attachment concurrently, so bound the count and the aggregate payload;
+// the char cap matches the 10 MB per-file limit in `agent-storage.ts`.
+const MAX_ATTACHMENT_PARTS = 5;
+const MAX_ATTACHMENT_CHARS = 10 * 1024 * 1024;
 
 // Attachments carry data URLs up to 10 MB (`agent-storage.ts`). They are forwarded untouched rather
-// than read as instructions, so neither the budget walk nor the strip loop opens a file payload.
-function isFilePart(value: object): boolean {
+// than read as instructions, so neither the prompt-text walk nor the strip loop opens a payload.
+function isFilePart(value: unknown): value is object {
+  if (value == null || typeof value !== "object") {
+    return false;
+  }
+
   return (value as { type?: unknown }).type === "file";
 }
 
@@ -58,6 +66,46 @@ export function isUiMessageOverBudget(message: unknown): boolean {
   }
 
   return promptTextChars(parts, 0) > MAX_PROMPT_TEXT_CHARS;
+}
+
+function attachmentChars(part: object): number {
+  const { data, url } = part as { data?: unknown; url?: unknown };
+  const fromUrl = typeof url === "string" ? url.length : 0;
+  const fromData = typeof data === "string" ? data.length : 0;
+
+  return fromUrl + fromData;
+}
+
+export function isUiMessageOverAttachmentBudget(message: unknown): boolean {
+  const candidate: unknown = message;
+
+  if (candidate == null || typeof candidate !== "object") {
+    return false;
+  }
+
+  const { parts } = candidate as UiMessageLike;
+
+  if (!Array.isArray(parts)) {
+    return false;
+  }
+
+  let count = 0;
+  let chars = 0;
+
+  for (const part of parts) {
+    if (!isFilePart(part)) {
+      continue;
+    }
+
+    count += 1;
+    chars += attachmentChars(part);
+
+    if (count > MAX_ATTACHMENT_PARTS || chars > MAX_ATTACHMENT_CHARS) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 // Repeat until stable: every changing pass drops at least one character, so the input length bounds

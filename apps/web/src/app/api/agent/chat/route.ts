@@ -18,6 +18,7 @@ import { REALTIME_CONFIG } from "@/shared/config/realtime";
 
 import { getActiveModels } from "@/server/core/ai/ai-constants";
 import {
+  isUiMessageOverAttachmentBudget,
   isUiMessageOverBudget,
   sanitizeUiMessageTextParts,
 } from "@/server/core/ai/control-token-sanitizer";
@@ -73,7 +74,13 @@ async function handler(req: Request) {
   // The transport serialises UI messages; the array shape is checked, the element shape is the SDK's.
   const messages = parsedBody.data.messages as UIMessage[];
 
-  if (messages.some(isUiMessageOverBudget)) {
+  // Prompt text feeds the quadratic strip loop and every attachment uploads concurrently, so both are
+  // rejected before that work happens.
+  const overBudget = messages.some(
+    (message) => isUiMessageOverBudget(message) || isUiMessageOverAttachmentBudget(message),
+  );
+
+  if (overBudget) {
     throw new AppError({
       code: "BAD_REQUEST",
       messageCode: MessageCode.REQUEST_BODY_INVALID,

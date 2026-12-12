@@ -353,6 +353,30 @@ describe("POST /api/docs-chat", () => {
       expect(res.status).toBe(200);
       expect(mocks.sanitizeMessages).toHaveBeenCalledTimes(1);
     });
+
+    it("rejects more than five attachments after the limiter", async () => {
+      // breaks when: an unbounded concurrent upload runs before the attachment count is checked
+      const messages = [
+        {
+          parts: Array.from({ length: 6 }, () => ({
+            filename: "shot.png",
+            mediaType: "image/png",
+            type: "file",
+            url: "data:image/png;base64,AAAA",
+          })),
+          role: "user",
+        },
+      ];
+
+      const res = await requestWith({ messages });
+
+      expect(res.status).toBe(400);
+      await expect(res.json()).resolves.toMatchObject({
+        error: { code: "BAD_REQUEST", message: "Invalid messages" },
+      });
+      expect(mocks.docsChatLimit).toHaveBeenCalled();
+      expect(mocks.sanitizeMessages).not.toHaveBeenCalled();
+    });
   });
 
   describe("rate limit", () => {

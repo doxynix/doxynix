@@ -12,6 +12,7 @@ import { docsSource } from "@/shared/lib/docs-source";
 
 import { getActiveModels } from "@/server/core/ai/ai-constants";
 import {
+  isUiMessageOverAttachmentBudget,
   isUiMessageOverBudget,
   sanitizeUiMessageTextParts,
 } from "@/server/core/ai/control-token-sanitizer";
@@ -123,7 +124,11 @@ async function handler(req: Request) {
     });
   }
 
-  if (messages.some(isUiMessageOverBudget)) {
+  const overBudget = messages.some(
+    (message) => isUiMessageOverBudget(message) || isUiMessageOverAttachmentBudget(message),
+  );
+
+  if (overBudget) {
     throw new AppError({
       code: "BAD_REQUEST",
       messageCode: MessageCode.REQUEST_INVALID,
