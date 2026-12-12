@@ -8,8 +8,7 @@ const { apiMock } = vi.hoisted(() => ({
 
 vi.mock("@/server/core/trpc/server", () => ({ api: apiMock }));
 
-import { getAdminAgentTools } from "./admin.tools";
-import { getAgentTools, MUTATION_TOOLS } from "./agent.tools";
+import { APPROVAL_TOOLS, getAgentTools, MUTATION_TOOLS } from "./agent.tools";
 
 const KEY_ID = "0195a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b";
 const FIX_ID = "0195a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5c";
@@ -87,14 +86,37 @@ describe("default agent tool registry", () => {
 });
 
 describe("MUTATION_TOOLS", () => {
-  it("names only tools that exist in the registry", () => {
-    // Key tools are still listed until the S3 mutation/approval split moves them out.
-    const registry = new Set([
-      ...Object.keys(getAgentTools()),
-      ...Object.keys(getAdminAgentTools()),
-    ]);
+  it("names only tools that exist in the default registry", () => {
+    const registry = new Set(Object.keys(getAgentTools()));
 
     expect(MUTATION_TOOLS.filter((name) => !registry.has(name))).toEqual([]);
+  });
+
+  it("withholds every non-read tool and leaves only the read tools exposed", () => {
+    // breaks when: a write tool is added to getAgentTools() without being withheld from MCP.
+    const exposed = Object.keys(getAgentTools())
+      .filter((name) => !(MUTATION_TOOLS as readonly string[]).includes(name))
+      .sort();
+
+    expect(exposed).toEqual(
+      [
+        "getAnalysisComments",
+        "getBranches",
+        "getFileActionResult",
+        "getFileContent",
+        "getGeneratedFixDetails",
+        "getLatestAnalysis",
+        "getNotificationStats",
+        "getRepoAnalytics",
+        "getRepoFiles",
+        "getStagedFiles",
+        "listNotifications",
+        "listRepositories",
+        "listUnimportedGithubRepos",
+        "readRepositoryDoc",
+        "searchWorkspace",
+      ].sort(),
+    );
   });
 
   it("keeps read-only tools callable in MCP", () => {
@@ -106,6 +128,42 @@ describe("MUTATION_TOOLS", () => {
       "readRepositoryDoc",
     ]) {
       expect(MUTATION_TOOLS).not.toContain(name);
+    }
+  });
+});
+
+describe("APPROVAL_TOOLS", () => {
+  it("covers every high-risk tool with approval", () => {
+    for (const name of [
+      "createFix",
+      "stageFile",
+      "applyFix",
+      "openPullRequest",
+      "triggerRepositoryAnalysis",
+      "deleteRepository",
+    ]) {
+      expect(APPROVAL_TOOLS).toContain(name);
+      expect(MUTATION_TOOLS).toContain(name);
+    }
+  });
+
+  it("does not require a modal for low-risk writes", () => {
+    for (const name of [
+      "clearStaging",
+      "unstageFile",
+      "markNotificationAsRead",
+      "markAllNotificationsAsRead",
+      "updateUserProfile",
+    ]) {
+      expect(APPROVAL_TOOLS).not.toContain(name);
+      expect(MUTATION_TOOLS).toContain(name);
+    }
+  });
+
+  it("never names a tool outside the mutation set", () => {
+    // breaks when: approval is requested for a tool that does not mutate anything.
+    for (const name of APPROVAL_TOOLS) {
+      expect(MUTATION_TOOLS).toContain(name);
     }
   });
 });

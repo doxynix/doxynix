@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import * as z from "zod";
 
+import { getAdminAgentTools } from "@/server/modules/agent/admin.tools";
 import { getAgentTools, MUTATION_TOOLS } from "@/server/modules/agent/agent.tools";
 
 import { filterAndPrepareTools } from "./mcp-utils";
@@ -46,5 +47,18 @@ describe("filterAndPrepareTools", () => {
     for (const name of ["createApiKey", "listApiKeys", "revokeApiKey", "updateApiKey"]) {
       expect(names).not.toContain(name);
     }
+  });
+
+  // Wiring the admin registry into MCP must stay safe: key management is withheld by name, not only
+  // because it is absent from getAgentTools().
+  it("withholds every admin key tool if the admin registry is wired into mcp", () => {
+    const adminTools = Object.fromEntries(
+      Object.keys(getAdminAgentTools()).map((name) => [
+        name,
+        { execute: () => {}, inputSchema: z.object({}) },
+      ]),
+    );
+
+    expect(filterAndPrepareTools(adminTools)).toEqual([]);
   });
 });

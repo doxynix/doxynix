@@ -14,6 +14,18 @@ export type RawTool = {
 const isFunction = (value: unknown): value is (...args: unknown[]) => unknown =>
   typeof value === "function";
 
+// Key management stays out of MCP even if the admin registry is ever wired in: an MCP-scoped key
+// must not mint or rewrite a FULL-scoped key and reach the CLI surface through it.
+const KEY_MANAGEMENT_TOOLS: ReadonlySet<string> = new Set([
+  "createApiKey",
+  "listApiKeys",
+  "revokeApiKey",
+  "updateApiKey",
+]);
+
+const isWithheldFromMcp = (name: string): boolean =>
+  (MUTATION_TOOLS as readonly string[]).includes(name) || KEY_MANAGEMENT_TOOLS.has(name);
+
 // The MCP registry wants a literal and has no chat context; every getAgentTools() tool passes one, so the factory branch is a guard.
 const resolveDescription = (description: Tool["description"]): string =>
   typeof description === "string" ? description : "";
@@ -31,8 +43,8 @@ export function filterAndPrepareTools(agentTools: Record<string, RawTool>) {
       continue;
     }
 
-    if ((MUTATION_TOOLS as readonly string[]).includes(name)) {
-      appLogger.debug({ msg: "Skipping mutation tool in MCP registration", tool: name });
+    if (isWithheldFromMcp(name)) {
+      appLogger.debug({ msg: "Skipping withheld tool in MCP registration", tool: name });
       continue;
     }
 

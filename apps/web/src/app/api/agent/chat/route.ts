@@ -36,7 +36,7 @@ import {
   AGENT_SYSTEM_PROMPT,
   GENERATE_CHAT_TITLE_PROMPT,
 } from "@/server/modules/agent/agent.prompts";
-import { getAgentTools, MUTATION_TOOLS } from "@/server/modules/agent/agent.tools";
+import { APPROVAL_TOOLS, getAgentTools } from "@/server/modules/agent/agent.tools";
 import { processMessageParts } from "@/server/modules/agent/agent-storage";
 import { requestContext } from "@/server/utils/request-context";
 import { withApiHandler } from "@/server/utils/with-api-handler";
@@ -301,8 +301,8 @@ async function handler(req: Request) {
     stopWhen: isStepCount(10),
     timeout: { chunkMs: 20_000, stepMs: 55_000, toolMs: 40_000 },
     toolApproval: Object.fromEntries(
-      MUTATION_TOOLS.map((name) => [name, "user-approval"] as const),
-    ) as Record<(typeof MUTATION_TOOLS)[number], "user-approval">,
+      APPROVAL_TOOLS.map((name) => [name, "user-approval"] as const),
+    ) as Record<(typeof APPROVAL_TOOLS)[number], "user-approval">,
     tools: getAgentTools(resolvedRepoId),
   });
 

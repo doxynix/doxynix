@@ -123,8 +123,8 @@ vi.mock("@/server/modules/agent/agent-storage", () => ({
   processMessageParts: mocks.processMessageParts,
 }));
 vi.mock("@/server/modules/agent/agent.tools", () => ({
+  APPROVAL_TOOLS: ["applyFix", "openPullRequest"],
   getAgentTools: mocks.getAgentTools,
-  MUTATION_TOOLS: ["applyFix", "openPullRequest"],
 }));
 
 import { POST } from "./route";
@@ -348,7 +348,7 @@ describe("POST /api/agent/chat request wiring", () => {
     expect(options.instructions).not.toContain("GLOBAL DASHBOARD");
     expect(mocks.isStepCount).toHaveBeenCalledWith(10);
     expect(mocks.getAgentTools).toHaveBeenCalledWith(REPO_ID);
-    // Mutating tools require an explicit user approval before they run.
+    // High-risk tools require an explicit user approval before they run.
     expect(options.toolApproval).toEqual({
       applyFix: "user-approval",
       openPullRequest: "user-approval",
