@@ -105,6 +105,7 @@ describe("stagingService cache delegation", () => {
       success: true,
     });
 
+    expect(mocks.assertRepoAccess).toHaveBeenCalledWith(DB, WORKSPACE_ID, REPO_ID);
     expect(mocks.clear).toHaveBeenCalledWith(USER_ID, REPO_ID);
   });
 
@@ -123,6 +124,7 @@ describe("stagingService cache delegation", () => {
       ),
     ).resolves.toStrictEqual({ stagedCount: 4, success: true });
 
+    expect(mocks.assertRepoAccess).toHaveBeenCalledWith(DB, WORKSPACE_ID, REPO_ID);
     expect(mocks.addFiles).toHaveBeenCalledWith(USER_ID, REPO_ID, {
       "src/a.ts": "export const a = 1;",
     });
@@ -138,6 +140,7 @@ describe("stagingService cache delegation", () => {
       success: true,
     });
 
+    expect(mocks.assertRepoAccess).toHaveBeenCalledWith(DB, WORKSPACE_ID, REPO_ID);
     expect(mocks.removeFile).toHaveBeenCalledWith(USER_ID, REPO_ID, "src/a.ts");
   });
 

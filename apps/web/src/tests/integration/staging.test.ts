@@ -177,16 +177,11 @@ describe("stagingService stageFile", () => {
       stagingService.getStagedFiles(owner.db, owner.workspace.id, owner.user.id, repo.id),
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
 
-    expect(
-      sorted(
-        await stagingService.getStagedFiles(
-          outsider.db,
-          outsider.workspace.id,
-          outsider.user.id,
-          repo.id,
-        ),
-      ),
-    ).toEqual([]);
+    // The denied calls target the owner's own hash for the foreign repo id, so that key must not
+    // remain behind. The in-memory Redis stub has no EXISTS, so TTL -2 (key absent) is the check.
+    await expect(
+      redisClient.ttl(REDIS_CONFIG.keys.prStaging(owner.user.id, repo.id)),
+    ).resolves.toBe(-2);
     expect(mocks.publish).not.toHaveBeenCalled();
   });
 });
