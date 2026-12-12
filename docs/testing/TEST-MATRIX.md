@@ -184,7 +184,7 @@ Generated 2026-12-12 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/modules/analysis/ai/architect-stage.test.ts` | `apps/web/src/server/modules/analysis/ai/architect-stage.ts` | 9 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/ai/llm-limiter.test.ts` | `apps/web/src/server/modules/analysis/ai/llm-limiter.ts` | 28 | 94.9% | 86.7% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/ai/mapper-stage.test.ts` | `apps/web/src/server/modules/analysis/ai/mapper-stage.ts` | 8 | 100.0% | 100.0% | N/A (not run) | N/A
-| `apps/web/src/server/modules/analysis/ai/prompts-refactored.test.ts` | `apps/web/src/server/modules/analysis/ai/prompts-refactored.ts` | 28 | 100.0% | 100.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/ai/prompts-refactored.test.ts` | `apps/web/src/server/modules/analysis/ai/prompts-refactored.ts` | 51 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/ai/safety-context.test.ts` | `apps/web/src/server/modules/analysis/ai/safety-context.ts` | 32 | 98.6% | 97.8% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/ai/sentinel-stage.test.ts` | `apps/web/src/server/modules/analysis/ai/sentinel-stage.ts` | 9 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/ai/tokenizer.test.ts` | `apps/web/src/server/modules/analysis/ai/tokenizer.ts` | 8 | 100.0% | 100.0% | N/A (not run) | N/A
@@ -460,7 +460,7 @@ Generated 2026-12-12 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/shared/lib/hooks/use-modifier-key.test.ts` | `apps/web/src/shared/lib/hooks/use-modifier-key.ts` | 8 | 100.0% | 100.0% | 10 / 4 / 0 | 14 total
 | `apps/web/src/shared/lib/hooks/use-mounted.test.ts` | `apps/web/src/shared/lib/hooks/use-mounted.ts` | 3 | 100.0% | 100.0% | 5 / 1 / 0 | 6 total
 | `apps/web/src/shared/lib/hooks/use-panel-layout.test.ts` | `apps/web/src/shared/lib/hooks/use-panel-layout.ts` | 10 | 100.0% | 100.0% | 25 / 2 / 0 | 27 total
-| `apps/web/src/shared/lib/hooks/use-resizable.test.ts` | `apps/web/src/shared/lib/hooks/use-resizable.ts` | 39 | 97.6% | 91.1% | N/A (not run) | N/A
+| `apps/web/src/shared/lib/hooks/use-resizable.test.ts` | `apps/web/src/shared/lib/hooks/use-resizable.ts` | 49 | 97.6% | 91.1% | 140 → **165** / 28 → **8** / 6 → 1 | 174 total
 | `apps/web/src/shared/lib/hooks/use-resize-observer.test.ts` | `apps/web/src/shared/lib/hooks/use-resize-observer.ts` | 7 | 94.7% | 87.5% | N/A (not run) | N/A
 | `apps/web/src/shared/lib/hooks/use-shiki-highlight.test.ts` | `apps/web/src/shared/lib/hooks/use-shiki-highlight.ts` | 19 | 100.0% | 96.0% | 67 / 3 / 0 | 70 total
 | `apps/web/src/shared/lib/hooks/use-single-key-shortcuts.test.ts` | `apps/web/src/shared/lib/hooks/use-single-key-shortcuts.ts` | 3 | 100.0% | 100.0% | N/A (not run) | N/A

@@ -119,7 +119,10 @@ describe("ProjectPolicy", () => {
       ["src", true],
       ["app", true],
       ["backend", true],
+      ["custom", false],
       ["src/random", true],
+      // "src/apple" shares a prefix with the "app" whitelist entry but is still a generic group.
+      ["src/apple", true],
       ["x/src/random", false],
       ["src/random/extra", false],
       ["src/features", false],
@@ -143,6 +146,7 @@ describe("ProjectPolicy", () => {
       ["src/main/java/com", "main / java / com"],
       ["src/test/java", "src / test / java"],
       ["features/main/auth", "main / auth"],
+      ["/a", "a"],
       ["other", "other"],
     ])("getGroupLabel(%s) === %s", (groupId, expected) => {
       expect(ProjectPolicy.getGroupLabel(groupId)).toBe(expected);
@@ -302,6 +306,7 @@ describe("ProjectPolicy", () => {
       ["README.md", false],
       ["docs/api/guide.md", false],
       ["src/app.min.js", false],
+      ["main.ts/nested.ts", false],
     ])("isPrimaryEntrypoint(%s) === %s", (path, expected) => {
       expect(ProjectPolicy.isPrimaryEntrypoint(path)).toBe(expected);
     });
@@ -335,6 +340,8 @@ describe("ProjectPolicy", () => {
       ["server/foo/bar/index.ts", false],
       ["features/index.ts", false],
       ["packages/app/foo/index.ts", true],
+      // A directory named "index.ts" must not make its children look like a barrel.
+      ["src/features/auth/index.ts/nested.ts", false],
     ])("isLikelyBarrelFile(%s) === %s", (path, expected) => {
       expect(ProjectPolicy.isLikelyBarrelFile(path)).toBe(expected);
     });

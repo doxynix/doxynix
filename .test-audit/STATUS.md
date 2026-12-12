@@ -814,6 +814,31 @@ Decision recorded: stay on **jsdom**. A happy-dom migration was evaluated and re
 savings, high churn in the hand-stubbed observers/media/canvas/location behaviour); browser truth stays
 with Playwright, not a different unit environment.
 
+## Where we are — 2026-12-12 (prompts, policy, resize hook)
+
+Unit **493 files / 7463 tests**, integration **42 / 281**, coverage **97.64 / 96.26**, `validate` **7/7**,
+`security:semgrep` clean, ledger **309 rows**.
+
+| Subject | MSI before | MSI after | Survivors |
+| --- | ---: | ---: | ---: |
+| `ai/prompts-refactored` | 24.77% | **67.57%** | 167 → 72 |
+| `engine/core/project-policy` | 92.58% | **93.59%** | 39 → 33 |
+| `shared/lib/hooks/use-resizable` | 80.46% | **94.83%** | 28 → 8 |
+| `analysis/tasks/handle-task-error` | — | **100.00%** | 0 (15/15) |
+
+**The prompts module is the case where the naive answer is wrong.** Asserting the whole prompt verbatim would pin
+prose and break on every copy edit while catching nothing. The 95 kills are **contract fragments only**: JSON keys
+and the required output shape, XML input channels, the parsed output headings, the `<<<<<<< SEARCH` / `=======` /
+`>>>>>>> REPLACE` sequence, the `</finding>\n<finding` join separators, `NodeID[`, the `[[path]]` traceability
+notation, the line-anchored `# UNSAFE TRIGGERS` / `# SAFE TRIGGERS` headings (the old bare substring check was
+inside `"UNSAFE TRIGGERS"`, which is exactly why it survived), the English output rule and the strict-mode
+injection filter. The 70 classified are prose, grouped per template in the wave comment.
+
+**Real prompt-quality defect found, not fixed (needs a content decision):** the `security-sentinel` role blurb in
+`prompt-builder.ts` primes the model as an "Offensive Security Engineer … OWASP Top 10 … categorize findings by
+severity (High, Medium, Low)", while the sentinel's task and schema are a single `SAFE | UNSAFE` prompt-injection
+verdict. The role text is copied from the code-auditor role and contradicts the job. Changing prompt copy needs an
+eval, not a unit test, so it is recorded rather than silently rewritten.
 ## Where we are — 2026-12-12 (facts, graph, safety context)
 
 Unit **493 files / 7425 tests**, integration **42 / 281**, coverage **97.62 / 96.23**, `validate` **7/7**,
