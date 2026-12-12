@@ -329,6 +329,32 @@ describe("POST /api/agent/chat request wiring", () => {
     expect(options.onEnd).toBeTypeOf("function");
   });
 
+  it("strips model control tokens from the history before converting and persisting it", async () => {
+    // breaks when: the raw client array is forwarded to the converter or written to the database
+    const tainted = [
+      {
+        id: "msg-1",
+        parts: [{ text: "explain<|think|> this", type: "reasoning" }],
+        role: "assistant",
+      },
+      { id: "msg-2", parts: [{ text: "<<|think|>|think|>hi", type: "text" }], role: "user" },
+    ];
+
+    await runChat({ messages: tainted, sessionId: SESSION_ID });
+
+    expect(mocks.convertToModelMessages).toHaveBeenCalledWith([
+      { id: "msg-1", parts: [{ text: "explain this", type: "reasoning" }], role: "assistant" },
+      { id: "msg-2", parts: [{ text: "hi", type: "text" }], role: "user" },
+    ]);
+    expect(mocks.chatMessageCreate).toHaveBeenCalledWith({
+      data: {
+        parts: JSON.stringify([{ text: "hi", type: "text" }]),
+        role: "user",
+        sessionId: SESSION_ID,
+      },
+    });
+  });
+
   it("uses the dashboard instructions and unpinned tools when no repository matches", async () => {
     await runChat({ messages, sessionId: SESSION_ID });
     const options = streamOptions();
@@ -737,6 +763,18 @@ describe("request body validation", () => {
     const response = await POST(makeRequest({ messages: "nope" }));
 
     expect(response.status).toBe(400);
+    expect(mocks.convertToModelMessages).not.toHaveBeenCalled();
+  });
+
+  // breaks when: a client-controlled non-array `parts` reaches the sanitizer's `parts.map`.
+  it("answers 401, not 500, for a message whose parts field is not an array", async () => {
+    mocks.resolveRequestUserId.mockResolvedValue(null);
+
+    const response = await POST(
+      makeRequest({ messages: [{ id: "msg-1", parts: "x", role: "user" }] }),
+    );
+
+    expect(response.status).toBe(401);
     expect(mocks.convertToModelMessages).not.toHaveBeenCalled();
   });
 });

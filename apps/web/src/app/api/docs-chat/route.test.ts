@@ -231,6 +231,52 @@ describe("POST /api/docs-chat", () => {
       expect(res.status).toBe(200);
       expect(mocks.convertToModelMessages).toHaveBeenCalledWith(messages);
     });
+
+    it("strips model control tokens from the question and the history", async () => {
+      // breaks when: the raw client history is forwarded to the model converter
+      const messages = [
+        {
+          id: "msg-1",
+          parts: [{ text: "<|think|>How do I install<|THINK|> the CLI?", type: "text" }],
+          role: "user",
+        },
+        {
+          id: "msg-2",
+          parts: [{ text: "<|channel>thought", type: "reasoning" }],
+          role: "assistant",
+        },
+      ];
+
+      const res = await requestWith({ messages });
+
+      expect(res.status).toBe(200);
+      expect(mocks.convertToModelMessages).toHaveBeenCalledWith([
+        { id: "msg-1", parts: [{ text: "How do I install the CLI?", type: "text" }], role: "user" },
+        { id: "msg-2", parts: [{ text: "", type: "reasoning" }], role: "assistant" },
+      ]);
+    });
+
+    it("rejects a question that only exists as control tokens", async () => {
+      const res = await requestWith({ messages: userSaid("<|think|>") });
+
+      expect(res.status).toBe(400);
+      await expect(res.json()).resolves.toMatchObject({
+        error: { code: "BAD_REQUEST", message: "Invalid question" },
+      });
+      expect(mocks.convertToModelMessages).not.toHaveBeenCalled();
+    });
+
+    it("answers 400 instead of 500 when a message's parts field is not an array", async () => {
+      const res = await requestWith({
+        messages: [{ id: "msg-1", parts: "nope", role: "user" }],
+      });
+
+      expect(res.status).toBe(400);
+      await expect(res.json()).resolves.toMatchObject({
+        error: { code: "BAD_REQUEST", message: "Invalid question" },
+      });
+      expect(mocks.streamText).not.toHaveBeenCalled();
+    });
   });
 
   describe("rate limit", () => {

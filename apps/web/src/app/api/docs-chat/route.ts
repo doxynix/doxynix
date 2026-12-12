@@ -11,6 +11,7 @@ import {
 import { docsSource } from "@/shared/lib/docs-source";
 
 import { getActiveModels } from "@/server/core/ai/ai-constants";
+import { sanitizeUiMessageTextParts } from "@/server/core/ai/control-token-sanitizer";
 import { buildDocsChatSystemPrompt } from "@/server/core/ai/docs-chat.prompt";
 import { docsChatTools } from "@/server/core/ai/docs-chat.tool";
 import { google } from "@/server/core/ai/google";
@@ -38,13 +39,16 @@ type IncomingMessage = {
 
 function readQuestion(messages: IncomingMessage[]): string {
   const lastUserMessage = [...messages].reverse().find((message) => message.role === "user");
+  const parts = lastUserMessage?.parts;
 
-  return (
-    lastUserMessage?.parts
-      ?.filter((part) => part.type === "text")
-      .map((part) => part.text ?? "")
-      .join("") ?? ""
-  );
+  if (!Array.isArray(parts)) {
+    return "";
+  }
+
+  return parts
+    .filter((part) => part.type === "text")
+    .map((part) => part.text ?? "")
+    .join("");
 }
 
 async function handler(req: Request) {
@@ -70,7 +74,8 @@ async function handler(req: Request) {
     });
   }
 
-  const question = readQuestion(messages);
+  const safeMessages = sanitizeUiMessageTextParts(messages);
+  const question = readQuestion(safeMessages);
 
   if (question.trim().length === 0 || question.length > MAX_QUESTION_LENGTH) {
     throw new AppError({
@@ -132,7 +137,7 @@ async function handler(req: Request) {
     abortSignal: req.signal,
     instructions: buildDocsChatSystemPrompt(pages),
     maxOutputTokens: 900,
-    messages: await convertToModelMessages(messages as UIMessage[]),
+    messages: await convertToModelMessages(safeMessages as UIMessage[]),
     model: google(modelId),
     onError: ({ error }) => {
       appLogger.error({ error, msg: "docs_chat.stream_failed" });
