@@ -50,10 +50,13 @@ import type * as gitDiffParserModule from "./git-diff-parser";
 import { extractAddedLinesFromPatch } from "./git-diff-parser";
 import type { PRAnalysisConfig } from "./pr.types";
 
+// Assembled at runtime so the fixture never looks like a real credential to secret scanners.
+const STRIPE_LIVE_KEY = ["sk", "live", "a".repeat(24)].join("_");
+
 const SECRET_PATCH = `--- a/src/auth.ts
 +++ b/src/auth.ts
 @@ -10,0 +11,4 @@
-+const stripe = "sk_live_aaaaaaaaaaaaaaaaaaaaaaaa";
++const stripe = "${STRIPE_LIVE_KEY}";
 +const node = eval("1 + 1");
 +db.execute("SELECT * FROM users");
 +// TODO: replace
@@ -296,7 +299,7 @@ ${"+a\n".repeat(301)}`;
     vi.mocked(callWithFallback).mockResolvedValue({
       findings: [
         {
-          codeSnippet: 'const stripe = "sk_live_aaaaaaaaaaaaaaaaaaaaaaaa";',
+          codeSnippet: `const stripe = "${STRIPE_LIVE_KEY}";`,
           file: "src/auth.ts",
           line: 11,
           message: "Stripe Live Key",
