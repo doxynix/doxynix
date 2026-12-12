@@ -464,3 +464,290 @@ describe("FactCollector.collect", () => {
     expect(facts.map((fact) => fact.name)).toEqual(["Configuration-Driven Setup"]);
   });
 });
+
+describe("FactCollector manifest file-name gating", () => {
+  it("parses a manifest only for the file name its handler owns", () => {
+    const cases: Array<{ content: string; name: string; path: string }> = [
+      { content: '{"dependencies":{"hono":"^4.0.0"}}', name: "Hono", path: "tools/deps.json" },
+      {
+        content: '{"require":{"laravel/framework":"^10.0"}}',
+        name: "Laravel",
+        path: "composer.lock",
+      },
+      {
+        content:
+          "<project><dependencies><dependency><groupId>io.quarkus</groupId><artifactId>quarkus-core</artifactId></dependency></dependencies></project>",
+        name: "Quarkus",
+        path: "build.xml",
+      },
+      {
+        content:
+          '<Project><ItemGroup><PackageReference Include="Hono" Version="4.0.0" /></ItemGroup></Project>',
+        name: "Hono",
+        path: "src/Legacy.csproj.old",
+      },
+      { content: "flask\n", name: "Flask", path: "requirements-dev.txt" },
+      { content: "github.com/gin-gonic/gin v1.9.1 h1:abc\n", name: "Gin", path: "go.sum" },
+      { content: 'axum = "0.7"\n', name: "Axum", path: "deny.toml" },
+      {
+        content: "dependencies:\n  flutter:\n    sdk: flutter\n",
+        name: "Flutter",
+        path: "pubspec.lock",
+      },
+    ];
+
+    for (const { content, name, path } of cases) {
+      expect(
+        findFact(collectFiles([{ content, path }]), name),
+        `${name} from ${path}`,
+      ).toBeUndefined();
+    }
+  });
+
+  it("does not run manifest handlers for a file name none of them own", () => {
+    const facts = collectFiles([
+      { content: '{"require":{"laravel/framework":"^10.0"}}', path: "notes.json" },
+    ]);
+
+    expect(findFact(facts, "Laravel")).toBeUndefined();
+  });
+
+  it("treats only dependency lockfile names as package evidence", () => {
+    expect(
+      findFact(collectFiles([{ content: "", path: "next.config.js" }]), "Next.js"),
+    ).toBeUndefined();
+  });
+});
+
+describe("FactCollector manifest parsing boundaries", () => {
+  it("reads the composer require-dev section", () => {
+    const facts = collectFiles([
+      { content: '{"require-dev":{"laravel/framework":"^10.0"}}', path: "composer.json" },
+    ]);
+
+    expect(findFact(facts, "Laravel")?.confidence).toBe(94);
+  });
+
+  it("keeps composer sections that follow a null section", () => {
+    const facts = collectFiles([
+      {
+        content: '{"require":null,"require-dev":{"laravel/framework":"^10.0"}}',
+        path: "composer.json",
+      },
+    ]);
+
+    expect(findFact(facts, "Laravel")?.confidence).toBe(94);
+  });
+
+  it("only reads cargo assignments that start a line and use a quoted value", () => {
+    expect(
+      findFact(collectFiles([{ content: '# axum = "0.7"\n', path: "cargo.toml" }]), "Axum"),
+    ).toBeUndefined();
+    expect(
+      findFact(collectFiles([{ content: 'axum="0.7"\n', path: "cargo.toml" }]), "Axum"),
+    ).toEqual({ category: "Framework", confidence: 88, name: "Axum" });
+  });
+
+  it("ignores commented requirement lines", () => {
+    const facts = collectFiles([{ content: "# flask\nfastapi\n", path: "requirements.txt" }]);
+
+    expect(findFact(facts, "Flask")).toBeUndefined();
+    expect(findFact(facts, "FastAPI")?.confidence).toBe(88);
+  });
+
+  it("only reads go.mod module lines that start at a line boundary", () => {
+    expect(
+      findFact(
+        collectFiles([{ content: "// github.com/gin-gonic/gin v1.9.1\n", path: "go.mod" }]),
+        "Gin",
+      ),
+    ).toBeUndefined();
+    expect(
+      findFact(
+        collectFiles([{ content: "github.com/gin-gonic/gin v1.9.1\n", path: "go.mod" }]),
+        "Gin",
+      )?.confidence,
+    ).toBe(88);
+    expect(
+      findFact(
+        collectFiles([{ content: "github.com/gin-gonic/gin  v1.9.1\n", path: "go.mod" }]),
+        "Gin",
+      )?.confidence,
+    ).toBe(88);
+  });
+
+  it("collects csproj references without Include and after an empty item group", () => {
+    const partial = collectFiles([
+      {
+        content:
+          '<Project><ItemGroup><PackageReference Version="1.0.0" /><PackageReference Include="Hono" Version="4.0.0" /></ItemGroup></Project>',
+        path: "src/Partial.csproj",
+      },
+    ]);
+    expect(findFact(partial, "Hono")?.confidence).toBe(92);
+
+    const grouped = collectFiles([
+      {
+        content:
+          '<Project><ItemGroup></ItemGroup><ItemGroup><PackageReference Include="Hono" Version="4.0.0" /></ItemGroup></Project>',
+        path: "src/Grouped.csproj",
+      },
+    ]);
+    expect(findFact(grouped, "Hono")?.confidence).toBe(92);
+  });
+
+  it("collects maven coordinates when a dependency omits half of its coordinate", () => {
+    const facts = collectFiles([
+      {
+        content:
+          "<project><dependencies><dependency><groupId>io.quarkus</groupId></dependency><dependency><artifactId>spring-boot-starter-web</artifactId></dependency></dependencies></project>",
+        path: "pom.xml",
+      },
+    ]);
+
+    expect(findFact(facts, "Quarkus")?.confidence).toBe(92);
+    expect(findFact(facts, "Spring Boot")?.confidence).toBe(92);
+  });
+
+  it("reads peerDependencies and keeps package.json facts at package confidence", () => {
+    const peer = collectFiles([
+      {
+        content: JSON.stringify({ peerDependencies: { graphql: "^16.0.0" } }),
+        path: "package.json",
+      },
+    ]);
+    expect(findFact(peer, "GraphQL")?.confidence).toBe(94);
+
+    const deps = collectFiles([
+      { content: JSON.stringify({ dependencies: { hono: "^4.0.0" } }), path: "package.json" },
+    ]);
+    expect(findFact(deps, "Hono")?.confidence).toBe(95);
+  });
+});
+
+describe("FactCollector fact precedence and policy facts", () => {
+  it("records the category of every file-name policy fact", () => {
+    const facts = collectFiles([
+      { content: "", path: ".gitlab-ci.yml" },
+      { content: "", path: "docker-compose.yaml" },
+      { content: "", path: "ansible.cfg" },
+      { content: "", path: "capacitor.config.ts" },
+      { content: "", path: "expo.json" },
+      { content: "", path: "tailwind.config.ts" },
+    ]);
+
+    expect(findFact(facts, "GitLab CI")).toEqual({
+      category: "CI/CD",
+      confidence: 100,
+      name: "GitLab CI",
+    });
+    expect(findFact(facts, "Docker Compose")).toEqual({
+      category: "Infrastructure",
+      confidence: 100,
+      name: "Docker Compose",
+    });
+    expect(findFact(facts, "Ansible")).toEqual({
+      category: "Infrastructure",
+      confidence: 100,
+      name: "Ansible",
+    });
+    expect(findFact(facts, "Capacitor")).toEqual({
+      category: "Mobile",
+      confidence: 100,
+      name: "Capacitor",
+    });
+    expect(findFact(facts, "Expo")).toEqual({
+      category: "Mobile",
+      confidence: 100,
+      name: "Expo",
+    });
+    expect(findFact(facts, "Tailwind CSS")).toEqual({
+      category: "UI/Styling",
+      confidence: 100,
+      name: "Tailwind CSS",
+    });
+  });
+
+  it("detects Kubernetes from the directory, the yml name, and the yaml name", () => {
+    const expected = { category: "Infrastructure", confidence: 100, name: "Kubernetes" };
+
+    expect(
+      findFact(collectFiles([{ content: "", path: "infra/k8s/service.yaml" }]), "Kubernetes"),
+    ).toEqual(expected);
+    expect(
+      findFact(collectFiles([{ content: "", path: "config/deployment.yml" }]), "Kubernetes"),
+    ).toEqual(expected);
+    expect(
+      findFact(collectFiles([{ content: "", path: "config/deployment.yaml" }]), "Kubernetes"),
+    ).toEqual(expected);
+  });
+
+  it("detects 1C:Enterprise from bsl and os extensions", () => {
+    const expected = { category: "Language", confidence: 95, name: "1C:Enterprise" };
+
+    expect(
+      findFact(collectFiles([{ content: "", path: "src/module.bsl" }]), "1C:Enterprise"),
+    ).toEqual(expected);
+    expect(
+      findFact(collectFiles([{ content: "", path: "src/module.os" }]), "1C:Enterprise"),
+    ).toEqual(expected);
+  });
+
+  it("requires a source file before adding the OpenAPI fact from a route inventory", () => {
+    const facts = FactCollector.collect([], {
+      configs: [],
+      frameworkFacts: [],
+      routeInventory: { ...EMPTY_ROUTE_INVENTORY, source: "openapi", sourceFiles: [] },
+    });
+
+    expect(findFact(facts, "OpenAPI")).toBeUndefined();
+  });
+
+  it("collects file facts without a signals map", () => {
+    expect(FactCollector.collect([{ content: "", path: "src/app.ts" }])).toEqual([]);
+  });
+
+  it("derives import facts from signals without framework hints", () => {
+    const facts = collectFiles(
+      [{ content: "", path: "src/app.ts" }],
+      [["src/app.ts", makeSignals("src/app.ts", { imports: ["hono"] })]],
+    );
+
+    expect(findFact(facts, "Hono")).toEqual({
+      category: "Framework",
+      confidence: 72,
+      name: "Hono",
+    });
+  });
+
+  it("keeps the strongest confidence when the same fact is added twice", () => {
+    const policy = FactCollector.collect([{ content: "", path: "repo/.github/workflows/ci.yml" }], {
+      configs: [{ confidence: 90, kind: "github actions", path: "repo/.github/workflows/ci.yml" }],
+      frameworkFacts: [],
+      routeInventory: EMPTY_ROUTE_INVENTORY,
+    });
+    expect(findFact(policy, "GitHub Actions")).toEqual({
+      category: "CI/CD",
+      confidence: 100,
+      name: "GitHub Actions",
+    });
+
+    const evidence = FactCollector.collect(
+      [{ content: JSON.stringify({ dependencies: { openapi: "^3.0.0" } }), path: "package.json" }],
+      {
+        configs: [],
+        frameworkFacts: [],
+        routeInventory: {
+          ...EMPTY_ROUTE_INVENTORY,
+          source: "openapi",
+          sourceFiles: ["openapi.yaml"],
+        },
+      },
+    );
+    expect(findFact(evidence, "OpenAPI")).toEqual({
+      category: "Framework",
+      confidence: 95,
+      name: "OpenAPI",
+    });
+  });
+});

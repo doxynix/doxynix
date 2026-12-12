@@ -113,6 +113,13 @@ describe("resolveRelativeImport", () => {
     expect(resolveRelativeImport("src/server/app.ts", "../b", new Set(["src/b"]))).toBe("src/b");
   });
 
+  it("resolves a relative specifier padded with whitespace", () => {
+    // breaks when: the specifier is checked untrimmed, so the leading dot is missed
+    const fileSet = new Set(["src/utils.ts"]);
+
+    expect(resolveRelativeImport("src/app.ts", "  ./utils  ", fileSet)).toBe("src/utils.ts");
+  });
+
   it("resolves a directory index and a Python package module", () => {
     expect(
       resolveRelativeImport("src/server/app.ts", "../utils", new Set(["src/utils/index.ts"])),
@@ -140,6 +147,16 @@ describe("resolveModuleImport", () => {
 
   it("returns null when a package specifier matches no known file", () => {
     expect(resolveModuleImport("react", new Set(), new Map())).toBeNull();
+  });
+
+  it("returns null when a basename maps to an empty candidate list", () => {
+    // breaks when: the empty-list guard is dropped, so `matches[0]` returns undefined
+    expect(resolveModuleImport("api", new Set(), new Map([["api", []]]))).toBeNull();
+  });
+
+  it("does not alias-resolve when no alias rules are supplied", () => {
+    // breaks when: the default rule list is non-empty and matches via `String(undefined)`
+    expect(resolveModuleImport("undefined-module", new Set(), new Map())).toBeNull();
   });
 
   it("skips alias rules whose prefix does not match", () => {
@@ -288,6 +305,19 @@ describe("collectAliasRules", () => {
     ]);
   });
 
+  it("keeps the character before an inline comment so a closing brace survives", () => {
+    // breaks when: the line-comment replacement drops the captured character, unbalancing the JSON
+    const rules = collectAliasRules([
+      {
+        content:
+          '{\n  "compilerOptions": {\n    "paths": {"@app/*": ["src/*"]}// alias map\n  }\n}',
+        path: "config/tsconfig.json",
+      },
+    ]);
+
+    expect(rules).toEqual([{ prefix: "@app/", targets: ["config/src/"] }]);
+  });
+
   it("ignores JSON configs whose path is not a tsconfig file", () => {
     const rules = collectAliasRules([
       {
@@ -357,6 +387,18 @@ describe("findDependencyCycles", () => {
       ]);
 
     expect(findDependencyCycles(build())).toEqual(findDependencyCycles(build()));
+  });
+
+  it("does not invent edges for a node that only appears as an edge target", () => {
+    // breaks when: the analysis buffer is seeded with a synthetic entry, which then
+    // dedupes against the real target-only node it starts with
+    const graph = new Map<string, Set<string>>([
+      ["a", new Set(["b"])],
+      ["b", new Set(["a"])],
+      ["t", new Set(["S"])],
+    ]);
+
+    expect(findDependencyCycles(graph)).toEqual([["a", "b"]]);
   });
 
   it("orders cycles shortest-first even when the longest cycle is declared first", () => {

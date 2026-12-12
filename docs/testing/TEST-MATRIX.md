@@ -1,6 +1,6 @@
 # Test matrix
 
-Generated 2026-12-11 by `bun run test:matrix`. Do not hand-edit.
+Generated 2026-12-12 by `bun run test:matrix`. Do not hand-edit.
 
 - MSI is Stryker's own score: `killed / total mutants`; no-coverage counts against it.
 - Coverage is per **source file** (Vitest reports per source, not per test). `N/A` means the
@@ -185,7 +185,7 @@ Generated 2026-12-11 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/modules/analysis/ai/llm-limiter.test.ts` | `apps/web/src/server/modules/analysis/ai/llm-limiter.ts` | 28 | 94.9% | 86.7% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/ai/mapper-stage.test.ts` | `apps/web/src/server/modules/analysis/ai/mapper-stage.ts` | 8 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/ai/prompts-refactored.test.ts` | `apps/web/src/server/modules/analysis/ai/prompts-refactored.ts` | 28 | 100.0% | 100.0% | N/A (not run) | N/A
-| `apps/web/src/server/modules/analysis/ai/safety-context.test.ts` | `apps/web/src/server/modules/analysis/ai/safety-context.ts` | 26 | 98.6% | 97.8% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/ai/safety-context.test.ts` | `apps/web/src/server/modules/analysis/ai/safety-context.ts` | 32 | 98.6% | 97.8% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/ai/sentinel-stage.test.ts` | `apps/web/src/server/modules/analysis/ai/sentinel-stage.ts` | 9 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/ai/tokenizer.test.ts` | `apps/web/src/server/modules/analysis/ai/tokenizer.ts` | 8 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/ai/writer-orchestrator.test.ts` | `apps/web/src/server/modules/analysis/ai/writer-orchestrator.ts` | 30 | 100.0% | 98.9% | N/A (not run) | N/A
@@ -212,10 +212,10 @@ Generated 2026-12-11 by `bun run test:matrix`. Do not hand-edit.
 | `apps/web/src/server/modules/analysis/engine/core/evidence-derived.test.ts` | `apps/web/src/server/modules/analysis/engine/core/evidence-derived.ts` | 35 | 100.0% | 95.2% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/engine/core/evidence-support.test.ts` | `apps/web/src/server/modules/analysis/engine/core/evidence-support.ts` | 14 | 96.1% | 87.5% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/engine/core/evidence.test.ts` | `apps/web/src/server/modules/analysis/engine/core/evidence.ts` | 2 | 100.0% | 90.0% | N/A (not run) | N/A
-| `apps/web/src/server/modules/analysis/engine/core/fact-collector.test.ts` | `apps/web/src/server/modules/analysis/engine/core/fact-collector.ts` | 25 | 100.0% | 97.2% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/core/fact-collector.test.ts` | `apps/web/src/server/modules/analysis/engine/core/fact-collector.ts` | 43 | 100.0% | 97.2% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/engine/core/file-classifier.test.ts` | `apps/web/src/server/modules/analysis/engine/core/file-classifier.ts` | 4 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/engine/core/framework-catalog.test.ts` | `apps/web/src/server/modules/analysis/engine/core/framework-catalog.ts` | 11 | 100.0% | 100.0% | N/A (not run) | N/A
-| `apps/web/src/server/modules/analysis/engine/core/graph.test.ts` | `apps/web/src/server/modules/analysis/engine/core/graph.ts` | 32 | 100.0% | 98.0% | N/A (not run) | N/A
+| `apps/web/src/server/modules/analysis/engine/core/graph.test.ts` | `apps/web/src/server/modules/analysis/engine/core/graph.ts` | 37 | 100.0% | 98.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/engine/core/math-utils.test.ts` | `apps/web/src/server/modules/analysis/engine/core/math-utils.ts` | 6 | 100.0% | 75.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/engine/core/metrics.schemas.test.ts` | `apps/web/src/server/modules/analysis/engine/core/metrics.schemas.ts` | 9 | 100.0% | 100.0% | N/A (not run) | N/A
 | `apps/web/src/server/modules/analysis/engine/core/project-map-repair.test.ts` | `apps/web/src/server/modules/analysis/engine/core/project-map-repair.ts` | 3 | 92.3% | 82.0% | N/A (not run) | N/A

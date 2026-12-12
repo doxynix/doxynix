@@ -814,6 +814,37 @@ Decision recorded: stay on **jsdom**. A happy-dom migration was evaluated and re
 savings, high churn in the hand-stubbed observers/media/canvas/location behaviour); browser truth stays
 with Playwright, not a different unit environment.
 
+## Where we are — 2026-12-12 (facts, graph, safety context)
+
+Unit **493 files / 7425 tests**, integration **42 / 281**, coverage **97.62 / 96.23**, `validate` **7/7**,
+`security:semgrep` clean, ledger **305 rows**.
+
+| Subject | MSI before | MSI after | Survivors |
+| --- | ---: | ---: | ---: |
+| `engine/core/fact-collector` | 75.79% | **88.84%** | 115 → 53 |
+| `engine/core/graph` | 87.38% | **90.29%** | 26 → 20 |
+| `ai/safety-context` | 84.81% | **91.77%** | 20 → 13, no-cov 4 → 0 |
+| `logic/semantics` | — | 94.32% | 29 (all unreachable) |
+
+`fact-collector`'s 53 equivalents are all parser-shaped — `fast-xml-parser` returns `{}` for every non-XML input,
+so the object guards always pass. The manifest boundaries that were real are now pinned by hand-built fixtures
+(handler gating, composer/cargo/go.mod/csproj/maven/pubspec shapes, confidence precedence).
+
+**Three structural findings recorded (not fixed):**
+
+1. **The lockfile handler collects nothing.** `FactCollector.manifestHandlers` matches
+   `package-lock.json` / `pnpm-lock.yaml` / `yarn.lock` and passes the basename as a token, but
+   `FRAMEWORK_CATALOG` has no alias containing `lock`, so every such file yields zero facts. Either the catalog
+   is missing aliases (lockfile-based framework detection silently never works) or the handler is dead code.
+2. **`SafetyContext.strategies` is write-only.** `registerStrategy` and `setupDefaultStrategies` fill the map and
+   no method ever reads it (grep: declaration plus `set` calls only). The public `registerStrategy` therefore
+   promises an effect it never has — if that is meant to be a safety feature, it is silently inert.
+3. **`semantics.getStructureSeedScore` has four dead blocks.** Its only caller returns `true` before the seed
+   score for any strong signal, so `+5`/`+4`/`+4`/`+3` for entrypoint/api/hotspot/finding/fact/onboarding can
+   never run. This is why 29 mutants are unkillable.
+
+**Process note:** an aborted Stryker run left `apps/web/.stryker-tmp` behind and no source mutation; the
+directory was removed and the three test files re-verified before the campaigns were re-run.
 ## Where we are — 2026-12-11 (analysis helper bag closed)
 
 Unit **493 files / 7394 tests**, integration **42 / 281**, coverage **97.61 / 96.22**, `validate` **7/7**,
