@@ -1,4 +1,3 @@
-import { MAX_PAGE_SIZE } from "@doxynix/shared";
 import type { Mock } from "vitest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as z from "zod";
@@ -9,6 +8,7 @@ const { apiMock } = vi.hoisted(() => ({
 
 vi.mock("@/server/core/trpc/server", () => ({ api: apiMock }));
 
+import { getAdminAgentTools } from "./admin.tools";
 import { getAgentTools, MUTATION_TOOLS } from "./agent.tools";
 
 const KEY_ID = "0195a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b";
@@ -40,13 +40,6 @@ function createTrpcMock() {
       unstageFile: vi.fn(),
     },
     analytics: { getDashboardStats: vi.fn() },
-    apikey: {
-      create: vi.fn(),
-      list: vi.fn(),
-      listArchived: vi.fn(),
-      revoke: vi.fn(),
-      update: vi.fn(),
-    },
     githubApp: { getMyGithubRepos: vi.fn() },
     githubBrowse: { getBranches: vi.fn(), getFileContent: vi.fn(), getRepoFiles: vi.fn() },
     notification: {
@@ -65,7 +58,6 @@ type TrpcMock = ReturnType<typeof createTrpcMock>;
 type Spy = Mock<(...args: any[]) => any>;
 
 const trpcMock = createTrpcMock();
-const keysMock = trpcMock.apikey;
 
 type AgentTool = {
   execute: (input: Record<string, unknown>, options: unknown) => Promise<unknown>;
@@ -74,10 +66,6 @@ type AgentTool = {
 
 const tools = (currentRepoId?: string): Record<string, AgentTool> =>
   getAgentTools(currentRepoId) as unknown as Record<string, AgentTool>;
-
-function page<TItem>(items: TItem[], nextCursor?: string) {
-  return { items, meta: { hasNextPage: nextCursor != null, nextCursor } };
-}
 
 function issuesOf(schema: z.ZodType, value: unknown): string[] {
   const result = schema.safeParse(value);
@@ -90,108 +78,21 @@ beforeEach(() => {
   apiMock.mockResolvedValue(trpcMock);
 });
 
-describe("listApiKeys", () => {
-  beforeEach(() => {
-    apiMock.mockResolvedValue({ apikey: keysMock });
-    keysMock.list.mockResolvedValue(page([{ id: KEY_ID, name: "ci" }]));
-    keysMock.listArchived.mockResolvedValue(page([{ id: "dead", name: "old" }]));
-  });
-
-  it("reads both lists and follows their cursors", async () => {
-    keysMock.list
-      .mockResolvedValueOnce(page([{ id: KEY_ID, name: "ci" }], "cursor-1"))
-      .mockResolvedValueOnce(page([{ id: "key-2", name: "ci-2" }]));
-    keysMock.listArchived
-      .mockResolvedValueOnce(page([{ id: "dead", name: "old" }], "cursor-2"))
-      .mockResolvedValueOnce(page([{ id: "dead-2", name: "older" }]));
-
-    const result = await getAgentTools().listApiKeys.execute({}, {} as never);
-
-    expect(keysMock.list).toHaveBeenNthCalledWith(1, {
-      cursor: undefined,
-      limit: MAX_PAGE_SIZE,
-    });
-    expect(keysMock.list).toHaveBeenNthCalledWith(2, {
-      cursor: "cursor-1",
-      limit: MAX_PAGE_SIZE,
-    });
-    expect(keysMock.listArchived).toHaveBeenNthCalledWith(2, {
-      cursor: "cursor-2",
-      limit: MAX_PAGE_SIZE,
-    });
-    expect(result).toStrictEqual({
-      active: [
-        { id: KEY_ID, name: "ci" },
-        { id: "key-2", name: "ci-2" },
-      ],
-      archived: [
-        { id: "dead", name: "old" },
-        { id: "dead-2", name: "older" },
-      ],
-    });
-  });
-});
-
-describe("revokeApiKey", () => {
-  beforeEach(() => {
-    apiMock.mockResolvedValue({ apikey: keysMock });
-    keysMock.list.mockResolvedValue(page([{ id: KEY_ID, name: "CI deploy" }]));
-    keysMock.revoke.mockResolvedValue({ success: true });
-    keysMock.listArchived.mockClear();
-  });
-
-  it("revokes by name from the active keys only", async () => {
-    const result = await getAgentTools().revokeApiKey.execute(
-      { keyIdentifier: "ci deploy" },
-      {} as never,
-    );
-
-    expect(keysMock.list).toHaveBeenCalledWith({ cursor: undefined, limit: MAX_PAGE_SIZE });
-    expect(keysMock.listArchived).not.toHaveBeenCalled();
-    expect(keysMock.revoke).toHaveBeenCalledWith({ id: KEY_ID });
-    expect(result).toStrictEqual({ success: true });
-  });
-
-  it("finds a match on a later active page", async () => {
-    keysMock.list
-      .mockResolvedValueOnce(page([{ id: "other", name: "other" }], "cursor-1"))
-      .mockResolvedValueOnce(page([{ id: KEY_ID, name: "CI deploy" }]));
-
-    const result = await getAgentTools().revokeApiKey.execute(
-      { keyIdentifier: "ci deploy" },
-      {} as never,
-    );
-
-    expect(keysMock.revoke).toHaveBeenCalledWith({ id: KEY_ID });
-    expect(result).toStrictEqual({ success: true });
-  });
-
-  it("reports an active-key miss instead of revoking an archived key", async () => {
-    keysMock.list.mockResolvedValue(page([]));
-
-    const result = await getAgentTools().revokeApiKey.execute(
-      { keyIdentifier: "old" },
-      {} as never,
-    );
-
-    expect(result).toStrictEqual({
-      error: 'No active API key found with name "old".',
-      success: false,
-    });
-    expect(keysMock.revoke).not.toHaveBeenCalled();
-  });
-
-  it("revokes a UUID directly without paging through the key list", async () => {
-    await getAgentTools().revokeApiKey.execute({ keyIdentifier: KEY_ID }, {} as never);
-
-    expect(keysMock.revoke).toHaveBeenCalledWith({ id: KEY_ID });
-    expect(keysMock.list).not.toHaveBeenCalled();
+describe("default agent tool registry", () => {
+  it("does not expose key management to the default agent", () => {
+    for (const name of ["createApiKey", "listApiKeys", "revokeApiKey", "updateApiKey"]) {
+      expect(name in getAgentTools()).toBe(false);
+    }
   });
 });
 
 describe("MUTATION_TOOLS", () => {
   it("names only tools that exist in the registry", () => {
-    const registry = new Set(Object.keys(getAgentTools()));
+    // Key tools are still listed until the S3 mutation/approval split moves them out.
+    const registry = new Set([
+      ...Object.keys(getAgentTools()),
+      ...Object.keys(getAdminAgentTools()),
+    ]);
 
     expect(MUTATION_TOOLS.filter((name) => !registry.has(name))).toEqual([]);
   });
@@ -433,12 +334,6 @@ const GLOBAL_TOOLS = [
     wants: {},
   },
   {
-    args: { description: "CI key", name: "ci", scopes: ["CLI"] },
-    name: "createApiKey",
-    spy: (trpc: TrpcMock) => trpc.apikey.create,
-    wants: { description: "CI key", name: "ci", scopes: ["CLI"] },
-  },
-  {
     args: { repoId: REPO_ID },
     name: "deleteRepository",
     spy: (trpc: TrpcMock) => trpc.repo.delete,
@@ -515,12 +410,6 @@ const GLOBAL_TOOLS = [
     name: "registerRepository",
     spy: (trpc: TrpcMock) => trpc.repo.create,
     wants: { url: "https://github.com/ivan/doxynix" },
-  },
-  {
-    args: { description: "renamed", id: KEY_ID, name: "ci-2" },
-    name: "updateApiKey",
-    spy: (trpc: TrpcMock) => trpc.apikey.update,
-    wants: { description: "renamed", id: KEY_ID, name: "ci-2" },
   },
   {
     args: { name: "Ivan" },
@@ -606,15 +495,6 @@ describe("input schemas", () => {
     });
 
     expect(issues).toContain("findings.0.line");
-  });
-
-  it("requires at least one known scope for a new API key", () => {
-    expect(issuesOf(tools().createApiKey!.inputSchema, { name: "ci", scopes: [] })).toContain(
-      "scopes",
-    );
-    expect(
-      issuesOf(tools().createApiKey!.inputSchema, { name: "ci", scopes: ["ADMIN"] }),
-    ).toContain("scopes.0");
   });
 
   it("rejects a repository URL that is not absolute", () => {

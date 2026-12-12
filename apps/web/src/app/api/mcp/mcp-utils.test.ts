@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import * as z from "zod";
 
-import { MUTATION_TOOLS } from "@/server/modules/agent/agent.tools";
+import { getAgentTools, MUTATION_TOOLS } from "@/server/modules/agent/agent.tools";
 
 import { filterAndPrepareTools } from "./mcp-utils";
 
@@ -40,17 +40,11 @@ describe("filterAndPrepareTools", () => {
   });
 
   // An MCP-scoped key that could mint a FULL key would reach the CLI surface through it.
-  it("should withhold every key-mutating tool from MCP", () => {
-    const keyTools = ["createApiKey", "listApiKeys", "revokeApiKey", "updateApiKey"];
-    const exposed = filterAndPrepareTools(
-      Object.fromEntries(
-        keyTools.map((name) => [name, { execute: () => {}, inputSchema: z.object({}) }]),
-      ),
-    );
+  it("does not expose any key management tool through mcp", () => {
+    const names = filterAndPrepareTools(getAgentTools()).map((tool) => tool.name);
 
-    for (const name of ["createApiKey", "revokeApiKey", "updateApiKey"]) {
-      expect(MUTATION_TOOLS).toContain(name);
-      expect(exposed.map((tool) => tool.name)).not.toContain(name);
+    for (const name of ["createApiKey", "listApiKeys", "revokeApiKey", "updateApiKey"]) {
+      expect(names).not.toContain(name);
     }
   });
 });
