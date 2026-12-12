@@ -38,16 +38,32 @@ type IncomingMessage = {
 };
 
 function readQuestion(messages: IncomingMessage[]): string {
-  const lastUserMessage = [...messages].reverse().find((message) => message.role === "user");
-  const parts = lastUserMessage?.parts;
+  const lastUserMessage = [...messages].reverse().find((message) => {
+    const candidate: unknown = message;
+
+    return (
+      candidate != null &&
+      typeof candidate === "object" &&
+      (candidate as IncomingMessage).role === "user"
+    );
+  });
+  const parts: unknown = lastUserMessage?.parts;
 
   if (!Array.isArray(parts)) {
     return "";
   }
 
   return parts
-    .filter((part) => part.type === "text")
-    .map((part) => part.text ?? "")
+    .filter((part) => {
+      const candidate: unknown = part;
+
+      return (
+        candidate != null &&
+        typeof candidate === "object" &&
+        (candidate as IncomingPart).type === "text"
+      );
+    })
+    .map((part) => (part as IncomingPart).text ?? "")
     .join("");
 }
 

@@ -34,6 +34,17 @@ describe("stripModelControlTokens", () => {
     expect(stripModelControlTokens(once)).toBe(once);
   });
 
+  it("unwraps payloads spliced across more layers than the old fixed cap", () => {
+    // breaks when: the loop is capped below the input length instead of running to a stable point
+    const sixLayers = `${"<".repeat(6)}${"|think|>".repeat(6)}`;
+    const sevenLayers = `${"<".repeat(7)}${"|think|>".repeat(7)}`;
+
+    expect(stripModelControlTokens(sixLayers)).toBe("");
+    expect(stripModelControlTokens(sevenLayers)).toBe("");
+    expect(stripModelControlTokens(sixLayers)).not.toContain("<|");
+    expect(stripModelControlTokens(sevenLayers)).not.toContain("<|");
+  });
+
   it("removes token-like payloads without removing normal comparisons", () => {
     expect(stripModelControlTokens("if (a < b && c > d) return;")).toBe(
       "if (a < b && c > d) return;",
@@ -82,6 +93,13 @@ describe("sanitizeUiMessageTextParts", () => {
     expect(sanitized).toBe(message);
   });
 
+  it("returns null and non-object messages unchanged", () => {
+    // breaks when: a client-controlled null element reaches `message.parts` and throws a 500
+    const messages = [null, "nope", 42] as unknown as Array<{ parts?: unknown }>;
+
+    expect(sanitizeUiMessageTextParts(messages)).toEqual([null, "nope", 42]);
+  });
+
   it("strips tokens from string fields of non-text parts", () => {
     // breaks when: only `type === "text"` parts are inspected
     const messages = [
@@ -118,13 +136,42 @@ describe("sanitizeUiMessageTextParts", () => {
     expect(messages[0]?.parts).toEqual([{ text: "<|think|>hello", type: "text" }]);
   });
 
-  it("stops descending past the depth guard instead of recursing without bound", () => {
-    // breaks when: the depth guard is removed and a deep (or cyclic) payload is walked forever
-    const deep = { a: { b: { c: { d: { e: "<|think|>deep" } } } } };
-    const messages = [{ id: "m1", parts: [{ data: deep, type: "data-deep" }], role: "assistant" }];
+  it("strips tokens nested six object levels deep", () => {
+    // breaks when: the depth bound drops below real tool-payload nesting
+    const messages = [
+      {
+        id: "m1",
+        parts: [
+          {
+            data: { l1: { l2: { l3: { l4: { l5: { l6: "<|think|>deep" } } } } } },
+            type: "data-deep",
+          },
+        ],
+        role: "assistant",
+      },
+    ];
+
+    const [sanitized] = sanitizeUiMessageTextParts(messages);
+    const serialized = JSON.stringify(sanitized);
+
+    expect(serialized).toContain('"l6":"deep"');
+    expect(serialized).not.toContain("<|think|>");
+  });
+
+  it("leaves strings beyond the depth bound untouched", () => {
+    // breaks when: the bound is raised without bound and a deep payload can exhaust the stack
+    let payload: Record<string, unknown> = { value: "<|think|>deep" };
+
+    for (let level = 0; level < 20; level++) {
+      payload = { child: payload };
+    }
+
+    const messages = [
+      { id: "m1", parts: [{ data: payload, type: "data-deep" }], role: "assistant" },
+    ];
 
     const [sanitized] = sanitizeUiMessageTextParts(messages);
 
-    expect(sanitized?.parts).toEqual([{ data: deep, type: "data-deep" }]);
+    expect(JSON.stringify(sanitized)).toContain("<|think|>deep");
   });
 });

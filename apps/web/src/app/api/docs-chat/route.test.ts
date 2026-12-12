@@ -277,6 +277,28 @@ describe("POST /api/docs-chat", () => {
       });
       expect(mocks.streamText).not.toHaveBeenCalled();
     });
+
+    it("answers 400 instead of 500 when a message element is null", async () => {
+      const res = await requestWith({ messages: [null] });
+
+      expect(res.status).toBe(400);
+      await expect(res.json()).resolves.toMatchObject({
+        error: { code: "BAD_REQUEST", message: "Invalid question" },
+      });
+      expect(mocks.streamText).not.toHaveBeenCalled();
+    });
+
+    it("answers 400 instead of 500 when a part element is null", async () => {
+      const res = await requestWith({
+        messages: [{ id: "msg-1", parts: [null], role: "user" }],
+      });
+
+      expect(res.status).toBe(400);
+      await expect(res.json()).resolves.toMatchObject({
+        error: { code: "BAD_REQUEST", message: "Invalid question" },
+      });
+      expect(mocks.streamText).not.toHaveBeenCalled();
+    });
   });
 
   describe("rate limit", () => {

@@ -777,4 +777,14 @@ describe("request body validation", () => {
     expect(response.status).toBe(401);
     expect(mocks.convertToModelMessages).not.toHaveBeenCalled();
   });
+
+  // breaks when: a client-controlled null message reaches the sanitizer's `message.parts`.
+  it("answers 401, not 500, when a message element is null", async () => {
+    mocks.resolveRequestUserId.mockResolvedValue(null);
+
+    const response = await POST(makeRequest({ messages: [null] }));
+
+    expect(response.status).toBe(401);
+    expect(mocks.convertToModelMessages).not.toHaveBeenCalled();
+  });
 });

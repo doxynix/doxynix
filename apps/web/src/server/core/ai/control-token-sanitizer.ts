@@ -2,16 +2,16 @@
 // token is removed with it.
 const MODEL_CONTROL_TOKEN = /<\|(?:call|channel|response|think)(?:\|[a-z]+)?\|?>(?:thought\b)?/giu;
 
-// Removing one token can splice a new one together (`<<|think|>|think|>`), so repeat a bounded
-// number of passes until the text stops changing.
-const MAX_STRIP_PASSES = 5;
 // Client parts are nested JSON; bound the walk so a hostile payload cannot recursion-bomb the route.
-const MAX_SANITIZE_DEPTH = 4;
+// 16 leaves room for real tool payloads (about six levels) while staying bounded.
+const MAX_SANITIZE_DEPTH = 16;
 
+// Repeat until stable: every changing pass drops at least one character, so the input length bounds
+// the loop (the cap also guards the regex itself).
 export function stripModelControlTokens(text: string): string {
   let current = text;
 
-  for (let pass = 0; pass < MAX_STRIP_PASSES; pass++) {
+  for (let pass = 0; pass <= text.length; pass++) {
     const next = current.replaceAll(MODEL_CONTROL_TOKEN, "");
 
     if (next === current) {
@@ -54,15 +54,23 @@ function sanitizeValue(value: unknown, depth: number): unknown {
 
 export function sanitizeUiMessageTextParts<T extends UiMessageLike>(messages: T[]): T[] {
   return messages.map((message) => {
-    if (!Array.isArray(message.parts)) {
+    const candidate: unknown = message;
+
+    if (candidate == null || typeof candidate !== "object") {
       return message;
     }
 
-    const parts: unknown[] = message.parts;
+    const { parts } = candidate as UiMessageLike;
+
+    if (!Array.isArray(parts)) {
+      return message;
+    }
+
+    const safeParts: unknown[] = parts;
 
     return {
       ...message,
-      parts: parts.map((part) => sanitizeValue(part, 0)),
+      parts: safeParts.map((part) => sanitizeValue(part, 0)),
     };
   });
 }
