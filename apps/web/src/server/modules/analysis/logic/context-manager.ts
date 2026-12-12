@@ -355,15 +355,3 @@ function buildXml(path: string, content: string) {
 
   return `<file path="${escapedPath}">\n<![CDATA[\n${cdataSafeContent}\n]]>\n</file>`;
 }
-
-export async function prepareSmartContext(
-  files: RepositoryModuleFile[],
-  maxTokens?: number,
-): Promise<string> {
-  const result = await buildStageContextPack({
-    files,
-    maxTokens,
-    stage: "architect",
-  });
-  return result.context;
-}

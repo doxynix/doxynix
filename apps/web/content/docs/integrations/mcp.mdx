@@ -13,7 +13,7 @@ https://doxynix.space/api/mcp
 ```
 
 The path is relative to the app root, so a deployment on another host serves the server at
-`${APP_URL}/api/mcp`. The transport is streamable HTTP; both `GET` and `POST` are accepted.
+`${APP_URL}/api/mcp`. The transport is streamable HTTP over `POST`; `GET` answers `405`.
 
 ## Authentication
 
@@ -83,7 +83,6 @@ workspace.
 ## Troubleshooting
 
 - `401 Unauthorized` — the `Authorization` header is missing, malformed, or the key was revoked.
-- A tool fails with a permission error — the key has only `CLI` or the workspace role is too low for
-  that tool. Re-issue the key with `MCP` or `FULL`.
+- `403 insufficient_scope` — the key has only `CLI`. Re-issue it with `MCP` or `FULL`.
 - The client connects but lists no tools — it is speaking to the wrong path. The endpoint ends in
   `/api/mcp`, not `/api`.

@@ -93,10 +93,9 @@ async function runWriterPrompt(params: RunWriterPromptParams) {
       models: activeModels.WRITER,
       outputSchema: null,
       prompt: params.prompt,
+      providerOptions: params.providerOptions ?? defaultProviderOptions,
       stream: false,
       system: params.system,
-      ...(params.providerOptions != null ? { providerOptions: params.providerOptions } : {}),
-      providerOptions: params.providerOptions ?? defaultProviderOptions,
       taskType: "creative",
       temperature: params.temperature,
       tools: params.tools,
@@ -201,6 +200,8 @@ export async function executeArchitectureWriter(
     ),
     promptChars:
       payload.length +
+      risksPayload.length +
+      onboardingPayload.length +
       moduleDependencyContextPayload.length +
       engineeringDossierPayload.length +
       context.length,
@@ -313,7 +314,8 @@ export async function executeChangelogWriter(
         repo: repo.name,
       });
 
-      changelogContext.commits = compareData.commits.slice(0, 20).map((c) => ({
+      // GitHub returns commits oldest → newest; the newest 20 are the ones the changelog needs.
+      changelogContext.commits = compareData.commits.slice(-20).map((c) => ({
         author: c.commit.author?.name,
         message: c.commit.message,
       }));

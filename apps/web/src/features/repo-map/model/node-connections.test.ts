@@ -36,7 +36,8 @@ describe("deriveNodeConnections", () => {
     const result = deriveNodeConnections({
       ...base,
       explain: { ...base.explain, nextSuggestedPaths: [] },
-      inspect: { ...base.inspect, relatedPaths: ["src/app.ts"] },
+      inspect: { ...base.inspect, relatedPaths: ["custom-node-id"] },
+      node: { ...NODE, id: "custom-node-id", path: "src/app.ts" },
     });
     expect(result.connections).toEqual([]);
   });
@@ -47,6 +48,33 @@ describe("deriveNodeConnections", () => {
       explain: { ...base.explain, nextSuggestedPaths: [] },
       inspect: { ...base.inspect, relatedPaths: ["src/app.ts"] },
       node: { ...NODE, id: "file:src/app.ts" },
+    });
+    expect(result.connections).toEqual([]);
+  });
+
+  it("drops a suggested path that matches the node id", () => {
+    const result = deriveNodeConnections({
+      ...base,
+      explain: { ...base.explain, nextSuggestedPaths: ["custom-node-id", "src/kept.ts"] },
+      inspect: { ...base.inspect, relatedPaths: [] },
+      node: { ...NODE, id: "custom-node-id" },
+    });
+    expect(result.connections).toEqual(["src/kept.ts"]);
+  });
+
+  it("drops the node's own path when its label is not the path basename", () => {
+    const groupNode = {
+      id: "group:src/features/auth_service",
+      label: "auth service",
+      path: "src/features/auth_service",
+      previewPaths: [],
+    };
+
+    const result = deriveNodeConnections({
+      ...base,
+      explain: { ...base.explain, nextSuggestedPaths: [] },
+      inspect: { ...base.inspect, relatedPaths: [groupNode.path], samplePaths: [] },
+      node: groupNode,
     });
     expect(result.connections).toEqual([]);
   });

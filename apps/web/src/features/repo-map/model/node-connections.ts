@@ -44,12 +44,11 @@ export function deriveNodeConnections(input: NodeConnectionsInput): {
     (path) => {
       const fileName = path.split("/").pop();
 
-      const isSelfId = path === node.id;
       const isSelfPath = path === node.path;
       const isSelfName = fileName === node.label;
       const isInternal = internalFileNames.has(fileName);
 
-      return !isSelfId && !isSelfPath && !isSelfName && !isInternal;
+      return !isSelfPath && !isSelfName && !isInternal;
     },
   );
 

@@ -55,6 +55,10 @@ export async function runAiPipeline(
   taskLogger.success("Security Sentinel: Instructions verified as safe");
 
   taskLogger.info("Project Mapper: Scanning topology and module boundaries...");
+
+  // Built before the mapper: its schema-mismatch fallback reads architecture modules from here.
+  hardMetrics.documentationInput ??= buildDocumentationInputModel(evidence, hardMetrics);
+
   const projectMap = await llmLimiter.schedule({ id: `${analysisId}-mapper`, weight: 80_000 }, () =>
     executeMapperPhase(
       validFiles,
@@ -71,7 +75,6 @@ export async function runAiPipeline(
 
   taskLogger.info("Lead Architect: Assembling context and analyzing patterns...");
 
-  hardMetrics.documentationInput ??= buildDocumentationInputModel(evidence, hardMetrics);
   const documentationInput = hardMetrics.documentationInput;
 
   const architectDigest = buildArchitectDigest(

@@ -4,7 +4,8 @@ export const phpQuerySpec: LanguageQuerySpec = {
   calls: `
     (function_call_expression function: (name) @call.name) @call.expression
     (member_call_expression object: (_) @call.object name: (name) @call.method) @call.expression
-    (object_creation_expression) @call.expression
+    (object_creation_expression (name) @call.constructor) @call.expression
+    (object_creation_expression (qualified_name (name) @call.constructor)) @call.expression
   `,
   complexity: `
     (if_statement) @complexity.branch
@@ -36,6 +37,9 @@ export const phpQuerySpec: LanguageQuerySpec = {
     (include_expression (encapsed_string (string_content) @import.source)) @import.statement
   `,
   isExported: (node) =>
+    node.type === "class_declaration" ||
+    node.type === "interface_declaration" ||
+    node.type === "trait_declaration" ||
     node.children.some((child) => child.type === "visibility_modifier" && child.text === "public"),
   nestingNodeTypes: [
     "method_declaration",

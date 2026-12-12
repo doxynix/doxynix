@@ -45,7 +45,7 @@ async function handler(req: Request) {
     repository: z
       .string()
       .min(1)
-      .refine((val) => val.split("/").length === 2, {
+      .refine((val) => /^[^/]+\/[^/]+$/.test(val), {
         message: "Repository must be in 'owner/name' format",
       }),
   });

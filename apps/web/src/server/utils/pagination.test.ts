@@ -3,12 +3,18 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { MAX_PAGE, MAX_PAGE_SIZE } from "@doxynix/shared";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import * as z from "zod";
 
 import {
   buildDateRangeWhere,
+  CursorSchema,
+  cappedCount,
   clampPage,
+  cursorPageSchema,
   DateRangeSchema,
+  dateRangeMustBeOrdered,
+  getPaginatedList,
   getPaginationMeta,
   keysetArgs,
   ORDER_CREATED_AT_DESC,
@@ -121,6 +127,32 @@ describe("pagination", () => {
     expect(clampPage(MAX_PAGE + 1)).toBe(MAX_PAGE);
   });
 
+  it("coerces and trims the cursor schema while keeping the same limit bounds", () => {
+    expect(CursorSchema.parse({ limit: "5", search: "  foo  " })).toMatchObject({
+      limit: 5,
+      search: "foo",
+    });
+    expect(CursorSchema.parse({}).limit).toBe(10);
+    expect(CursorSchema.safeParse({ limit: 1 }).success).toBe(true);
+    expect(CursorSchema.safeParse({ limit: MAX_PAGE_SIZE }).success).toBe(true);
+    expect(CursorSchema.safeParse({ limit: 0 }).success).toBe(false);
+    expect(CursorSchema.safeParse({ limit: MAX_PAGE_SIZE + 1 }).success).toBe(false);
+    expect(CursorSchema.safeParse({ cursor: "not-a-uuid" }).success).toBe(false);
+  });
+
+  it("builds a cursor page schema with the caller's default and no raw search field", () => {
+    const parsed = cursorPageSchema(50).parse({});
+
+    expect(parsed).toStrictEqual({ limit: 50 });
+    expect("search" in parsed).toBe(false);
+    expect("cursor" in parsed).toBe(false);
+    // A supplied search must be dropped by the omit, not passed through as an unknown key.
+    expect("search" in cursorPageSchema(50).parse({ search: "x" })).toBe(false);
+    expect(cursorPageSchema(5).parse({}).limit).toBe(5);
+    expect(cursorPageSchema(50).safeParse({ limit: 0 }).success).toBe(false);
+    expect(cursorPageSchema(50).safeParse({ limit: MAX_PAGE_SIZE + 1 }).success).toBe(false);
+  });
+
   it("flags a capped count so the UI can tell the user to narrow instead of implying the end", () => {
     const capped = getPaginationMeta({
       capped: true,
@@ -149,7 +181,7 @@ describe("buildDateRangeWhere", () => {
   const afterEndDay = new Date("2026-02-01T00:00:00.000Z");
 
   it("includes the selected end day when `to` is date-only", () => {
-    expect(buildDateRangeWhere({ from, to }, "createdAt")).toEqual({
+    expect(buildDateRangeWhere({ from, to }, "createdAt")).toStrictEqual({
       createdAt: { gte: from, lt: afterEndDay },
     });
   });
@@ -157,28 +189,74 @@ describe("buildDateRangeWhere", () => {
   it("keeps `lte` when `to` carries a time", () => {
     const timestamp = new Date("2026-01-31T14:30:00.000Z");
 
-    expect(buildDateRangeWhere({ to: timestamp }, "createdAt")).toEqual({
+    expect(buildDateRangeWhere({ to: timestamp }, "createdAt")).toStrictEqual({
       createdAt: { lte: timestamp },
     });
   });
 
   it("emits only the start bound when `to` is absent", () => {
-    expect(buildDateRangeWhere({ from }, "updatedAt")).toEqual({ updatedAt: { gte: from } });
+    expect(buildDateRangeWhere({ from }, "updatedAt")).toStrictEqual({ updatedAt: { gte: from } });
   });
 
   it("emits only the end bound when `from` is absent", () => {
-    expect(buildDateRangeWhere({ to }, "updatedAt")).toEqual({
+    expect(buildDateRangeWhere({ to }, "updatedAt")).toStrictEqual({
       updatedAt: { lt: afterEndDay },
     });
   });
 
   it("emits nothing when both ends are open", () => {
-    expect(buildDateRangeWhere({}, "createdAt")).toEqual({});
+    expect(buildDateRangeWhere({}, "createdAt")).toStrictEqual({});
   });
 
-  it("still rejects a reversed range in the schema", () => {
+  it("rejects only a reversed range and reports the start field", () => {
     expect(DateRangeSchema.safeParse({ from, to }).success).toBe(true);
-    expect(DateRangeSchema.safeParse({ from: to, to: from }).success).toBe(false);
+    // An open-ended range is valid in either direction.
+    expect(DateRangeSchema.safeParse({ from }).success).toBe(true);
+    expect(DateRangeSchema.safeParse({ to }).success).toBe(true);
+    // Equal ends are ordered, not reversed.
+    expect(DateRangeSchema.safeParse({ from, to: new Date(from) }).success).toBe(true);
+
+    const result = DateRangeSchema.safeParse({ from: to, to: from });
+
+    expect(result.success).toBe(false);
+    expect(result.error?.issues).toHaveLength(1);
+    expect(result.error?.issues[0]).toMatchObject({
+      message: "The start of the range must not be after its end",
+      path: ["from"],
+    });
+  });
+});
+
+describe("dateRangeMustBeOrdered", () => {
+  const OrderedSchema = z
+    .object({ from: z.coerce.date().optional(), to: z.coerce.date().optional() })
+    .superRefine(dateRangeMustBeOrdered);
+
+  it("reports the reversed range on the start field", () => {
+    const reversed = OrderedSchema.safeParse({
+      from: "2026-01-31T00:00:00.000Z",
+      to: "2026-01-01T00:00:00.000Z",
+    });
+
+    expect(reversed.success).toBe(false);
+    expect(reversed.error?.issues).toEqual([
+      {
+        code: "custom",
+        message: "The start of the range must not be after its end",
+        path: ["from"],
+      },
+    ]);
+  });
+
+  it("accepts a single end or a timestamp range", () => {
+    expect(OrderedSchema.safeParse({ from: "2026-01-31T00:00:00.000Z" }).success).toBe(true);
+    expect(OrderedSchema.safeParse({}).success).toBe(true);
+    expect(
+      OrderedSchema.safeParse({
+        from: "2026-01-31T00:00:00.000Z",
+        to: "2026-01-31T00:00:00.000Z",
+      }).success,
+    ).toBe(true);
   });
 });
 
@@ -195,8 +273,8 @@ describe("buildDateRangeWhere", () => {
  * decision rather than a property this file can assert.
  */
 describe("list ordering", () => {
-  it("closes ORDER_CREATED_AT_DESC with the unique id column", () => {
-    expect(ORDER_CREATED_AT_DESC.at(-1)).toEqual({ id: "desc" });
+  it("orders by the created-at column and closes with the unique id column", () => {
+    expect(ORDER_CREATED_AT_DESC).toEqual([{ createdAt: "desc" }, { id: "desc" }]);
   });
 
   it("closes a caller-chosen sort column with the id, in the same direction", () => {
@@ -289,5 +367,56 @@ describe("keyset pagination", () => {
     splitKeysetPage(rows, 2);
 
     expect(rows).toHaveLength(3);
+  });
+});
+
+describe("cappedCount", () => {
+  it("returns how many ids the capped query produced", async () => {
+    const fetchIds = vi.fn(async (cap: number) => Array.from({ length: cap }, (_, i) => i));
+
+    await expect(cappedCount(fetchIds, 7)).resolves.toBe(7);
+    expect(fetchIds).toHaveBeenCalledWith(7);
+  });
+});
+
+describe("getPaginatedList", () => {
+  it("turns the requested page into a skip/take window and reports both counts", async () => {
+    const ranges: { skip: number; take: number }[] = [];
+    const result = await getPaginatedList({
+      countCap: 5000,
+      countFiltered: async () => 35,
+      countUnfiltered: async () => 120,
+      fetchItems: async (range) => {
+        ranges.push(range);
+        return [{ id: "a" }];
+      },
+      input: { limit: 10, page: 2 },
+    });
+
+    expect(ranges).toEqual([{ skip: 10, take: 10 }]);
+    expect(result.items).toEqual([{ id: "a" }]);
+    expect(result.meta).toMatchObject({
+      currentPage: 2,
+      filteredCount: 35,
+      hasNextPage: true,
+      pageSize: 10,
+      totalCount: 120,
+    });
+    expect(result.meta.capped).toBeUndefined();
+  });
+
+  it("clamps an oversized page, flags a count at the cap and falls back to the filtered total", async () => {
+    const result = await getPaginatedList({
+      countCap: 250,
+      countFiltered: async () => 250,
+      countUnfiltered: null,
+      fetchItems: async () => [],
+      input: { limit: 20, page: MAX_PAGE + 5, search: "needle" },
+    });
+
+    expect(result.meta.currentPage).toBe(MAX_PAGE);
+    expect(result.meta.totalCount).toBe(250);
+    expect(result.meta.capped).toBe(true);
+    expect(result.meta.searchQuery).toBe("needle");
   });
 });

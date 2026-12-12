@@ -86,6 +86,206 @@ const RULES: readonly Rule[] = [
     pattern: /\bgap-(?:5|10|12)\b/g,
     skipFile: MARKETING,
   },
+  {
+    id: "motion-transition-all",
+    message: "Name the animated properties; never transition-all in shared/ui.",
+    pattern: /\btransition-all\b/g,
+    skipFile: (file) => !file.startsWith("shared/ui/") || file.includes(".test."),
+  },
+  {
+    id: "motion-ease-in",
+    message: "Use the ease-out curves; ease-in reads as sluggish on the web.",
+    pattern: /\bease-in\b(?!-out)/g,
+    skipFile: (file) => !file.startsWith("shared/ui/") || file.includes(".test."),
+  },
+  {
+    id: "motion-scale-zero",
+    message: "Enter from a visible scale; scale-0 collapses the element.",
+    pattern: /\bscale-0\b/g,
+    skipFile: (file) => !file.startsWith("shared/ui/") || file.includes(".test."),
+  },
+  {
+    id: "motion-press-scale",
+    message: "Press states do not scale; use tone or elevation instead.",
+    pattern: /\bactive:scale-[\w[\].,%-]+/g,
+    skipFile: (file) => file.includes(".test."),
+  },
+  {
+    id: "motion-animate-pulse-static",
+    message: "Static icons and cards never pulse; reserve pulse for live status only.",
+    pattern: /\banimate-pulse\b/g,
+    skipFile: (file) =>
+      !(file.startsWith("entities/repo/ui/") || file.startsWith("features/repo-docs-viewer/ui/")) ||
+      file.includes(".test."),
+  },
+  {
+    id: "motion-position-transition",
+    message: "Do not animate left/right/top/bottom; animate transform instead.",
+    pattern: /transition-\[[^\]]*\b(?:left|right|top|bottom)\b[^\]]*\]/g,
+    skipFile: (file) => !file.startsWith("shared/ui/") || file.includes(".test."),
+  },
+  {
+    id: "motion-duration-four-digit",
+    message: "Four-digit durations are never UI motion.",
+    pattern: /\bduration-[1-9]\d{3}\b/g,
+    skipFile: (file) => MARKETING(file) || file.includes(".test."),
+    skipLine: (line) => line.includes("animate-caret-blink"),
+  },
+  {
+    id: "overlay-no-blur",
+    message: "Overlays use the scrim token, not backdrop blur.",
+    pattern: /\bbackdrop-blur(?:-\w+)?\b/g,
+    skipFile: (file) =>
+      !(file === "shared/ui/core/sheet.tsx" || file === "shared/ui/core/dialog.tsx"),
+  },
+  {
+    id: "motion-duration",
+    message: "UI motion stays at or below 300ms.",
+    pattern: /duration-[4-9]\d\d\b/g,
+    skipFile: (file) => !file.startsWith("shared/ui/") || file.includes(".test."),
+  },
+  {
+    id: "motion-legacy-curve",
+    message:
+      "Use the ease-out token or cubic-bezier(0.23, 1, 0.32, 1); the legacy curves read sluggish.",
+    pattern: /cubic-bezier\(\s*(?:0\.4,\s*0,\s*(?:0\.2|1)|0\.25,\s*0\.8,\s*0\.25),\s*1\s*\)/g,
+  },
+  {
+    id: "motion-direction-reverse",
+    message: "There is no direction utility; write [animation-direction:reverse].",
+    pattern: /direction-\[reverse\]/g,
+    skipFile: (file) => file.includes(".test."),
+  },
+  {
+    id: "motion-transition-all-plain",
+    message: 'Never transition: "all"; name the properties.',
+    pattern: /transition:\s*["'`]all\b/g,
+    skipFile: (file) => !file.startsWith("shared/ui/") || file.includes(".test."),
+  },
+  {
+    id: "repo-map-node-ease-in-out",
+    message: "Repo map nodes dim over 150ms; duration-300 ease-in-out is the old hover.",
+    pattern: /duration-300 ease-in-out/g,
+    skipFile: (file) => file !== "features/repo-map/ui/repo-node.tsx",
+  },
+  {
+    id: "repo-map-dead-transition",
+    message: "The dead opacity transition was removed from the repo map.",
+    pattern: /className=\{cn\("transition-opacity duration-300"\)\}/g,
+    skipFile: (file) => file !== "features/repo-map/ui/repo-map.tsx",
+  },
+];
+
+const CHART_FILES = new Set([
+  "features/repo-analytics/ui/repo-trends-chart.tsx",
+  "features/manage-subscription/ui/usage-forecast-chart.tsx",
+  "entities/repo/ui/repo-quality-radar.tsx",
+  "entities/repo/ui/repo-complexity-scatter-chart.tsx",
+]);
+
+const HOVER_CURVE = "cubic-bezier(0.23, 1, 0.32, 1)";
+
+type FileRule = {
+  id: string;
+  message: string;
+  /** true = violation */
+  test: (file: string, content: string) => boolean;
+};
+
+const FILE_RULES: readonly FileRule[] = [
+  {
+    id: "chart-mount-animation",
+    message: "Dashboard charts render without a mount animation (isAnimationActive={false}).",
+    test: (file, content) => {
+      if (!CHART_FILES.has(file)) {
+        return false;
+      }
+      const series = content.match(/<(Area|Radar|Scatter)\b/g) ?? [];
+      const disabled = content.match(/isAnimationActive=\{false\}/g) ?? [];
+      return series.length > 0 && disabled.length !== series.length;
+    },
+  },
+  {
+    id: "marketing-chart-animation",
+    message: "The landing analytics chart stays animated; do not disable it.",
+    test: (file, content) =>
+      file === "widgets/landing/ui/analytics-chart.tsx" &&
+      content.includes("isAnimationActive={false}"),
+  },
+  {
+    id: "repo-map-hover-transition",
+    message: `Repo map edges dim over 120ms on ${HOVER_CURVE}.`,
+    test: (file, content) =>
+      [
+        "features/repo-map/model/use-map-layout.ts",
+        "features/repo-map/model/repo-map-hover.ts",
+      ].includes(file) && !content.includes(`transition: "opacity 120ms ${HOVER_CURVE}"`),
+  },
+  {
+    id: "repo-map-node-transition",
+    message: "Repo map nodes dim with transition-opacity duration-150.",
+    test: (file, content) =>
+      file === "features/repo-map/ui/repo-node.tsx" &&
+      !content.includes("transition-opacity duration-150"),
+  },
+  {
+    id: "exit-frame-pinned",
+    message: "Pin the final frame of every exit animation (fill-mode-forwards) in shared/ui.",
+    test: (file, content) => {
+      if (!file.startsWith("shared/ui/") || file.includes(".test.")) {
+        return false;
+      }
+      const exits = content.match(/\banimate-out\b/g)?.length ?? 0;
+      const pinned = content.match(/\bfill-mode-forwards\b/g)?.length ?? 0;
+      return exits > pinned;
+    },
+  },
+  {
+    id: "agent-panel-geometry",
+    message: "The agent panel never tweens layout offsets; snap geometry through style.",
+    test: (file, content) =>
+      file === "features/agent/ui/agent.tsx" &&
+      (/(?:animate|initial)=\{\{\s*(?:bottom|top|left|right):/.test(content) ||
+        /duration:\s*0\.45/.test(content)),
+  },
+  {
+    id: "button-press-budget",
+    message: "Button feedback stays at or below 160ms.",
+    test: (file, content) =>
+      file === "shared/ui/core/button.tsx" &&
+      [...content.matchAll(/duration-(\d+)/g)].some((match) => Number(match[1]) > 160),
+  },
+  {
+    id: "copy-button-budget",
+    message: "Copy-button feedback stays at or below 300ms.",
+    test: (file, content) =>
+      file === "shared/ui/kit/copy-button.tsx" &&
+      [...content.matchAll(/duration-(\d+)/g)].some((match) => Number(match[1]) > 300),
+  },
+  {
+    id: "repo-docs-fade-budget",
+    message: "Doc and diagram fades stay at or below 200ms.",
+    test: (file, content) =>
+      ["features/repo-docs-viewer/ui/repo-docs-content.tsx", "shared/ui/core/mermaid.tsx"].includes(
+        file,
+      ) && [...content.matchAll(/duration-(\d+)/g)].some((match) => Number(match[1]) > 200),
+  },
+  {
+    id: "sheet-exit-not-slower",
+    message: "A sheet must close at least as fast as it opens.",
+    test: (file, content) => {
+      if (file !== "shared/ui/core/sheet.tsx") {
+        return false;
+      }
+      const opened = [...content.matchAll(/data-\[state=open\]:duration-(\d+)/g)].map((match) =>
+        Number(match[1]),
+      );
+      const closed = [...content.matchAll(/data-\[state=closed\]:duration-(\d+)/g)].map((match) =>
+        Number(match[1]),
+      );
+      return opened.some((value) => !closed.some((exit) => exit <= value));
+    },
+  },
 ];
 
 type Violation = {
@@ -103,6 +303,12 @@ for await (const entry of new Glob("**/*.{ts,tsx}").scan({ cwd: ROOT })) {
   const file = relative(ROOT, path);
   const content = await Bun.file(path).text();
   const lines = content.split("\n");
+
+  for (const rule of FILE_RULES) {
+    if (rule.test(file, content)) {
+      violations.push({ file, line: 1, message: rule.message, rule: rule.id, value: "" });
+    }
+  }
 
   lines.forEach((line, index) => {
     const trimmed = line.trim();

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { pc } from "@/ui/colors";
 import { stripAnsi } from "@/ui/formatters";
 
 import { renderInlineMarkdown, renderMarkdownLine, resetMarkdownState } from "./markdown";
@@ -33,7 +34,7 @@ describe("renderMarkdownLine", () => {
   });
 
   it("renders an ordered list preserving its number", () => {
-    expect(stripAnsi(renderMarkdownLine("1. step one"))).toContain("1.");
+    expect(renderMarkdownLine("1. step one")).toContain(pc.cyan("1."));
   });
 
   it("keeps fenced code inside the block and closes it", () => {
@@ -47,13 +48,13 @@ describe("renderMarkdownLine", () => {
   });
 
   it("renders headings at all three levels", () => {
-    expect(stripAnsi(renderMarkdownLine("# H1"))).toContain("H1");
-    expect(stripAnsi(renderMarkdownLine("## H2"))).toContain("H2");
-    expect(stripAnsi(renderMarkdownLine("### H3"))).toContain("H3");
+    expect(stripAnsi(renderMarkdownLine("# H1"))).toBe("\nH1");
+    expect(stripAnsi(renderMarkdownLine("## H2"))).toBe("\n━━━ H2 ━━━");
+    expect(stripAnsi(renderMarkdownLine("### H3"))).toBe("\n▶ H3");
   });
 
   it("renders a blockquote with the quote bar", () => {
-    expect(stripAnsi(renderMarkdownLine("> quoted"))).toContain("quoted");
+    expect(stripAnsi(renderMarkdownLine("> quoted"))).toBe("│ quoted");
   });
 });
 

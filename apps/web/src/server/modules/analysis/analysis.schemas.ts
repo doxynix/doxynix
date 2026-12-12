@@ -1,4 +1,9 @@
-import { CursorMetaSchema, PRAnalysisStatusSchema, StatusSchema } from "@doxynix/shared";
+import {
+  CursorMetaSchema,
+  PRAnalysisStatusSchema,
+  RepoIdSchema,
+  StatusSchema,
+} from "@doxynix/shared";
 import * as z from "zod";
 
 const FileActionConfidenceSchema = z.enum(["high", "medium", "low"]);
@@ -96,6 +101,8 @@ export type QuickFileAuditResult = z.infer<typeof QuickFileAuditSchema> & {
 };
 
 export type DocumentFilePreviewResult = z.infer<typeof DocumentFilePreviewSchema> & {
+  analysisId?: string;
+  commitSha?: string;
   documentation: string;
   path: string;
 };
@@ -203,7 +210,10 @@ export const PrAiReviewOutputSchema = z.object({
     ),
 });
 
-export const AnalysisScopeInputSchema = z.object({ aid: z.string().optional(), repoId: z.uuid() });
+export const AnalysisScopeInputSchema = z.object({
+  aid: z.string().optional(),
+  repoId: RepoIdSchema,
+});
 
 export const AnalysisHistoryItemSchema = z.object({
   commitSha: z.string().nullable(),
@@ -261,7 +271,7 @@ export const PRCommentsOutputSchema = z.object({
 export const NodeContextInputSchema = z.object({
   aid: z.string().optional(),
   nodeId: z.string(),
-  repoId: z.uuid(),
+  repoId: RepoIdSchema,
 });
 
 const BreadcrumbSchema = z.object({ id: z.string(), label: z.string(), path: z.string() });

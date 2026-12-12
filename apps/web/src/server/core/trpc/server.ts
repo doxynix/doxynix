@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { NextRequest } from "next/server";
+import type { UserId } from "@doxynix/shared";
 
 import { TRPC_PREFIX } from "@/shared/config/env.client";
 import { IS_DEV } from "@/shared/config/env.flags";
@@ -82,8 +83,8 @@ export const ctxForUser = cache(
                 createdAt: user.createdAt,
                 email: user.email ?? "",
                 emailVerified: user.emailVerified,
-                id: userId,
-                image: user.image,
+                id: userId as UserId,
+                image: user.image ?? "",
                 name: user.name ?? "User",
                 role: user.role,
                 twoFactorEnabled: user.twoFactorEnabled,

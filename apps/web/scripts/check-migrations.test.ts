@@ -1,6 +1,11 @@
+import { readdirSync } from "node:fs";
+
+import { join } from "pathe";
 import { describe, expect, it } from "vitest";
 
 import { findPendingMigrations, localMigrations } from "./check-migrations";
+
+const MIGRATIONS_DIR = join(import.meta.dirname, "..", "prisma", "migrations");
 
 describe("findPendingMigrations", () => {
   it("reports nothing when every migration is applied", () => {
@@ -30,12 +35,14 @@ describe("findPendingMigrations", () => {
 });
 
 describe("localMigrations", () => {
-  it("reads the committed migration directories", () => {
-    const migrations = localMigrations();
+  it("reads every committed migration directory", () => {
+    const expected = readdirSync(MIGRATIONS_DIR, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+      .toSorted();
 
-    expect(migrations.length).toBeGreaterThan(0);
-    expect(migrations).toEqual(migrations.toSorted());
-    expect(migrations.every((name) => name.length > 0)).toBe(true);
+    expect(expected.length).toBeGreaterThan(0);
+    expect(localMigrations()).toEqual(expected);
   });
 
   it("does not include the migration lock file", () => {

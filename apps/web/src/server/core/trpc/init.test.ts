@@ -1,3 +1,4 @@
+import { NextRequest } from "next/server";
 import { ApiKeyScope, MessageCode } from "@doxynix/shared";
 import { getErrorShape, TRPCError } from "@trpc/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -32,16 +33,28 @@ vi.mock("@prisma/client", () => ({
 }));
 // This suite only exercises error formatting; the module graph reaches `core/db.ts` and must not
 // build a real client on top of the partial `@prisma/client` mock above.
-vi.mock("@/server/core/db", () => ({ prisma: {} }));
+vi.mock("@/server/core/db", () => ({
+  prisma: { user: { findUnique: mocks.prismaUserFindUnique } },
+}));
 
 const prismaError = (code: string) =>
   new MockPrismaClientKnownRequestError("db failed", { clientVersion: "test", code });
 
 const mocks = vi.hoisted(() => ({
-  appLogger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
+  after: vi.fn(),
+  appLogger: { error: vi.fn(), flush: vi.fn(), info: vi.fn(), warn: vi.fn() },
+  buildRequestStore: vi.fn(() => ({ requestId: "req-built" })),
+  getWorkspaceEntitlement: vi.fn(),
   isProd: false,
+  prismaUserFindUnique: vi.fn(),
+  resolveWorkspace: vi.fn(),
+  store: null as null | { requestId: string },
 }));
 
+vi.mock("next/server", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  after: mocks.after,
+}));
 vi.mock("@zenstackhq/runtime", () => ({ enhance: (db: any) => db }));
 vi.mock("@/shared/config/env.flags", () => ({
   IS_DEV: false,
@@ -50,20 +63,34 @@ vi.mock("@/shared/config/env.flags", () => ({
   },
   IS_TEST: true,
 }));
-vi.mock("@/server/core/workspaces/resolve-workspace", () => ({
-  resolveWorkspace: async () => ({ id: "workspace-1", reset: false, role: "OWNER" }),
+vi.mock("@/server/core/entitlements", () => ({
+  getWorkspaceEntitlement: mocks.getWorkspaceEntitlement,
 }));
-vi.mock("@/server/utils/request-context", () => ({
-  buildRequestStore: () => ({ requestId: "req-123" }),
-  requestContext: { getStore: () => ({ requestId: "req-123" }), run: (_s: any, fn: any) => fn() },
-  resolveRequestId: () => "req-123",
+vi.mock("@/server/core/workspaces/resolve-workspace", () => ({
+  resolveWorkspace: mocks.resolveWorkspace,
+}));
+// `resolveRequestId` stays real: the request-id fallback is one of the branches under test.
+vi.mock("@/server/utils/request-context", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  buildRequestStore: mocks.buildRequestStore,
+  requestContext: { getStore: () => mocks.store, run: (_s: any, fn: any) => fn() },
   withProcedureContext: (_parent: any, _overrides: any, fn: any) => fn(),
 }));
 vi.mock("../app-logger", () => ({ appLogger: mocks.appLogger }));
 
 import { AppError } from "@/server/core/api-error";
 
-import { createCallerFactory, createTRPCRouter, protectedProcedure, publicProcedure } from "./init";
+import type { Context } from "./context";
+import {
+  adminProcedure,
+  createCallerFactory,
+  createTRPCRouter,
+  entitlementProcedure,
+  ownerProcedure,
+  protectedProcedure,
+  publicProcedure,
+  workspaceProcedure,
+} from "./init";
 
 function buildConfig() {
   const router = createTRPCRouter({ test: publicProcedure.query(() => "ok") });
@@ -119,10 +146,36 @@ function buildShape(error: unknown) {
   return runErrorFormatter(error);
 }
 
+// Same formatter, but with the request visible, which is what the request-id fallback reads.
+function shapeForRequest(context: unknown) {
+  const config = buildConfig();
+  const ctx = context as Context;
+  const error = new TRPCError({ cause: new Error("boom"), code: "INTERNAL_SERVER_ERROR" });
+
+  return config.errorFormatter({
+    ctx,
+    error,
+    input: undefined,
+    path: "test",
+    shape: getErrorShape({
+      config,
+      ctx,
+      error,
+      input: undefined,
+      path: "test",
+      type: "query",
+    }),
+    type: "query",
+  });
+}
+
 describe("tRPC Error Formatting & Security Boundaries", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.isProd = false;
+    mocks.store = { requestId: "req-123" };
+    mocks.resolveWorkspace.mockResolvedValue({ id: "workspace-1", reset: false, role: "OWNER" });
+    mocks.getWorkspaceEntitlement.mockResolvedValue(null);
   });
 
   it("masks internal database errors and credentials in PROD mode to prevent data leaks", () => {
@@ -323,11 +376,347 @@ describe("tRPC Error Formatting & Security Boundaries", () => {
   });
 });
 
-function ctxFor(user: { banned: boolean; banExpires?: Date }, apiKeyScopes?: string[]) {
+describe("procedure tiers", () => {
+  it("serves a public procedure to an anonymous caller with a policy client attached", async () => {
+    const prisma = { user: { findUnique: mocks.prismaUserFindUnique } };
+    const router = createTRPCRouter({
+      probe: publicProcedure.query(({ ctx }) => ({ db: ctx.db, session: ctx.session })),
+    });
+    const caller = createCallerFactory(router)(
+      ctxFor({ banned: false }, undefined, { prisma, session: null }),
+    );
+
+    await expect(caller.probe()).resolves.toStrictEqual({ db: prisma, session: null });
+  });
+
+  it("opens its own request store when the caller did not provide one", async () => {
+    mocks.store = null;
+    const router = createTRPCRouter({ ping: publicProcedure.query(() => "pong") });
+    const caller = createCallerFactory(router)(ctxFor({ banned: false }));
+
+    await expect(caller.ping()).resolves.toBe("pong");
+    expect(mocks.buildRequestStore).toHaveBeenCalledWith(
+      expect.objectContaining({ method: "query", path: "ping", userId: "user-1" }),
+    );
+  });
+
+  describe("workspaceProcedure", () => {
+    const currentRouter = () =>
+      createTRPCRouter({ current: workspaceProcedure.query(({ ctx }) => ctx.workspace) });
+
+    it("resolves the workspace from the request header and hands it to the procedure", async () => {
+      const caller = createCallerFactory(currentRouter())(
+        ctxFor({ banned: false, name: "Ada" }, undefined, {
+          req: new Request("https://doxynix.test/api/trpc", {
+            headers: { "x-workspace-id": "ws-header" },
+          }),
+        }),
+      );
+
+      await expect(caller.current()).resolves.toStrictEqual({
+        id: "workspace-1",
+        reset: false,
+        role: "OWNER",
+      });
+      expect(mocks.resolveWorkspace).toHaveBeenCalledWith({
+        headerWorkspaceId: "ws-header",
+        name: "Ada",
+        strict: true,
+        userId: "user-1",
+      });
+    });
+
+    it("prefers the workspace the api key pins over the request header", async () => {
+      const caller = createCallerFactory(currentRouter())(
+        ctxFor({ banned: false }, undefined, {
+          apiKeyWorkspaceId: "ws-key",
+          req: new Request("https://doxynix.test/api/trpc", {
+            headers: { "x-workspace-id": "ws-header" },
+          }),
+        }),
+      );
+
+      await caller.current();
+
+      expect(mocks.resolveWorkspace).toHaveBeenCalledWith(
+        expect.objectContaining({ headerWorkspaceId: "ws-key" }),
+      );
+    });
+
+    it("rejects an anonymous caller before any workspace is resolved", async () => {
+      const caller = createCallerFactory(currentRouter())(
+        ctxFor({ banned: false }, undefined, { session: null }),
+      );
+
+      await expect(caller.current()).rejects.toMatchObject({
+        cause: { code: "UNAUTHORIZED", message: "You are not logged in" },
+      });
+      expect(mocks.resolveWorkspace).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("entitlementProcedure", () => {
+    const tierRouter = () =>
+      createTRPCRouter({ plan: entitlementProcedure.query(({ ctx }) => ctx.entitlement.planCode) });
+
+    const tierCaller = () => createCallerFactory(tierRouter())(ctxFor({ banned: false }));
+
+    it("hands the workspace entitlement to a paid, in-quota procedure", async () => {
+      const prisma = { user: { findUnique: mocks.prismaUserFindUnique } };
+      mocks.getWorkspaceEntitlement.mockResolvedValue(
+        entitlement({ planCode: "PRO", usedTokens: 999 }),
+      );
+
+      const caller = createCallerFactory(tierRouter())(
+        ctxFor({ banned: false }, undefined, { prisma }),
+      );
+
+      await expect(caller.plan()).resolves.toBe("PRO");
+      expect(mocks.getWorkspaceEntitlement).toHaveBeenCalledWith(prisma, "workspace-1");
+    });
+
+    it("answers PAYMENT_REQUIRED when the workspace has no subscription row", async () => {
+      mocks.getWorkspaceEntitlement.mockResolvedValue(null);
+
+      await expect(tierCaller().plan()).rejects.toMatchObject({
+        cause: { code: "PAYMENT_REQUIRED", message: "PAYMENT_REQUIRED" },
+      });
+    });
+
+    it("answers PAYMENT_REQUIRED when the subscription is suspended", async () => {
+      mocks.getWorkspaceEntitlement.mockResolvedValue(entitlement({ hasAccess: false }));
+
+      await expect(tierCaller().plan()).rejects.toMatchObject({
+        cause: { code: "PAYMENT_REQUIRED", message: "PAYMENT_REQUIRED" },
+      });
+    });
+
+    it("stops metered work at the monthly token ceiling", async () => {
+      mocks.getWorkspaceEntitlement.mockResolvedValue(
+        entitlement({ aiTokensPerMonth: 5000, usedTokens: 5000 }),
+      );
+
+      await expect(tierCaller().plan()).rejects.toMatchObject({
+        cause: { code: "FORBIDDEN", message: "LIMIT_EXCEEDED" },
+      });
+    });
+
+    it("lets an uncapped plan through no matter how many tokens were spent", async () => {
+      mocks.getWorkspaceEntitlement.mockResolvedValue(
+        entitlement({ aiTokensPerMonth: null, planCode: "ENTERPRISE", usedTokens: 9_000_000 }),
+      );
+
+      await expect(tierCaller().plan()).resolves.toBe("ENTERPRISE");
+    });
+  });
+
+  describe("ownerProcedure", () => {
+    const pingRouter = () => createTRPCRouter({ ping: ownerProcedure.query(() => "pong") });
+
+    it("lets the workspace owner through", async () => {
+      const caller = createCallerFactory(pingRouter())(ctxFor({ banned: false }));
+
+      await expect(caller.ping()).resolves.toBe("pong");
+    });
+
+    it("rejects a resolved member who is not the owner", async () => {
+      mocks.resolveWorkspace.mockResolvedValue({ id: "workspace-1", reset: false, role: "ADMIN" });
+      const caller = createCallerFactory(pingRouter())(ctxFor({ banned: false }));
+
+      await expect(caller.ping()).rejects.toMatchObject({
+        cause: { code: "FORBIDDEN", message: "Owner rights required" },
+      });
+    });
+  });
+
+  describe("adminProcedure", () => {
+    const pingRouter = () => createTRPCRouter({ ping: adminProcedure.query(() => "pong") });
+
+    it("rejects a non-admin before reading the second-factor row", async () => {
+      const caller = createCallerFactory(pingRouter())(ctxFor({ banned: false, role: "USER" }));
+
+      await expect(caller.ping()).rejects.toMatchObject({
+        cause: { code: "FORBIDDEN", message: "Admin rights required" },
+      });
+      expect(mocks.prismaUserFindUnique).not.toHaveBeenCalled();
+    });
+
+    it("lets an admin with two-factor enabled through", async () => {
+      mocks.prismaUserFindUnique.mockResolvedValue({
+        _count: { passkeys: 0 },
+        twoFactorEnabled: true,
+      });
+      const caller = createCallerFactory(pingRouter())(ctxFor({ banned: false, role: "ADMIN" }));
+
+      await expect(caller.ping()).resolves.toBe("pong");
+      expect(mocks.prismaUserFindUnique).toHaveBeenCalledWith({
+        select: { _count: { select: { passkeys: true } }, twoFactorEnabled: true },
+        where: { id: "user-1" },
+      });
+    });
+
+    it("lets an admin who registered a passkey through without TOTP", async () => {
+      mocks.prismaUserFindUnique.mockResolvedValue({
+        _count: { passkeys: 1 },
+        twoFactorEnabled: false,
+      });
+      const caller = createCallerFactory(pingRouter())(ctxFor({ banned: false, role: "ADMIN" }));
+
+      await expect(caller.ping()).resolves.toBe("pong");
+    });
+
+    it("blocks an admin who has neither TOTP nor a passkey", async () => {
+      mocks.prismaUserFindUnique.mockResolvedValue({
+        _count: { passkeys: 0 },
+        twoFactorEnabled: false,
+      });
+      const caller = createCallerFactory(pingRouter())(ctxFor({ banned: false, role: "ADMIN" }));
+
+      await expect(caller.ping()).rejects.toMatchObject({
+        cause: { code: "FORBIDDEN", message: expect.stringContaining("two-factor") },
+      });
+    });
+
+    it("blocks an admin whose user row disappeared", async () => {
+      mocks.prismaUserFindUnique.mockResolvedValue(null);
+      const caller = createCallerFactory(pingRouter())(ctxFor({ banned: false, role: "ADMIN" }));
+
+      await expect(caller.ping()).rejects.toMatchObject({
+        cause: { code: "FORBIDDEN", message: expect.stringContaining("two-factor") },
+      });
+    });
+  });
+});
+
+describe("logger middleware channels", () => {
+  it("reports an unexpected failure on the error channel and still fails the caller", async () => {
+    const router = createTRPCRouter({
+      boom: publicProcedure.query(() => {
+        throw new Error("socket hang up");
+      }),
+    });
+    const caller = createCallerFactory(router)(ctxFor({ banned: false }));
+
+    await expect(caller.boom()).rejects.toMatchObject({ code: "INTERNAL_SERVER_ERROR" });
+    expect(mocks.appLogger.error).toHaveBeenCalledTimes(1);
+    expect(mocks.appLogger.warn).not.toHaveBeenCalled();
+    expect(mocks.after).not.toHaveBeenCalled();
+  });
+
+  it("reports an expected rejection on the warning channel, not as an incident", async () => {
+    const router = createTRPCRouter({
+      missing: publicProcedure.query(() => {
+        throw new AppError({
+          code: "NOT_FOUND",
+          messageCode: MessageCode.REPO_NOT_FOUND,
+          publicMessage: "Repository not found",
+        });
+      }),
+    });
+    const caller = createCallerFactory(router)(ctxFor({ banned: false }));
+
+    await expect(caller.missing()).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(mocks.appLogger.warn).toHaveBeenCalledTimes(1);
+    expect(mocks.appLogger.error).not.toHaveBeenCalled();
+  });
+
+  it("logs a legacy TRPCError thrown without a cause on the warning channel", async () => {
+    const router = createTRPCRouter({
+      stale: publicProcedure.query(() => {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid cursor" });
+      }),
+    });
+    const caller = createCallerFactory(router)(ctxFor({ banned: false }));
+
+    await expect(caller.stale()).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    expect(mocks.appLogger.warn).toHaveBeenCalledTimes(1);
+    expect(mocks.appLogger.error).not.toHaveBeenCalled();
+  });
+
+  it("flushes the logger after an unexpected failure in production", async () => {
+    mocks.isProd = true;
+    const router = createTRPCRouter({
+      boom: publicProcedure.query(() => {
+        throw new Error("socket hang up");
+      }),
+    });
+    const caller = createCallerFactory(router)(ctxFor({ banned: false }));
+
+    await expect(caller.boom()).rejects.toMatchObject({ code: "INTERNAL_SERVER_ERROR" });
+    expect(mocks.after).toHaveBeenCalledTimes(1);
+
+    const [flush] = mocks.after.mock.calls[0] as [() => Promise<void>];
+    await flush();
+
+    expect(mocks.appLogger.flush).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("errorFormatter request id", () => {
+  it("falls back to the incoming request header when no store is open", () => {
+    mocks.store = null;
+
+    const shape = shapeForRequest({
+      req: new NextRequest("https://doxynix.test/api/trpc", {
+        headers: { "x-request-id": "edge-trace-1" },
+      }),
+    });
+
+    expect(shape.data.requestId).toBe("edge-trace-1");
+  });
+
+  it("reports unknown when neither a store nor a usable header exists", () => {
+    mocks.store = null;
+
+    const shape = shapeForRequest({
+      req: new NextRequest("https://doxynix.test/api/trpc", {
+        headers: { "x-request-id": "not a valid id" },
+      }),
+    });
+
+    expect(shape.data.requestId).toBe("unknown");
+  });
+});
+
+function entitlement(overrides: Record<string, unknown> = {}) {
+  return {
+    accessState: "ACTIVE",
+    aiTokensPerMonth: 100_000,
+    analysesPerMonth: null,
+    autoResync: false,
+    graceEndsAt: null,
+    hasAccess: true,
+    planCode: "PRO",
+    privateReposAllowed: true,
+    prReviews: true,
+    reposLimit: null,
+    revision: 1n,
+    seatLimit: 3,
+    usedAnalyses: 0,
+    usedTokens: 0,
+    ...overrides,
+  };
+}
+
+function ctxFor(
+  user: {
+    banExpires?: Date;
+    banned: boolean;
+    id?: string;
+    name?: string;
+    role?: string;
+  },
+  apiKeyScopes?: string[],
+  extra: Record<string, unknown> = {},
+) {
   return {
     ...(apiKeyScopes != null && { apiKeyScopes }),
-    prisma: {},
-    req: {} as any,
-    session: { session: { id: "api-key" }, user },
+    prisma: { user: { findUnique: mocks.prismaUserFindUnique } },
+    req: new Request("https://doxynix.test/api/trpc"),
+    session: {
+      session: { id: "api-key" },
+      user: { id: "user-1", name: "Ada", ...user },
+    },
+    ...extra,
   } as any;
 }

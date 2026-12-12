@@ -1,3 +1,6 @@
+# Rule fixtures deliberately contain the patterns the rules forbid.
+.semgrep/rules/
+
 # Vendored third-party skills; renovate.json already ignores this path.
 .agents/
 .claude/

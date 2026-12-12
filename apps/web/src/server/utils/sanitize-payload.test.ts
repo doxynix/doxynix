@@ -212,9 +212,82 @@ describe("shared/lib/utils:sanitizePayload", () => {
 
   it("handles BigInt and non-object primitives safely", () => {
     expect(sanitizePayload(BigInt(123_456_789))).toBe("123456789");
+    expect(sanitizePayload({ big: 10n })).toEqual({ big: "10" });
     expect(sanitizePayload(null)).toBeNull();
     expect(sanitizePayload(undefined)).toBeUndefined();
     expect(sanitizePayload(42)).toBe(42);
+    expect(sanitizePayload(true)).toBe(true);
+  });
+
+  it("returns a function input untouched instead of trying to serialize it", () => {
+    const fn = () => "not serializable";
+    expect(sanitizePayload(fn)).toBe(fn);
+  });
+
+  it("redacts sensitive keys written with snake_case or kebab-case", () => {
+    const result = sanitizePayload({
+      card_number: "4242424242424242",
+      "card-number": "4242424242424242",
+      new_password: "hunter2",
+      password_hash: "deadbeef",
+      session_token: "s",
+      "signing-key": "k",
+    }) as Record<string, unknown>;
+
+    expect(result).toEqual({
+      card_number: "[REDACTED]",
+      "card-number": "[REDACTED]",
+      new_password: "[REDACTED]",
+      password_hash: "[REDACTED]",
+      session_token: "[REDACTED]",
+      "signing-key": "[REDACTED]",
+    });
+  });
+
+  it("redacts full-length github_pat_ and gho_ tokens, not just their prefix", () => {
+    const fineGrained = `github_pat_11ABCDEFG0${"h".repeat(50)}`;
+    const oauth = `gho_${"i".repeat(36)}`;
+    const result = sanitizePayload(`a=${fineGrained} b=${oauth}`) as string;
+
+    expect(result).toBe("a=[REDACTED_GH_TOKEN] b=[REDACTED_GH_TOKEN]");
+    expect(result).not.toContain(fineGrained);
+    expect(result).not.toContain(oauth);
+  });
+
+  it("redacts a bearer credential separated by more than one space", () => {
+    const result = sanitizePayload("Authorization: Bearer  two-spaces-secret") as string;
+
+    expect(result).not.toContain("two-spaces-secret");
+    expect(result).toContain("[REDACTED]");
+  });
+
+  it("reports a serialization failure instead of throwing", () => {
+    const exploding = {
+      toJSON() {
+        throw new TypeError("cannot serialize");
+      },
+    };
+
+    expect(sanitizePayload(exploding)).toEqual({
+      _sanitization_error: true,
+      error_name: "TypeError",
+      reason: "Sanitization failed",
+      type_was: "object",
+    });
+  });
+
+  it("reports UnknownError when serialization throws a non-Error", () => {
+    const spy = vi.spyOn(JSON, "stringify").mockImplementationOnce(() => {
+      throw { name: "NotAnError" };
+    });
+
+    expect(sanitizePayload({ anything: 1 })).toEqual({
+      _sanitization_error: true,
+      error_name: "UnknownError",
+      reason: "Sanitization failed",
+      type_was: "object",
+    });
+    spy.mockRestore();
   });
 });
 
@@ -239,6 +312,25 @@ describe("shared/lib/utils:sanitizeObject", () => {
   it("converts bigint values to strings", () => {
     expect(sanitizeObject({ n: 10n })).toEqual({ n: "10" });
   });
+
+  it("returns {} for a function input", () => {
+    expect(sanitizeObject(() => 1)).toEqual({});
+  });
+
+  it("returns {} when serialization collapses the input to a primitive", () => {
+    expect(sanitizeObject({ toJSON: () => 5 })).toEqual({});
+    expect(sanitizeObject({ toJSON: () => null })).toEqual({});
+  });
+
+  it("reports a serialization failure as an error record", () => {
+    const exploding = {
+      toJSON() {
+        throw new Error("cannot serialize");
+      },
+    };
+
+    expect(sanitizeObject(exploding)).toEqual({ _error: "Sanitization failed" });
+  });
 });
 
 describe("shared/lib/utils:maskSensitiveFields", () => {
@@ -249,7 +341,49 @@ describe("shared/lib/utils:maskSensitiveFields", () => {
 
   it("returns original data if model is not in encryption map", () => {
     const data = { secret: "123" };
-    expect(maskSensitiveFields("UnknownModel", data)).toEqual(data);
+    expect(maskSensitiveFields("UnknownModel", data)).toBe(data);
+  });
+
+  it("masks every element of an array without dropping items", () => {
+    const data = [{ email: "a@example.com" }, { email: "b@example.com", name: "Bob" }];
+
+    const masked = maskSensitiveFields("User", data) as typeof data;
+
+    expect(masked).toEqual([
+      { email: "[ENCRYPTED_MASKED]" },
+      { email: "[ENCRYPTED_MASKED]", name: "[ENCRYPTED_MASKED]" },
+    ]);
+  });
+
+  it("walks arbitrarily deep nested objects at the root and under data", () => {
+    const masked = maskSensitiveFields("ApiKey", {
+      data: { profile: { secret: "deep@example.com" } },
+      outer: { inner: { secret: "abc123" } },
+    }) as {
+      data: { profile: { secret: string } };
+      outer: { inner: { secret: string } };
+    };
+
+    expect(masked.data.profile.secret).toBe("[ENCRYPTED_MASKED]");
+    expect(masked.outer.inner.secret).toBe("[ENCRYPTED_MASKED]");
+  });
+
+  it("survives null branches while walking the payload", () => {
+    const data = { nested: null, values: [null, 1, "x"] };
+
+    expect(() => maskSensitiveFields("User", data)).not.toThrow();
+    expect(maskSensitiveFields("User", { nested: null })).toEqual({ nested: null });
+    expect(maskSensitiveFields("User", { data: null })).toEqual({ data: null });
+  });
+
+  it("only masks string-valued sensitive fields", () => {
+    const masked = maskSensitiveFields("User", {
+      email: 42,
+      emailHash: null,
+      name: "Alice",
+    }) as Record<string, unknown>;
+
+    expect(masked).toEqual({ email: 42, emailHash: null, name: "[ENCRYPTED_MASKED]" });
   });
 
   it("masks sensitive fields at root and inside nested data object", () => {

@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { skipToken, useInfiniteQuery, useMutation } from "@tanstack/react-query";
+import { skipToken, useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 
@@ -22,6 +22,7 @@ type RenderedComment = RouterOutput["analysis"]["getComments"]["renderedComments
 
 export function usePrDetails({ analysis, impact, repoId }: Options) {
   const trpc = useTRPC();
+  const queryClient = useQueryClient();
   const t = useTranslations("Dashboard");
 
   const prAnalysisId = analysis?.analysis.id;
@@ -81,6 +82,14 @@ export function usePrDetails({ analysis, impact, repoId }: Options) {
         fix_id: data.fixId,
         repo_id: repoId,
       });
+      if (prAnalysisId != null) {
+        void queryClient.invalidateQueries({
+          queryKey: trpc.analysis.listFixes.infiniteQueryKey({
+            limit: PR_FIXES_PAGE_SIZE,
+            prAnalysisId,
+          }),
+        });
+      }
     }
   };
 
@@ -99,6 +108,10 @@ export function usePrDetails({ analysis, impact, repoId }: Options) {
   );
 
   const fixOne = (comment: RenderedComment) => {
+    if (prAnalysisId == null) {
+      return;
+    }
+
     createFixMutation.mutate({
       findings: [
         commentToFinding({

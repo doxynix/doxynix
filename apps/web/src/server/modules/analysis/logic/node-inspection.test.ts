@@ -60,7 +60,21 @@ describe("buildSuggestedPathsForEntry", () => {
       context: {
         docInput: {
           sections: {
-            onboarding: { body: { firstLookPaths: ["src/onboard.ts", "lib/outside.ts"] } },
+            onboarding: {
+              body: {
+                firstLookPaths: [
+                  "src/look1.ts",
+                  "src/look2.ts",
+                  "src/look3.ts",
+                  "src/look4.ts",
+                  "src/look5.ts",
+                  "src/look6.ts",
+                  "src/look7.ts",
+                  "src/look8.ts",
+                  "lib/outside.ts",
+                ],
+              },
+            },
           },
         },
       },
@@ -69,9 +83,10 @@ describe("buildSuggestedPathsForEntry", () => {
       relatedChildPaths: [],
     });
 
-    expect(result).toContain("src/onboard.ts");
+    expect(result).toHaveLength(6);
+    expect(result).toContain("src/look1.ts");
+    expect(result).not.toContain("src/look7.ts");
     expect(result).not.toContain("lib/outside.ts");
-    expect(result.length).toBeLessThanOrEqual(6);
   });
 });
 

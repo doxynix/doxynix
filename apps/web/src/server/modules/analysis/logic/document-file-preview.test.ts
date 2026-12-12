@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { DocumentFilePreviewSchema } from "../analysis.schemas";
 import { runDocumentFilePreview } from "./document-file-preview";
 
 // DXNX-239. Only system boundaries are mocked; the surgical edit applier and shared heuristics run for real
@@ -13,6 +14,7 @@ const USER_ID = "0195a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5d";
 
 type CallArgs = {
   attemptMetadata?: Record<string, unknown>;
+  outputSchema?: unknown;
   prompt: string;
   system: string;
   taskType?: string;
@@ -81,6 +83,7 @@ describe("runDocumentFilePreview", () => {
       attemptMetadata: { filePath: "src/math/add.ts", operation: "document-file-preview" },
       taskType: "creative",
     });
+    expect(firstCall().outputSchema).toBe(DocumentFilePreviewSchema);
   });
 
   it("applies a proposed search-and-replace edit to the code", async () => {
@@ -168,6 +171,39 @@ describe("runDocumentFilePreview", () => {
 
     expect(callWithFallback).not.toHaveBeenCalled();
     expect(result.summary).toMatch(/lock|build metadata/i);
+  });
+
+  // breaks when: analysisId/commitSha are dropped from the result, so a preview cannot be traced
+  // back to the analysis it came from.
+  it("carries the analysis reference on a model-produced preview", async () => {
+    const result = await runDocumentFilePreview(USER_ID, {
+      ...FILE_ACTION,
+      analysisId: "analysis-1",
+      commitSha: "a".repeat(40),
+    });
+
+    expect(result.analysisId).toBe("analysis-1");
+    expect(result.commitSha).toBe("a".repeat(40));
+  });
+
+  it("carries the analysis reference on a fallback preview", async () => {
+    const result = await runDocumentFilePreview(USER_ID, {
+      ...FILE_ACTION,
+      analysisId: "analysis-1",
+      commitSha: "a".repeat(40),
+      content: "\n \t ",
+    });
+
+    expect(callWithFallback).not.toHaveBeenCalled();
+    expect(result.analysisId).toBe("analysis-1");
+    expect(result.commitSha).toBe("a".repeat(40));
+  });
+
+  it("reports no analysis reference when the input has none", async () => {
+    const result = await runDocumentFilePreview(USER_ID, FILE_ACTION);
+
+    expect(result.analysisId).toBeUndefined();
+    expect(result.commitSha).toBeUndefined();
   });
 
   it("returns a fallback for an env file without calling the model", async () => {

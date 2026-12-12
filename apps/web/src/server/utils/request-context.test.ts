@@ -3,11 +3,15 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   anonymizeIp,
+  buildRequestStore,
   deriveProcedureStore,
+  generateRequestId,
   getCountry,
   getIp,
   getUa,
   requestContext,
+  resolveRequestId,
+  sanitizeRequestId,
   withProcedureContext,
 } from "./request-context";
 
@@ -196,6 +200,171 @@ describe("withProcedureContext", () => {
     });
 
     expect(child.userId).toBe("user-2");
+  });
+});
+
+describe("sanitizeRequestId", () => {
+  it("returns undefined for missing ids", () => {
+    expect(sanitizeRequestId(null)).toBeUndefined();
+    expect(sanitizeRequestId(undefined)).toBeUndefined();
+  });
+
+  it("trims surrounding whitespace", () => {
+    expect(sanitizeRequestId("  req-abc_123  ")).toBe("req-abc_123");
+  });
+
+  it("rejects blank ids", () => {
+    expect(sanitizeRequestId("   ")).toBeUndefined();
+  });
+
+  it("accepts 64 characters and rejects 65", () => {
+    const atLimit = "a".repeat(64);
+
+    expect(sanitizeRequestId(atLimit)).toBe(atLimit);
+    expect(sanitizeRequestId("a".repeat(65))).toBeUndefined();
+  });
+
+  it("rejects ids with characters outside the allowed set", () => {
+    expect(sanitizeRequestId("req 123")).toBeUndefined();
+    expect(sanitizeRequestId("req/123")).toBeUndefined();
+  });
+
+  it("accepts a single character", () => {
+    expect(sanitizeRequestId("a")).toBe("a");
+  });
+});
+
+describe("resolveRequestId", () => {
+  it("prefers a valid existing id over the header", () => {
+    const request = createRequest({ "x-request-id": "from-header" });
+
+    expect(resolveRequestId(request, "from-caller")).toBe("from-caller");
+  });
+
+  it("sanitizes the existing id", () => {
+    const request = createRequest({ "x-request-id": "from-header" });
+
+    expect(resolveRequestId(request, "  caller-id  ")).toBe("caller-id");
+  });
+
+  it("does not fall back to the header when the existing id is invalid", () => {
+    const request = createRequest({ "x-request-id": "from-header" });
+
+    expect(resolveRequestId(request, "bad id")).toBeUndefined();
+  });
+
+  it("falls back to the x-request-id header", () => {
+    const request = createRequest({ "x-request-id": "from-header" });
+
+    expect(resolveRequestId(request)).toBe("from-header");
+  });
+
+  it("returns undefined without an existing id or a request", () => {
+    expect(resolveRequestId(undefined)).toBeUndefined();
+    expect(resolveRequestId(createRequest())).toBeUndefined();
+  });
+});
+
+describe("generateRequestId", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("returns a random uuid", () => {
+    expect(generateRequestId()).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+    );
+  });
+
+  it("throws when the runtime has no crypto.randomUUID", () => {
+    vi.stubGlobal("crypto", {});
+
+    expect(() => generateRequestId()).toThrow("crypto.randomUUID is not available in this runtime");
+  });
+});
+
+describe("buildRequestStore", () => {
+  const headers = {
+    origin: "https://app.test",
+    referer: "https://app.test/repos",
+    "user-agent": "vitest-agent",
+    "x-forwarded-for": "203.0.113.45",
+    "x-request-id": "hdr-request-1",
+    "x-vercel-ip-country": "de",
+  };
+
+  it("copies the request metadata into the store", () => {
+    const store = buildRequestStore({
+      apiKeyScopes: ["repo:read"],
+      method: "POST",
+      path: "/api/trpc",
+      req: createRequest(headers),
+      userId: "user-1",
+      userRole: "ADMIN",
+      workspaceId: "ws-1",
+    });
+
+    expect(store.apiKeyScopes).toEqual(["repo:read"]);
+    expect(store.auditRealtime?.published).toBe(false);
+    expect(store.country).toBe("DE");
+    expect(store.ip).toBe("203.0.113.0");
+    expect(store.method).toBe("POST");
+    expect(store.origin).toBe("https://app.test");
+    expect(store.path).toBe("/api/trpc");
+    expect(store.referer).toBe("https://app.test/repos");
+    expect(store.requestId).toBe("hdr-request-1");
+    expect(store.userAgent).toBe("vitest-agent");
+    expect(store.userId).toBe("user-1");
+    expect(store.userRole).toBe("ADMIN");
+    expect(store.workspaceId).toBe("ws-1");
+  });
+
+  it("leaves origin and referer unset when the request has no such headers", () => {
+    const store = buildRequestStore({ method: "GET", path: "/", req: createRequest() });
+
+    expect(store.origin).toBeUndefined();
+    expect(store.referer).toBeUndefined();
+  });
+
+  it("gives every store fresh memo maps and audit state", () => {
+    const first = buildRequestStore({ method: "GET", path: "/a", req: createRequest() });
+    const second = buildRequestStore({ method: "GET", path: "/b", req: createRequest() });
+
+    expect(first.entitlementMemo).toBeInstanceOf(Map);
+    expect(first.githubTokenMemo).toBeInstanceOf(Map);
+    expect(first.workspaceMemo).toBeInstanceOf(Map);
+    expect(first.entitlementMemo).not.toBe(second.entitlementMemo);
+    expect(first.githubTokenMemo).not.toBe(second.githubTokenMemo);
+    expect(first.workspaceMemo).not.toBe(second.workspaceMemo);
+    expect(first.auditRealtime).not.toBe(second.auditRealtime);
+  });
+
+  it("generates a request id when neither the caller nor the header supplies one", () => {
+    const store = buildRequestStore({ method: "GET", path: "/", req: createRequest() });
+
+    expect(store.requestId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-/);
+  });
+
+  it("prefers a valid caller-supplied request id over the header", () => {
+    const store = buildRequestStore({
+      method: "GET",
+      path: "/",
+      req: createRequest({ "x-request-id": "from-header" }),
+      requestId: "from-caller",
+    });
+
+    expect(store.requestId).toBe("from-caller");
+  });
+
+  it("falls back to the header when the caller-supplied request id is invalid", () => {
+    const store = buildRequestStore({
+      method: "GET",
+      path: "/",
+      req: createRequest({ "x-request-id": "from-header" }),
+      requestId: "bad id",
+    });
+
+    expect(store.requestId).toBe("from-header");
   });
 });
 

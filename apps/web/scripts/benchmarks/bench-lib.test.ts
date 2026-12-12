@@ -14,8 +14,8 @@ describe("benchStats", () => {
   it("computes p95 and p99 from the sorted sample", () => {
     const s = benchStats(Array.from({ length: 100 }, (_, i) => i + 1));
     expect(s.median).toBe(50);
-    expect(s.p95).toBeGreaterThanOrEqual(s.median);
-    expect(s.p99).toBeGreaterThanOrEqual(s.p95);
+    expect(s.p95).toBe(95);
+    expect(s.p99).toBe(99);
   });
 
   it("returns zeroes rather than NaN for an empty sample", () => {

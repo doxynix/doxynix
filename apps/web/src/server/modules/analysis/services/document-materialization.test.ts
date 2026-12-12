@@ -7,6 +7,12 @@ describe("document-materialization", () => {
     expect(resolveDocumentMaterializedPath({ sourcePath: "src/app.ts", type: "README" })).toBe(
       "README.md",
     );
+    expect(
+      resolveDocumentMaterializedPath({ sourcePath: "src/app.ts", type: "CONTRIBUTING" }),
+    ).toBe("CONTRIBUTING.md");
+    expect(resolveDocumentMaterializedPath({ sourcePath: "src/app.ts", type: "CHANGELOG" })).toBe(
+      "CHANGELOG.md",
+    );
     expect(resolveDocumentMaterializedPath({ sourcePath: "src/app.ts", type: "API" })).toBe(
       "docs/API.md",
     );

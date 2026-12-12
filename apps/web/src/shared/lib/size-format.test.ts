@@ -13,12 +13,17 @@ describe("formatSize", () => {
   it("formats bytes into KB, MB and GB with one decimal or integer formatting", () => {
     expect(formatSize(500)).toMatch(/^500(?:\.0)? B$/);
     expect(formatSize(1024)).toMatch(/^1(?:\.0)? KB$/);
-    expect(formatSize(1_500_000)).toMatch(/MB|KB/);
+    expect(formatSize(1_572_864)).toBe("1.5 MB");
     expect(formatSize(5_368_709_120)).toMatch(/GB/);
   });
 
   it("formats exact thresholds correctly", () => {
     expect(formatSize(1024 ** 2)).toMatch(/^1(?:\.0)? MB$/);
     expect(formatSize(1024 ** 3)).toMatch(/^1(?:\.0)? GB$/);
+  });
+
+  it("formats TB and clamps beyond the largest unit", () => {
+    expect(formatSize(1024 ** 4)).toBe("1 TB");
+    expect(formatSize(1024 ** 5)).toBe("1024 TB");
   });
 });

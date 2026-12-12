@@ -171,6 +171,7 @@ export class FixService {
     const blockRegex =
       /<{7} (SEARCH|ORIGINAL)\r?\n([\S\s]*?)\r?\n={7}\r?\n([\S\s]*?)\r?\n>{7} (REPLACE|UPDATED)/g;
 
+    const usesCrlf = original.includes("\r\n");
     let fileContent = original.replaceAll("\r\n", "\n");
     let match: RegExpExecArray | null = null;
 
@@ -208,7 +209,7 @@ export class FixService {
       fileContent = content;
     }
 
-    return fileContent;
+    return usesCrlf ? fileContent.replaceAll("\n", "\r\n") : fileContent;
   }
 
   private static parseFixedCodeResponse(
@@ -359,7 +360,10 @@ export class FixService {
         newContent: fixedCodeMap[file.filePath] ?? file.newContent,
       }));
 
-      const validFixedFiles = fixedFiles.filter((f) => f.newContent.length > 0);
+      // A SEARCH block that matches nothing returns the original content; that is not a fix.
+      const validFixedFiles = fixedFiles.filter(
+        (f) => f.newContent.length > 0 && f.newContent !== input.fileContents[f.filePath],
+      );
 
       if (validFixedFiles.length === 0) {
         throw new Error("AI failed to generate any fixed file content");

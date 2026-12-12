@@ -1,4 +1,5 @@
 import {
+  ApiKeyIdSchema,
   ApiKeySchema,
   CreateApiKeySchema,
   CursorMetaSchema,
@@ -40,21 +41,21 @@ export const apiKeyRouter = createTRPCRouter({
     }),
 
   revoke: workspaceProcedure
-    .input(z.object({ id: z.uuid() }))
+    .input(z.object({ id: ApiKeyIdSchema }))
     .output(z.object({ success: z.boolean() }))
     .mutation(async ({ ctx, input }) => {
       return apiKeyService.revoke(ctx.db, input.id, ctx.session.user.id, ctx.workspace.id);
     }),
 
   rotate: workspaceProcedure
-    .input(z.object({ id: z.uuid() }))
+    .input(z.object({ id: ApiKeyIdSchema }))
     .output(z.object({ gracePeriodDays: z.number(), id: z.uuid(), key: z.string() }))
     .mutation(async ({ ctx, input }) => {
       return apiKeyService.rotate(ctx.db, input.id, ctx.session.user.id, ctx.workspace.id);
     }),
 
   touch: workspaceProcedure
-    .input(z.object({ id: z.uuid() }))
+    .input(z.object({ id: ApiKeyIdSchema }))
     .output(z.object({ success: z.boolean() }))
     .mutation(async ({ ctx, input }) => {
       return apiKeyService.touch(ctx.db, input.id, ctx.session.user.id, ctx.workspace.id);

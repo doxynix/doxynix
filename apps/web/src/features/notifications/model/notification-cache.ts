@@ -77,8 +77,12 @@ export function patchMarkAllStats(stats: Stats | undefined) {
   return stats == null ? stats : { ...stats, unread: 0 };
 }
 
-export function patchMarkAsStats(stats: Stats | undefined, wasRead: boolean, isRead: boolean) {
-  if (stats == null || wasRead === isRead) {
+export function patchMarkAsStats(
+  stats: Stats | undefined,
+  wasRead: boolean | undefined,
+  isRead: boolean,
+) {
+  if (stats == null || wasRead == null || wasRead === isRead) {
     return stats;
   }
 

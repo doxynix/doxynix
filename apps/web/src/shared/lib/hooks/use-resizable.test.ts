@@ -5,15 +5,16 @@ import {
   type PointerEvent as ReactPointerEvent,
   useEffect,
 } from "react";
+import { renderToString } from "react-dom/server";
 import { act, fireEvent, render, renderHook } from "@testing-library/react";
 import type { Mock } from "vitest";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useResizable } from "./use-resizable";
 
 if (typeof window !== "undefined" && typeof window.PointerEvent === "undefined") {
-  // @ts-expect-error Mock PointerEvent for jsdom
-  window.PointerEvent = class PointerEvent extends MouseEvent {};
+  //  Mock PointerEvent for jsdom
+  window.PointerEvent = class PointerEvent extends MouseEvent {} as unknown as typeof PointerEvent;
 }
 
 // Waits a frame so the hook's rAF-batched width update lands.
@@ -143,6 +144,33 @@ describe("useResizable", () => {
       renderHook(() => useResizable({ defaultWidth: 250, storageKey: "sidebar-width" }));
 
       expect(localStorage.length).toBe(0);
+    });
+
+    it("ignores storage when no storage key is configured, even for a key named 'undefined'", () => {
+      localStorage.setItem("undefined", "300");
+
+      const { result } = renderHook(() => useResizable({ defaultWidth: 250 }));
+
+      expect(result.current.width).toBe(250);
+    });
+
+    it("keeps the width it read at mount when storage changes out of band", () => {
+      localStorage.setItem("w", "300");
+
+      const { result } = renderHook(() =>
+        useResizable({ defaultWidth: 250, maxWidth: 600, minWidth: 100, storageKey: "w" }),
+      );
+      expect(result.current.width).toBe(300);
+
+      localStorage.setItem("w", "500");
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: 900 });
+      act(() => {
+        window.dispatchEvent(new Event("resize"));
+      });
+
+      expect(result.current.width).toBe(300);
+
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: 1024 });
     });
   });
 
@@ -310,6 +338,20 @@ describe("useResizable", () => {
       expect(document.body.style.cursor).toBe("");
       expect(document.body.style.userSelect).toBe("");
     });
+
+    it("writes the current width to an attached panel when a drag starts", () => {
+      const panel = document.createElement("div");
+      const { result } = renderHook(() => useResizable());
+
+      act(() => {
+        result.current.panelRef.current = panel;
+      });
+      act(() => {
+        result.current.handleProps.onPointerDown(down(250));
+      });
+
+      expect(panel.style.width).toBe("256px");
+    });
   });
 
   describe("keyboard", () => {
@@ -339,6 +381,18 @@ describe("useResizable", () => {
       });
 
       expect(result.current.width).toBe(316);
+    });
+
+    it("shrinks a right-anchored panel with ArrowRight", () => {
+      const { result } = renderHook(() =>
+        useResizable({ defaultWidth: 300, minWidth: 100, side: "right" }),
+      );
+
+      act(() => {
+        result.current.handleProps.onKeyDown(key("ArrowRight"));
+      });
+
+      expect(result.current.width).toBe(284);
     });
 
     it("jumps to the bounds with Home and End", () => {
@@ -433,6 +487,26 @@ describe("useResizable", () => {
       });
 
       expect(() => release("pointerup")).not.toThrow();
+    });
+
+    it("calls the latest onDragEnd after the option changes", () => {
+      const first = vi.fn();
+      const second = vi.fn();
+      const { result, rerender } = renderHook(
+        ({ onDragEnd }: { onDragEnd: (width: number, didMove: boolean) => void }) =>
+          useResizable({ defaultWidth: 300, onDragEnd }),
+        { initialProps: { onDragEnd: first } },
+      );
+
+      rerender({ onDragEnd: second });
+
+      act(() => {
+        result.current.handleProps.onPointerDown(down(300));
+      });
+      release("pointerup");
+
+      expect(second).toHaveBeenCalledWith(300, false);
+      expect(first).not.toHaveBeenCalled();
     });
   });
 
@@ -678,6 +752,113 @@ describe("useResizable", () => {
 
       expect(result.current.width).toBe(480);
       expect(result.current.handleProps["aria-valuemax"]).toBe(480);
+    });
+  });
+
+  describe("attached panel without a css variable", () => {
+    it("writes a plain px width and keeps the reported width in sync", () => {
+      const panel = document.createElement("div");
+      const { result } = renderHook(() =>
+        useResizable({ defaultWidth: 250, maxWidth: 500, minWidth: 100 }),
+      );
+
+      act(() => {
+        result.current.panelRef.current = panel;
+      });
+      act(() => {
+        result.current.setWidth(333);
+      });
+
+      expect(panel.style.width).toBe("333px");
+      expect(result.current.width).toBe(333);
+    });
+  });
+
+  describe("css variable changes", () => {
+    it("writes to the current css variable after it changes", async () => {
+      const panel = document.createElement("div");
+      const { result, rerender } = renderHook(
+        ({ cssVar }: { cssVar: string }) =>
+          useResizable({ cssVar, defaultWidth: 250, maxWidth: 500, minWidth: 100 }),
+        { initialProps: { cssVar: "--a" } },
+      );
+
+      act(() => {
+        result.current.panelRef.current = panel;
+      });
+      rerender({ cssVar: "--b" });
+
+      act(() => {
+        result.current.handleProps.onPointerDown(down(250));
+      });
+      await move(300);
+
+      expect(panel.style.getPropertyValue("--b")).toBe("300px");
+      expect(panel.style.getPropertyValue("--a")).toBe("");
+    });
+  });
+
+  describe("server rendering", () => {
+    it("renders the initial width before the viewport is measured", () => {
+      function ServerProbe() {
+        const { width } = useResizable({
+          defaultWidth: 250,
+          initialWidth: 380,
+          maxWidth: 480,
+          minWidth: 200,
+        });
+
+        return createElement("span", null, String(width));
+      }
+
+      expect(renderToString(createElement(ServerProbe))).toContain("380");
+    });
+  });
+
+  describe("listener lifecycle", () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: 1024 });
+    });
+
+    it("detaches the resize and drag listeners on unmount", () => {
+      const remove = vi.spyOn(window, "removeEventListener");
+      const { result, unmount } = renderHook(() =>
+        useResizable({ defaultWidth: 300, minWidth: 100 }),
+      );
+
+      act(() => {
+        result.current.handleProps.onPointerDown(down(300));
+      });
+      unmount();
+
+      expect(remove).toHaveBeenCalledWith("resize", expect.any(Function));
+      expect(remove).toHaveBeenCalledWith("pointermove", expect.any(Function));
+      expect(remove).toHaveBeenCalledWith("pointercancel", expect.any(Function));
+      expect(remove).toHaveBeenCalledWith("pointerup", expect.any(Function));
+    });
+
+    it("cancels a pending frame on unmount so it cannot repaint the panel", async () => {
+      const panel = document.createElement("div");
+      const { result, unmount } = renderHook(() =>
+        useResizable({ defaultWidth: 300, maxWidth: 500, minWidth: 100 }),
+      );
+
+      act(() => {
+        result.current.panelRef.current = panel;
+      });
+      act(() => {
+        result.current.handleProps.onPointerDown(down(250));
+      });
+      expect(panel.style.width).toBe("300px");
+
+      act(() => {
+        fireEvent.pointerMove(window, { clientX: 400 });
+      });
+      unmount();
+      await nextFrame();
+
+      expect(panel.style.width).toBe("300px");
     });
   });
 });

@@ -1,0 +1,32 @@
+rules:
+  - id: dxnx-branded-id-cast
+    message: >-
+      A branded id is produced with an unchecked `as` cast. Ids may only be branded where they are
+      produced: `createContext`, `resolveWorkspace`, or an id schema in
+      `packages/shared/src/schemas/ids.ts`. Everywhere else pass the value through — a cast here
+      defeats the brand and lets two id kinds be swapped again.
+    metadata:
+      category: correctness
+      confidence: HIGH
+    languages:
+      - typescript
+    severity: ERROR
+    paths:
+      exclude:
+        - "packages/shared/src/types/brand.ts"
+        - "packages/shared/src/types/brand.test.ts"
+        - "packages/shared/src/schemas/ids.ts"
+        - "apps/web/src/server/core/trpc/context.ts"
+        - "apps/web/src/server/core/trpc/server.ts"
+        - "apps/web/src/server/core/workspaces/resolve-workspace.ts"
+        - "**/*.test.ts"
+        - "**/*.test.tsx"
+        - "**/tests/integration/**"
+        - "**/tests/e2e/**"
+    patterns:
+      - pattern-either:
+          - pattern: $VALUE as UserId
+          - pattern: $VALUE as WorkspaceId
+          - pattern: $VALUE as RepoId
+          - pattern: $VALUE as ApiKeyId
+          - pattern: $VALUE as NotificationId

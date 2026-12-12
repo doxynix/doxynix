@@ -33,7 +33,14 @@ const prepareData = (payload: LogPayload) => {
     } satisfies SerializedError;
   }
 
-  return sanitizePayload(rawData) as Record<string, unknown>;
+  const sanitized = sanitizePayload(rawData) as Record<string, unknown>;
+
+  // A sanitizer fallback has no `msg`, which would print the literal "undefined".
+  if (!("msg" in sanitized)) {
+    return { ...sanitized, msg: rawData.msg };
+  }
+
+  return sanitized;
 };
 
 const createPinoLogger = () => {
@@ -78,10 +85,16 @@ const log = (level: "debug" | "error" | "info" | "warn", payload: LogPayload) =>
 
   const message = String(msg);
 
-  if (IS_PROD && axiomLogger) {
-    axiomLogger[level](message, rest);
-  } else {
-    pinoLogger[level](rest, message);
+  // A sink failure must not abort the request that is being logged: by the time this runs the
+  // caller may already be building an error response.
+  try {
+    if (IS_PROD && axiomLogger) {
+      axiomLogger[level](message, rest);
+    } else {
+      pinoLogger[level](rest, message);
+    }
+  } catch (error) {
+    console.error("[app-logger] sink failure", error);
   }
 };
 

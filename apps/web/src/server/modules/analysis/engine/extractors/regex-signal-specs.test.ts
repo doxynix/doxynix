@@ -191,6 +191,41 @@ describe("getRegexSignalSpec", () => {
 
       expect(match?.[1]).toBe("get");
       expect(match?.[2]).toBe("/widgets");
+      expect(new RegExp(pattern!.source, pattern!.flags).exec("#[get]")).toBeNull();
+    });
+
+    it(".java Spring Boot route: matched and non-matched", () => {
+      const spec = getRegexSignalSpec(file("App.java"));
+      const pattern = spec.routePatterns?.[0]?.pattern;
+
+      const match = new RegExp(pattern!.source, pattern!.flags).exec('@PostMapping("/items")');
+      expect(match?.[1]).toBe("Post");
+      expect(match?.[2]).toBe("/items");
+      expect(
+        new RegExp(pattern!.source, pattern!.flags).exec('@RequestMapping("/items")'),
+      ).toBeNull();
+    });
+
+    it(".rb Ruby Router route: matched and non-matched", () => {
+      const spec = getRegexSignalSpec(file("app/routes.rb"));
+      const pattern = spec.routePatterns?.[0]?.pattern;
+
+      const match = new RegExp(pattern!.source, pattern!.flags).exec('  get "/users" do');
+      expect(match?.[1]).toBe("get");
+      expect(match?.[2]).toBe("/users");
+      expect(new RegExp(pattern!.source, pattern!.flags).exec('get("/users")')).toBeNull();
+    });
+
+    it("elixir Phoenix route: matched and non-matched", () => {
+      const spec = getRegexSignalSpec(file("lib/router.ex"));
+      const pattern = spec.routePatterns?.[0]?.pattern;
+
+      const match = new RegExp(pattern!.source, pattern!.flags).exec(
+        'get "/users", UserController, :index',
+      );
+      expect(match?.[1]).toBe("get");
+      expect(match?.[2]).toBe("/users");
+      expect(new RegExp(pattern!.source, pattern!.flags).exec('get("/users")')).toBeNull();
     });
 
     it('.php Laravel route: Route::get(" /users")', () => {
@@ -296,6 +331,42 @@ describe("getRegexSignalSpec", () => {
 
       expect(spec.entrypointHint(file("main.cpp", "int main(void) { return 0; }"))).toBe(true);
       expect(spec.entrypointHint(file("main.cpp", "int helper(void) { return 0; }"))).toBe(false);
+    });
+
+    it(".dart: void main", () => {
+      const spec = getRegexSignalSpec(file("lib/main.dart"));
+
+      expect(spec.entrypointHint(file("lib/main.dart", "void main() { runApp(); }"))).toBe(true);
+      expect(spec.entrypointHint(file("lib/main.dart", "class App {}"))).toBe(false);
+    });
+
+    it(".rs: fn main", () => {
+      const spec = getRegexSignalSpec(file("src/main.rs"));
+
+      expect(spec.entrypointHint(file("src/main.rs", "fn main() {}"))).toBe(true);
+      expect(spec.entrypointHint(file("src/main.rs", "fn helper() {}"))).toBe(false);
+    });
+
+    it(".scala: def main or extends App", () => {
+      const spec = getRegexSignalSpec(file("Main.scala"));
+
+      expect(spec.entrypointHint(file("Main.scala", "object App extends App"))).toBe(true);
+      expect(
+        spec.entrypointHint(file("Main.scala", "def main(args: Array[String]): Unit = {}")),
+      ).toBe(true);
+      expect(spec.entrypointHint(file("Main.scala", "object App"))).toBe(false);
+    });
+
+    it("elixir: defmodule inside application.ex", () => {
+      const spec = getRegexSignalSpec(file("lib/app/application.ex"));
+
+      expect(
+        spec.entrypointHint(file("lib/app/application.ex", "defmodule App.Application do\nend")),
+      ).toBe(true);
+      expect(spec.entrypointHint(file("lib/app/router.ex", "defmodule App.Router do\nend"))).toBe(
+        false,
+      );
+      expect(spec.entrypointHint(file("lib/app/application.ex", "IO.puts(:ok)"))).toBe(false);
     });
   });
 

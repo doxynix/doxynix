@@ -5,7 +5,7 @@ import { ProjectPolicy } from "./project-policy";
 export function getLikelyEntrypoints(
   files: RepositoryFile[],
   inboundByFile: Map<string, number>,
-  apiSurfaceByFile: Map<string, number>,
+  _apiSurfaceByFile: Map<string, number>,
   entrypointHints: Set<string>,
 ): string[] {
   const discovered = new Set<string>(
@@ -28,12 +28,6 @@ export function getLikelyEntrypoints(
     const isPrimary = ProjectPolicy.isPrimaryEntrypoint(path);
 
     if (isPrimary) {
-      discovered.add(path);
-      continue;
-    }
-
-    const apiOperations = apiSurfaceByFile.get(path) ?? 0;
-    if (apiOperations > 0 && inbound === 0) {
       discovered.add(path);
       continue;
     }

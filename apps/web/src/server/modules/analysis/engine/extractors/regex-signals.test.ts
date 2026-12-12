@@ -1,8 +1,43 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import type { RepositoryFile } from "../core/discovery.types";
+import { CONFIDENCE_LEVELS } from "../core/scoring-constants";
+import type * as RegexSignalSpecsModule from "./regex-signal-specs";
+import type { RegexSignalSpec } from "./regex-signal-specs";
+
+// The shipped specs always capture at least one character, so the empty-capture guards in
+// regex-signals are only reachable with a degenerate table entry. The override is the seam.
+const specOverride = vi.hoisted(() => ({ current: null as null | unknown }));
+
+vi.mock("./regex-signal-specs", async (importOriginal) => {
+  const actual = await importOriginal<typeof RegexSignalSpecsModule>();
+  return {
+    ...actual,
+    getRegexSignalSpec: (file: RepositoryFile) =>
+      (specOverride.current as RegexSignalSpec | null) ?? actual.getRegexSignalSpec(file),
+  };
+});
 
 import { collectRegexSignals } from "./regex-signals";
 
 const file = (path: string, content = "") => ({ content, path });
+
+const DEGENERATE_SPEC: RegexSignalSpec = {
+  apiSurfacePatterns: [],
+  entrypointHint: () => false,
+  exportPatterns: [],
+  importPatterns: [/()/g],
+  routePatterns: [
+    { framework: "Synthetic", methodIndex: 1, pathIndex: 2, pattern: /(get)\s+()/g },
+    { framework: "Synthetic", methodIndex: 5, pathIndex: 2, pattern: /(get)\s+"([^"]+)"/g },
+    { framework: "Synthetic", methodIndex: 1, pathIndex: 5, pattern: /(get)\s+"([^"]+)"/g },
+  ],
+  symbolPatterns: [
+    { exported: true, kind: "function", pattern: /()/g },
+    { exported: false, kind: "variable", pattern: /\bfunction\b/g },
+    { exported: false, kind: "function", pattern: /function\s+(\w+)/g },
+  ],
+};
 
 const TS_FIXTURE = [
   'import lodash from "lodash";',
@@ -266,6 +301,38 @@ describe("collectRegexSignals", () => {
 
       expect(signals.exports).toBe(0);
       expect(signals.symbols).toEqual([]);
+    });
+  });
+
+  describe("degenerate spec captures", () => {
+    afterEach(() => {
+      specOverride.current = null;
+    });
+
+    it("drops a symbol whose capture is empty", () => {
+      specOverride.current = DEGENERATE_SPEC;
+
+      const signals = collectRegexSignals(file("src/empty-capture.ts", "function f() {}"));
+
+      expect(signals.symbols).toEqual([
+        {
+          confidence: CONFIDENCE_LEVELS.regexInternal,
+          exported: false,
+          kind: "function",
+          line: 1,
+          name: "f",
+          path: "src/empty-capture.ts",
+        },
+      ]);
+      expect(signals.imports).toEqual([]);
+    });
+
+    it("drops a route whose method or path capture is missing or empty", () => {
+      specOverride.current = DEGENERATE_SPEC;
+
+      const signals = collectRegexSignals(file("src/empty-route.ts", 'get "/x"\nget \n'));
+
+      expect(signals.routes).toEqual([]);
     });
   });
 });

@@ -93,6 +93,7 @@ function normalizeDomainAnalysis(value: unknown) {
   const rawEntities = record.core_entities;
   const core_entities = Array.isArray(rawEntities)
     ? rawEntities
+        .filter((item) => item != null && typeof item === "object")
         .map((item) => {
           const ent = asRecord(item);
           return {

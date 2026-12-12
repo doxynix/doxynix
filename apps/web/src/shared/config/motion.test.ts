@@ -51,8 +51,12 @@ describe("globals.css mirrors the motion contract", () => {
   });
 
   it("does not animate box-shadow by default", () => {
-    const utility = css.slice(css.indexOf("@utility transition-standard"));
+    const declaration = "@utility transition-standard {";
+    expect(css).toContain(declaration);
+
+    const utility = css.slice(css.indexOf(declaration));
     const propertyList = utility.slice(0, utility.indexOf("}"));
+    expect(propertyList).toContain("transition-duration: var(--tw-duration, 150ms)");
     expect(propertyList).not.toContain("box-shadow");
   });
 

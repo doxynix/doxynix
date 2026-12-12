@@ -1,6 +1,51 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { hasActiveFilters } from "./url-state";
+import { hasActiveFilters, hasAnySearchParam, urlStateFromSearchParams } from "./url-state";
+
+describe("urlStateFromSearchParams", () => {
+  const identity = { parse: (value: string) => value };
+
+  it("parses each key with its own parser", () => {
+    const upper = { parse: (value: string) => value.toUpperCase() };
+    const toNumber = { parse: Number };
+
+    expect(urlStateFromSearchParams({ page: toNumber, q: upper }, { page: "2", q: "abc" })).toEqual(
+      { page: 2, q: "ABC" },
+    );
+  });
+
+  it("uses the first value when a param repeats", () => {
+    expect(urlStateFromSearchParams({ q: identity }, { q: ["first", "second"] })).toEqual({
+      q: "first",
+    });
+  });
+
+  it("maps a missing param to null without calling the parser", () => {
+    const parse = vi.fn((value: string) => value);
+
+    expect(urlStateFromSearchParams({ q: { parse } }, {})).toEqual({ q: null });
+    expect(parse).not.toHaveBeenCalled();
+  });
+});
+
+describe("hasAnySearchParam", () => {
+  it("is true when any of the requested keys is present", () => {
+    expect(hasAnySearchParam({ model: "gpt", page: undefined }, ["model", "page"])).toBe(true);
+  });
+
+  it("treats an empty string as a present param", () => {
+    expect(hasAnySearchParam({ model: "" }, ["model"])).toBe(true);
+  });
+
+  it("is false when none of the requested keys is present", () => {
+    expect(hasAnySearchParam({ other: "x" }, ["model", "page"])).toBe(false);
+    expect(hasAnySearchParam({}, ["model"])).toBe(false);
+  });
+
+  it("ignores keys outside the requested list", () => {
+    expect(hasAnySearchParam({ other: "x" }, ["model"])).toBe(false);
+  });
+});
 
 describe("hasActiveFilters", () => {
   it("reports no filters when every value is null", () => {
@@ -14,6 +59,10 @@ describe("hasActiveFilters", () => {
   it("treats empty and whitespace-only strings as inactive", () => {
     expect(hasActiveFilters({ search: "" })).toBe(false);
     expect(hasActiveFilters({ search: "   " })).toBe(false);
+  });
+
+  it("counts a non-empty string as active", () => {
+    expect(hasActiveFilters({ search: "bug" })).toBe(true);
   });
 
   it("ignores paging keys so a page change never lights up the reset button", () => {

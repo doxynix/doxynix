@@ -534,7 +534,7 @@ export const analysisLifecycleService = {
     // `userUpdated` (first activation only), the notification, and the completion event.
     const realtimeEvents: UserBatchEvent[] = [
       {
-        data: { id: notification.id, title: notification.title },
+        data: { body: notification.body, id: notification.id, title: notification.title },
         name: REALTIME_CONFIG.events.user.notification,
       },
       { data: {}, name: REALTIME_CONFIG.events.user.analysisUpdated },

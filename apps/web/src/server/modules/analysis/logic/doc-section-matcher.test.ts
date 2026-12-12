@@ -174,6 +174,18 @@ describe("matchDocSections", () => {
 
     // 4 from d1 + 4 from d2, cut to the overall cap of 8
     expect(result).toHaveLength(8);
+
+    // Raise the overall cap so the per-document cap is the only limit left.
+    const single = matchDocSections({
+      docs: [doc({ content: perDoc, id: "d1" })],
+      graph: null,
+      nodeId: "group:core",
+      nodeLabel: "Core",
+      relatedFiles: [],
+      totalLimit: 100,
+    });
+
+    expect(single).toHaveLength(4);
   });
 
   it("returns nothing for an empty document list", () => {

@@ -8,13 +8,31 @@ type LinguistInfo = {
 };
 
 const languageByExtension = new Map<string, { color: null | string; name: string }>();
+const languageColors = new Map<string, null | string>();
 
 const languageData = languages as Record<string, LinguistInfo | undefined>;
+
+// The dataset has no canonical winner when several languages claim one extension, and iteration order
+// picks exotic registrants (`.md` → GCC Machine Description, `.rs` → RenderScript, `.php` → Hack).
+// These are the extensions Doxynix renders, mapped to the language its analyzers treat them as.
+const EXTENSION_LANGUAGE_OVERRIDES: Record<string, string> = {
+  ".html": "HTML",
+  ".m": "Objective-C",
+  ".markdown": "Markdown",
+  ".md": "Markdown",
+  ".php": "PHP",
+  ".rs": "Rust",
+  ".txt": "Text",
+  ".yaml": "YAML",
+  ".yml": "YAML",
+};
 
 for (const [name, info] of Object.entries(languageData)) {
   if (info == null || typeof info !== "object" || !("extensions" in info)) {
     continue;
   }
+
+  languageColors.set(name, info.color ?? null);
 
   for (const ext of info.extensions ?? []) {
     const normalized = ext.toLowerCase();
@@ -25,6 +43,13 @@ for (const [name, info] of Object.entries(languageData)) {
       });
     }
   }
+}
+
+for (const [extension, name] of Object.entries(EXTENSION_LANGUAGE_OVERRIDES)) {
+  languageByExtension.set(extension, {
+    color: languageColors.get(name) ?? null,
+    name,
+  });
 }
 
 const knownLanguageExtensions = Array.from(
@@ -71,5 +96,5 @@ export function getLanguageColor(languageOrExtension: null | string): string {
 }
 
 export function normalizeLanguageName(extension: string): string {
-  return findLanguageByExtension(extension)?.name ?? extension.toUpperCase();
+  return findLanguageByExtension(extension)?.name ?? extension.replace(/^\./u, "").toUpperCase();
 }

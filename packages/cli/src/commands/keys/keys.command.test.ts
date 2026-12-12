@@ -40,4 +40,22 @@ describe("keys create", () => {
 
     expect(keysService.create).not.toHaveBeenCalled();
   });
+
+  it("prints the generated secret so the user can copy it", async () => {
+    const written: string[] = [];
+    const write = vi.spyOn(process.stdout, "write").mockImplementation((chunk: unknown) => {
+      written.push(String(chunk));
+      return true;
+    });
+
+    try {
+      await runCreate(["keys", "create", "-n", "ci-test", "-d", "desc here", "-s", "FULL"]);
+    } finally {
+      write.mockRestore();
+    }
+
+    const output = written.join("");
+    expect(output).toContain("dxnx_abcdefgh");
+    expect(output).toContain("Your Secret API Key");
+  });
 });

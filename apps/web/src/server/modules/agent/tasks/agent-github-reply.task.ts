@@ -160,7 +160,7 @@ export const agentGithubReplyTask = task({
 
         ${threadContext ? `\n[CONVERSATION HISTORY OF THIS THREAD]:\n${threadContext}` : ""}
 
-        User's Latest Comment: "${payload.commentBody.replace("@Doxynix", "").trim()}"
+        User's Latest Comment: "${payload.commentBody.replaceAll(/@doxynix/gi, "").trim()}"
 
         Analyze their request and the provided conversation history.
         Use your tools (like searchCode or readFile) to investigate the repository if needed.

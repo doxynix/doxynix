@@ -25,4 +25,4 @@ export const REDIS_CONFIG = {
     fixResult: 3600, // 1 hour
     prStaging: 86_400, // 24 hours
   },
-} as const;
+};

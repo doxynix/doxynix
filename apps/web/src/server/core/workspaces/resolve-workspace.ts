@@ -1,4 +1,4 @@
-import type { WorkspaceRole } from "@doxynix/shared";
+import type { WorkspaceId, WorkspaceRole } from "@doxynix/shared";
 import { MessageCode } from "@doxynix/shared";
 import * as z from "zod";
 
@@ -10,7 +10,7 @@ import { prisma } from "../db";
 import { createPersonalWorkspace } from "./personal-workspace";
 
 export type ResolvedWorkspace = {
-  id: string;
+  id: WorkspaceId;
   reset: boolean;
   role: WorkspaceRole;
 };
@@ -32,7 +32,7 @@ async function loadWorkspace(input: ResolveWorkspaceInput): Promise<ResolvedWork
     });
 
     if (membership != null) {
-      return { id: headerWorkspaceId, reset: false, role: membership.role };
+      return { id: headerWorkspaceId as WorkspaceId, reset: false, role: membership.role };
     }
 
     if (strict) {
@@ -58,12 +58,16 @@ async function loadWorkspace(input: ResolveWorkspaceInput): Promise<ResolvedWork
   });
 
   if (fallback != null) {
-    return { id: fallback.workspaceId, reset: headerWorkspaceId != null, role: fallback.role };
+    return {
+      id: fallback.workspaceId as WorkspaceId,
+      reset: headerWorkspaceId != null,
+      role: fallback.role,
+    };
   }
 
   const workspaceId = await createPersonalWorkspace(userId, name);
 
-  return { id: workspaceId, reset: headerWorkspaceId != null, role: "OWNER" };
+  return { id: workspaceId as WorkspaceId, reset: headerWorkspaceId != null, role: "OWNER" };
 }
 
 // Mirrors the entitlement reader: request-scoped dedupe, not a cache. A page render opens several

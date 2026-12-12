@@ -1,4 +1,6 @@
-import { afterAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+
+import type * as QuerySignalsModule from "./query-signals";
 
 vi.mock("@/server/core/app-logger", () => ({
   appLogger: {
@@ -10,6 +12,23 @@ vi.mock("@/server/core/app-logger", () => ({
   },
 }));
 
+// collectQuerySignals swallows its own failures, so the extractor's outer guard can only be
+// reached by rejecting at that boundary.
+const queryExtractor = vi.hoisted(() => ({ shouldThrow: false }));
+
+vi.mock("./query-signals", async (importOriginal) => {
+  const actual = await importOriginal<typeof QuerySignalsModule>();
+  return {
+    collectQuerySignals: async (...args: Parameters<typeof actual.collectQuerySignals>) => {
+      if (queryExtractor.shouldThrow) {
+        throw new Error("query extractor exploded");
+      }
+      return actual.collectQuerySignals(...args);
+    },
+  };
+});
+
+import { appLogger } from "@/server/core/app-logger";
 import {
   disposeTreeSitter,
   getParserForExt,
@@ -275,5 +294,39 @@ describe("tree-sitter-signals: spec contract (without wasm)", () => {
   it("has a query spec for every advertised tree-sitter extension", () => {
     const missing = TREE_SITTER_SUPPORTED_EXTENSIONS.filter((ext) => QUERY_SPECS[ext] == null);
     expect(missing).toEqual([]);
+  });
+
+  describe("guard and failure paths", () => {
+    afterEach(() => {
+      queryExtractor.shouldThrow = false;
+      vi.clearAllMocks();
+    });
+
+    it("returns null without calling the query extractor when no language spec matches", async () => {
+      queryExtractor.shouldThrow = true;
+
+      const result = await collectTreeSitterSignals({ content: "x", path: "README.md" });
+
+      expect(result).toBeNull();
+      expect(appLogger.error).not.toHaveBeenCalled();
+    });
+
+    it("logs and returns null when the query extractor throws", async () => {
+      queryExtractor.shouldThrow = true;
+
+      const result = await collectTreeSitterSignals({
+        content: "export const x = 1;",
+        path: "src/api.ts",
+      });
+
+      expect(result).toBeNull();
+      expect(appLogger.error).toHaveBeenCalledWith(
+        expect.objectContaining({
+          ext: ".ts",
+          msg: "Tree-sitter query extraction failed",
+          path: "src/api.ts",
+        }),
+      );
+    });
   });
 });

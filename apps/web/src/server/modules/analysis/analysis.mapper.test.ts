@@ -285,6 +285,17 @@ describe("computeImpactScore", () => {
       analysisMapper.computeImpactScore(files, 3, { api: true, entrypoint: true, risk: true }),
     ).toBe(100);
   });
+
+  // breaks when: additions + deletions becomes a subtraction (4 → 1).
+  it("counts deletions toward change intensity", () => {
+    const files = [{ additions: 50, deletions: 30 }] as Array<
+      Pick<PRImpactPayload["changedFiles"][number], "additions" | "deletions">
+    >;
+
+    expect(
+      analysisMapper.computeImpactScore(files, 0, { api: false, entrypoint: false, risk: false }),
+    ).toBe(4);
+  });
 });
 
 describe("countFindingsByFile", () => {
@@ -322,6 +333,28 @@ describe("matchTopLevelZone", () => {
     expect(analysisMapper.matchTopLevelZone(nodes, "lib/x.ts", "src/api/b.ts")?.id).toBe(
       "group:src/api",
     );
+  });
+
+  // breaks when: the longest-scope guard is dropped, so the last match wins.
+  it("keeps the longest scope even when a shorter match comes later", () => {
+    const reversed = [
+      topLevelNode({ id: "group:src/api", kind: "api", label: "api", path: "src/api" }),
+      topLevelNode({ id: "group:src", path: "src" }),
+    ];
+
+    expect(analysisMapper.matchTopLevelZone(reversed, "src/api/routes/a.ts", null)?.id).toBe(
+      "group:src/api",
+    );
+  });
+
+  // breaks when: equal-length scopes replace the incumbent (>= instead of >).
+  it("keeps the first node when two scopes share a path", () => {
+    const duplicates = [
+      topLevelNode({ id: "group:one", label: "one", path: "src" }),
+      topLevelNode({ id: "group:two", label: "two", path: "src" }),
+    ];
+
+    expect(analysisMapper.matchTopLevelZone(duplicates, "src/a.ts", null)?.id).toBe("group:one");
   });
 });
 
@@ -423,6 +456,17 @@ describe("resolveMatchedNode", () => {
     expect(miss).toBeNull();
     expect(context.getStructureNode).toHaveBeenCalledWith("file:src/missing.ts");
   });
+
+  it("returns null for a group nodeId that is not in the zone map", () => {
+    const node = analysisMapper.resolveMatchedNode(
+      "group:ghost",
+      makeContext(),
+      new Map(),
+      new Map(),
+    );
+
+    expect(node).toBeNull();
+  });
 });
 
 describe("selectPrimaryFile", () => {
@@ -444,6 +488,87 @@ describe("selectPrimaryFile", () => {
       makeChangedFile({ additions: 10, deletions: 0, filePath: "a.ts", findingCount: 0 }),
     ];
     expect(analysisMapper.selectPrimaryFile(files)?.filePath).toBe("a.ts");
+  });
+
+  it("keeps the first file when no later file improves the score", () => {
+    const files = [
+      makeChangedFile({ additions: 100, deletions: 0, filePath: "src/a.ts", findingCount: 6 }),
+      makeChangedFile({ additions: 0, deletions: 0, filePath: "src/b.ts", findingCount: 0 }),
+    ];
+
+    expect(analysisMapper.selectPrimaryFile(files)?.filePath).toBe("src/a.ts");
+  });
+
+  it("skips an absent element in the middle of the list", () => {
+    const files = [
+      makeChangedFile({ additions: 0, deletions: 0, filePath: "src/a.ts", findingCount: 1 }),
+      undefined,
+      makeChangedFile({ additions: 0, deletions: 0, filePath: "src/b.ts", findingCount: 0 }),
+    ] as unknown as ChangedFile[];
+
+    expect(analysisMapper.selectPrimaryFile(files)?.filePath).toBe("src/a.ts");
+  });
+
+  // breaks when: the seed score drops a term (del == 0 hides it), so a smaller later file wins.
+  it("seeds the score from the first file's findings and full churn", () => {
+    const files = [
+      makeChangedFile({ additions: 100, deletions: 40, filePath: "src/a.ts", findingCount: 6 }),
+      makeChangedFile({ additions: 200, deletions: 0, filePath: "src/b.ts", findingCount: 0 }),
+    ];
+
+    expect(analysisMapper.selectPrimaryFile(files)).toBe(files[0]);
+  });
+
+  // breaks when: a later file's deletions are subtracted instead of added (50 → -50).
+  it("counts a later file's deletions in its score", () => {
+    const files = [
+      makeChangedFile({ additions: 40, deletions: 0, filePath: "src/a.ts", findingCount: 0 }),
+      makeChangedFile({ additions: 0, deletions: 50, filePath: "src/b.ts", findingCount: 0 }),
+    ];
+
+    expect(analysisMapper.selectPrimaryFile(files)).toBe(files[1]);
+  });
+
+  // breaks when: a tie stops consulting path order, so the later file wins.
+  it("keeps an already-lexicographically-smallest first path on a tie", () => {
+    const files = [
+      makeChangedFile({ additions: 10, deletions: 0, filePath: "src/a.ts", findingCount: 0 }),
+      makeChangedFile({ additions: 10, deletions: 0, filePath: "src/z.ts", findingCount: 0 }),
+    ];
+
+    expect(analysisMapper.selectPrimaryFile(files)).toBe(files[0]);
+  });
+
+  // breaks when: the tie-break runs on its own, letting a lower score swap in.
+  it("does not let a smaller path override a lower score", () => {
+    const files = [
+      makeChangedFile({ additions: 50, deletions: 0, filePath: "src/z.ts", findingCount: 0 }),
+      makeChangedFile({ additions: 10, deletions: 0, filePath: "src/a.ts", findingCount: 0 }),
+    ];
+
+    expect(analysisMapper.selectPrimaryFile(files)).toBe(files[0]);
+  });
+
+  // breaks when: the path comparison accepts equality, so a duplicate path swaps the file.
+  it("keeps the first of two entries sharing a path and a score", () => {
+    const files = [
+      makeChangedFile({
+        additions: 10,
+        deletions: 0,
+        filePath: "src/a.ts",
+        findingCount: 0,
+        zoneId: "group:one",
+      }),
+      makeChangedFile({
+        additions: 5,
+        deletions: 5,
+        filePath: "src/a.ts",
+        findingCount: 0,
+        zoneId: "group:two",
+      }),
+    ];
+
+    expect(analysisMapper.selectPrimaryFile(files)).toBe(files[0]);
   });
 });
 
@@ -542,6 +667,147 @@ describe("buildAffectedNodes", () => {
       "1 changed file(s) and 0 linked finding(s) touch this node.",
     );
   });
+
+  it("maps an absent zoneId to null and breaks equal impact scores by label", () => {
+    const files = [
+      makeChangedFile({ filePath: "src/z.ts", nodeId: "group:beta", zoneId: undefined }),
+      makeChangedFile({ filePath: "src/a.ts", nodeId: "group:alpha", zoneId: undefined }),
+    ];
+    const zones = new Map<string, unknown>([
+      ["group:beta", topLevelNode({ id: "group:beta", label: "beta", path: "beta" })],
+      ["group:alpha", topLevelNode({ id: "group:alpha", label: "alpha", path: "alpha" })],
+    ]) as Map<string, TopLevelNode>;
+
+    const result = analysisMapper.buildAffectedNodes(files, [], makeContext(), zones, new Map());
+
+    expect(result.map((item) => item.nodeId)).toEqual(["group:alpha", "group:beta"]);
+    expect(result.map((item) => item.zoneId)).toEqual([null, null]);
+  });
+
+  // breaks when: findings are not scoped to the node's changed files.
+  it("counts only the findings that touch a node's own files", () => {
+    const files = [
+      makeChangedFile({ filePath: "src/a.ts", nodeId: "file:src/a.ts", zoneId: "group:src" }),
+      makeChangedFile({
+        additions: 0,
+        deletions: 0,
+        filePath: "src/c.ts",
+        findingCount: 0,
+        nodeId: "file:src/c.ts",
+        zoneId: "group:src",
+      }),
+    ];
+    const findings = [makeFinding(), makeFinding({ line: 20 })];
+    const structure = makeStructureNode();
+    const detailCache = new Map([
+      ["file:src/a.ts", structure],
+      [
+        "file:src/c.ts",
+        makeStructureNode({
+          node: {
+            ...structure.node,
+            id: "file:src/c.ts",
+            label: "c.ts",
+            markers: {
+              api: false,
+              client: false,
+              config: false,
+              entrypoint: false,
+              risk: false,
+              server: false,
+              shared: false,
+            },
+            path: "src/c.ts",
+          },
+        }),
+      ],
+    ]) as DetailCache;
+
+    const result = analysisMapper.buildAffectedNodes(
+      files,
+      findings,
+      makeContext(),
+      new Map(),
+      detailCache,
+    );
+
+    expect(result.find((item) => item.nodeId === "file:src/c.ts")).toEqual({
+      fileCount: 1,
+      findingCount: 0,
+      impactScore: 0,
+      kind: "file",
+      label: "c.ts",
+      nodeId: "file:src/c.ts",
+      nodeType: "file",
+      path: "src/c.ts",
+      relatedChangedFiles: ["src/c.ts"],
+      whyAffected: "1 changed file(s) and 0 linked finding(s) touch this node.",
+      zoneId: "group:src",
+    });
+  });
+
+  // breaks when: any default group marker (api / entrypoint / risk) is hardcoded or inverted.
+  it("derives default markers for group nodes from kind and finding count", () => {
+    const files = [
+      makeChangedFile({
+        additions: 20,
+        deletions: 0,
+        filePath: "src/api/a.ts",
+        findingCount: 1,
+        nodeId: "group:api",
+        zoneId: "group:api",
+      }),
+      makeChangedFile({
+        additions: 0,
+        deletions: 0,
+        filePath: "src/lib/b.ts",
+        findingCount: 0,
+        nodeId: "group:lib",
+        zoneId: "group:lib",
+      }),
+    ];
+    const zones = new Map<string, unknown>([
+      ["group:api", topLevelNode({ id: "group:api", kind: "api", label: "api", path: "api" })],
+      ["group:lib", topLevelNode({ id: "group:lib", kind: "group", label: "lib", path: "lib" })],
+    ]) as Map<string, TopLevelNode>;
+
+    const result = analysisMapper.buildAffectedNodes(
+      files,
+      [makeFinding({ file: "src/api/a.ts" })],
+      makeContext(),
+      zones,
+      new Map(),
+    );
+
+    expect(result).toEqual([
+      {
+        fileCount: 1,
+        findingCount: 1,
+        impactScore: 29,
+        kind: "api",
+        label: "api",
+        nodeId: "group:api",
+        nodeType: "group",
+        path: "api",
+        relatedChangedFiles: ["src/api/a.ts"],
+        whyAffected: "1 changed file(s) and 1 linked finding(s) touch this node.",
+        zoneId: "group:api",
+      },
+      {
+        fileCount: 1,
+        findingCount: 0,
+        impactScore: 0,
+        kind: "group",
+        label: "lib",
+        nodeId: "group:lib",
+        nodeType: "group",
+        path: "lib",
+        relatedChangedFiles: ["src/lib/b.ts"],
+        whyAffected: "1 changed file(s) and 0 linked finding(s) touch this node.",
+        zoneId: "group:lib",
+      },
+    ]);
+  });
 });
 
 describe("buildAffectedZones", () => {
@@ -583,6 +849,75 @@ describe("buildAffectedZones", () => {
       new Map(),
     );
     expect(result).toEqual([]);
+  });
+
+  it("breaks equal zone impact scores by label", () => {
+    const files = [
+      makeChangedFile({ filePath: "src/z.ts", findingCount: 0, zoneId: "group:beta" }),
+      makeChangedFile({ filePath: "src/a.ts", findingCount: 0, zoneId: "group:alpha" }),
+    ];
+    const zones = new Map<string, unknown>([
+      ["group:beta", topLevelNode({ id: "group:beta", label: "beta", path: "beta" })],
+      ["group:alpha", topLevelNode({ id: "group:alpha", label: "alpha", path: "alpha" })],
+    ]) as Map<string, TopLevelNode>;
+
+    const result = analysisMapper.buildAffectedZones(files, [], zones);
+
+    expect(result.map((item) => item.nodeId)).toEqual(["group:alpha", "group:beta"]);
+  });
+
+  // breaks when: the zone api marker is hardcoded / compared to another value, or risk ignores
+  // the snapshot finding counts.
+  it("derives zone markers from kind and the files' finding counts", () => {
+    const files = [
+      makeChangedFile({
+        additions: 20,
+        deletions: 0,
+        filePath: "src/api/a.ts",
+        findingCount: 2,
+        zoneId: "group:api",
+      }),
+      makeChangedFile({
+        additions: 0,
+        deletions: 0,
+        filePath: "src/lib/b.ts",
+        findingCount: 0,
+        zoneId: "group:lib",
+      }),
+    ];
+    const zones = new Map<string, unknown>([
+      ["group:api", topLevelNode({ id: "group:api", kind: "api", label: "api", path: "api" })],
+      ["group:lib", topLevelNode({ id: "group:lib", kind: "group", label: "lib", path: "lib" })],
+    ]) as Map<string, TopLevelNode>;
+
+    const result = analysisMapper.buildAffectedZones(
+      files,
+      [makeFinding({ file: "src/api/a.ts" })],
+      zones,
+    );
+
+    expect(result).toEqual([
+      {
+        fileCount: 1,
+        findingCount: 1,
+        impactScore: 29,
+        kind: "api",
+        label: "api",
+        nodeId: "group:api",
+        path: "api",
+        relatedChangedFiles: ["src/api/a.ts"],
+      },
+      {
+        fileCount: 1,
+        findingCount: 0,
+        impactScore: 0,
+        kind: "group",
+        label: "lib",
+        nodeId: "group:lib",
+        path: "lib",
+        relatedChangedFiles: ["src/lib/b.ts"],
+      },
+    ]);
   });
 });
 
@@ -712,6 +1047,34 @@ describe("buildTopFindings", () => {
     );
 
     expect(result[0]).toMatchObject({ riskLevel: 0, zoneLabel: "src" });
+    expect(mocks.unstable_cache.mock.calls[0]?.[1]).toStrictEqual([
+      "finding-html-unknown-unknown-pa-3-1",
+    ]);
+    expect(mocks.unstable_cache.mock.calls[0]?.[2]).toEqual({
+      revalidate: 3600,
+      tags: ["findings", "unknown", "unknown", "pa-3"],
+    });
+  });
+
+  it("breaks equal risk levels by file path", async () => {
+    const findings = [
+      makeFinding({ file: "src/z.ts", line: 1, score: 5, type: "security" }),
+      makeFinding({ file: "src/a.ts", line: 1, score: 5, type: "security" }),
+    ];
+
+    const result = await analysisMapper.buildTopFindings(
+      findings,
+      [],
+      new Map(),
+      undefined,
+      undefined,
+      {
+        analysisId: "pa-4",
+        version: "1",
+      },
+    );
+
+    expect(result.map((item) => item.filePath)).toEqual(["src/a.ts", "src/z.ts"]);
   });
 });
 
@@ -732,6 +1095,17 @@ describe("toAvailableDocs", () => {
     expect(result[0]).toMatchObject({ source: null, status: "missing" });
     expect(result[1]).toMatchObject({ source: "llm", status: "llm", type: "API" });
   });
+
+  it("maps docs with a null writer status when the repo has no analysis", () => {
+    const repo = makeRepoFact({
+      analyses: [],
+      documents: [makeDoc({ id: "d-readme", path: "README.md", type: "README" })],
+    });
+
+    const result = analysisMapper.toAvailableDocs(repo);
+
+    expect(result[0]).toMatchObject({ id: "d-readme", source: null, status: null });
+  });
 });
 
 describe("toBriefPanelInput / toInteractiveBriefNodePayloadInput / toExplainBase / toStructureNodeBase", () => {
@@ -740,8 +1114,17 @@ describe("toBriefPanelInput / toInteractiveBriefNodePayloadInput / toExplainBase
     const structureNode = makeStructureNode();
 
     const brief = analysisMapper.toBriefPanelInput({ explain, structureNode });
-    expect(brief.explain).toEqual(analysisMapper.toExplainBase(explain));
-    expect(brief.structureNode).toEqual(analysisMapper.toStructureNodeBase(structureNode));
+    expect(brief.explain).toMatchObject({
+      confidence: "high",
+      role: "worker",
+      summary: ["summary"],
+      whyImportant: "why",
+    });
+    expect(brief.structureNode).toMatchObject({
+      canDrillDeeper: false,
+      edges: [],
+      node: { id: "file:src/a.ts", label: "a.ts", path: "src/a.ts" },
+    });
     expect(brief.structureNode.breadcrumbs).toEqual([{ id: "b1", label: "src", path: "src" }]);
   });
 
@@ -753,6 +1136,22 @@ describe("toBriefPanelInput / toInteractiveBriefNodePayloadInput / toExplainBase
     expect(input.explain.analysisRef).toBeNull();
     expect(input.structureNode.analysisRef).toBeNull();
     expect(input.explain.confidence).toBe("high");
+  });
+
+  // breaks when: the analysisRef fallback swallows a present ref (?? becomes &&).
+  it("keeps a present analysisRef in the interactive payload", () => {
+    const analysisRef = {
+      analysisId: "an-9",
+      commitSha: "sha9",
+      createdAt: new Date("2024-02-01T00:00:00.000Z"),
+    };
+
+    const input = analysisMapper.toInteractiveBriefNodePayloadInput({
+      explain: makeExplain({ analysisRef }),
+      structureNode: makeStructureNode(),
+    });
+
+    expect(input.explain.analysisRef).toEqual(analysisRef);
   });
 });
 
@@ -803,12 +1202,51 @@ describe("toDetailedMetrics", () => {
     expect(result?.security.vulnerabilities).toEqual([]);
     expect(analysisMapper.toDetailedMetrics(null)).toBeNull();
   });
+
+  it("falls back to empty findings/facts and null domain when the AI result omits them", () => {
+    const aiResult = makeAiResult({
+      domain_analysis: undefined,
+      findings: undefined,
+      repository_facts: undefined,
+    });
+
+    const result = analysisMapper.toDetailedMetrics(makeAnalysis(aiResult));
+
+    expect(result?.risks.findings).toEqual([]);
+    expect(result?.risks.facts).toEqual([]);
+    expect(result?.risks.topRisks).toEqual([]);
+    expect(result?.domain.analysis).toBeNull();
+  });
 });
 
 describe("toOverview", () => {
   it("maps repo, docs, scores, and summary with key_innovations padding", () => {
     const aiResult = makeAiResult();
-    const metrics = makeMetrics({ totalSizeKb: 512 });
+    const analysisCoverage = {
+      heuristicFiles: 2,
+      languagesByMode: { heuristic: ["js"], treeSitter: ["ts"], typeScriptAst: [] },
+      parserCoveragePercent: 50,
+      totalFiles: 4,
+      treeSitterFiles: 1,
+      typeScriptAstFiles: 1,
+    };
+    const metrics = makeMetrics({
+      analysisCoverage,
+      apiSurface: 37,
+      busFactor: 3,
+      complexityScore: 71,
+      dependencyCycles: [
+        ["a", "b"],
+        ["c", "d"],
+      ],
+      docDensity: 12,
+      duplicationReport: { clones: [], duplicationPercentage: 4.5, totalDuplicatedLines: 9 },
+      healthScore: 42,
+      onboardingScore: 33,
+      securityScore: 64,
+      techDebtScore: 25,
+      totalSizeKb: 512,
+    });
     const repo = makeRepoFact({
       analyses: [makeAnalysis(aiResult, metrics)],
       documents: [makeDoc({ id: "d-readme", path: "README.md", type: "README" })],
@@ -817,6 +1255,21 @@ describe("toOverview", () => {
     const result = analysisMapper.toOverview(repo);
 
     expect(result).not.toBeNull();
+    expect(result?.scores).toEqual({
+      complexity: 71,
+      health: 42,
+      onboarding: 33,
+      security: 64,
+      techDebt: 25,
+    });
+    expect(result?.signals).toEqual({
+      analysisCoverage,
+      apiSurface: 37,
+      busFactor: 3,
+      dependencyCycles: 2,
+      docDensity: 12,
+      duplicationPercentage: 4.5,
+    });
     expect(result?.repo).toMatchObject({
       defaultBranch: "main",
       description: "A repo",
@@ -867,5 +1320,16 @@ describe("toOverview", () => {
     });
     expect(analysisMapper.toOverview(repo)?.summary.key_innovations).toEqual(["innov"]);
     expect(analysisMapper.toOverview(makeRepoFact())).toBeNull();
+  });
+
+  it("falls back to an empty risk list and null domain when the AI result omits them", () => {
+    const repo = makeRepoFact({
+      analyses: [makeAnalysis(makeAiResult({ domain_analysis: undefined, findings: undefined }))],
+    });
+
+    const result = analysisMapper.toOverview(repo);
+
+    expect(result?.domain).toBeNull();
+    expect(result?.topRisks).toEqual([]);
   });
 });

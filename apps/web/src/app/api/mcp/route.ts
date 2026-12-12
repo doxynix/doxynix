@@ -82,12 +82,15 @@ const withMcpAuthHandler = withMcpAuth(
     if (keyRecord == null) {
       throw new Error("Unauthorized: Invalid or revoked Doxynix API Key.");
     }
-    if (!hasApiKeyScope(keyRecord.scopes, ApiKeyScope.MCP)) {
-      throw new Error("Unauthorized: This API key lacks the required scope.");
-    }
-    return { clientId: String(keyRecord.userId), scopes: keyRecord.scopes, token: bearer };
+    const hasMcpScope = hasApiKeyScope(keyRecord.scopes, ApiKeyScope.MCP);
+
+    return {
+      clientId: String(keyRecord.userId),
+      scopes: hasMcpScope ? [...new Set([...keyRecord.scopes, ApiKeyScope.MCP])] : keyRecord.scopes,
+      token: bearer,
+    };
   },
-  { required: true },
+  { required: true, requiredScopes: [ApiKeyScope.MCP] },
 );
 
 export { withMcpAuthHandler as GET, withMcpAuthHandler as POST };

@@ -588,4 +588,4 @@ export const ProjectPolicy = {
     }
     return this.isArchitectureRelevant(normalized) || this.isApiPath(normalized);
   },
-} as const;
+};

@@ -1,3 +1,13 @@
+import {
+  Circle,
+  CircleDot,
+  GitBranch,
+  GitFork,
+  HardDrive,
+  History,
+  Scale,
+  Star,
+} from "lucide-react";
 import { describe, expect, it } from "vitest";
 
 import { getGitMetrics } from "./git-metrics";
@@ -35,6 +45,17 @@ describe("getGitMetrics", () => {
   it("wires every metric with its label, tooltipKey and icon", () => {
     const items = getGitMetrics(repo(), "en");
 
+    expect(items.map((m) => m.icon)).toEqual([
+      Circle,
+      Star,
+      GitFork,
+      GitBranch,
+      CircleDot,
+      Scale,
+      HardDrive,
+      History,
+    ]);
+
     expect(items.map((m) => m.id)).toEqual([
       "Language",
       "Stars",
@@ -54,6 +75,22 @@ describe("getGitMetrics", () => {
     expect(items[3]?.label).toBe("main");
     expect(items[4]?.label).toBe(3);
     expect(items[5]?.label).toBe("MIT");
+  });
+
+  it("gives every metric its semantic color and tooltip key", () => {
+    // breaks when: a color token or tooltip key is emptied or moved to another metric.
+    const items = getGitMetrics(repo(), "en");
+
+    expect(items.map((m) => ({ color: m.color, id: m.id, tooltipKey: m.tooltipKey }))).toEqual([
+      { color: "#3178c6", id: "Language", tooltipKey: "git_metric_primary_language" },
+      { color: "text-warning fill-current", id: "Stars", tooltipKey: "git_metric_stars" },
+      { color: "text-success", id: "Forks", tooltipKey: "git_metric_forks" },
+      { color: "text-foreground", id: "Branch", tooltipKey: "git_metric_branch" },
+      { color: "text-destructive", id: "Open Issues", tooltipKey: "git_metric_open_issues" },
+      { color: "text-muted-foreground", id: "License", tooltipKey: "git_metric_license" },
+      { color: "text-muted-foreground", id: "Size", tooltipKey: "git_metric_size" },
+      { color: "text-muted-foreground", id: "Last push", tooltipKey: "git_metric_last_push" },
+    ]);
   });
 
   it("drops raw null labels but keeps last push as an em dash", () => {

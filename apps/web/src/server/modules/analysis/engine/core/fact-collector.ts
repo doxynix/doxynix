@@ -77,14 +77,6 @@ export class FactCollector {
       run: (collector, file) => collector.parseManifestPackageJson(file.content, file.path),
     },
     {
-      matches: (fileName) =>
-        fileName === "package-lock.json" ||
-        fileName === "pnpm-lock.yaml" ||
-        fileName === "yarn.lock",
-      run: (collector, file) =>
-        collector.collectFrameworkFactsFromTokens([basename(file.path)], file.path, 60),
-    },
-    {
       matches: (fileName) => fileName === "composer.json",
       run: (collector, file) =>
         collector.parseManifestJsonDependencies(

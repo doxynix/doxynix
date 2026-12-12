@@ -84,7 +84,8 @@ export const LOCALE_LABEL_KEYS = Object.fromEntries(
 ) as Record<Locale, (typeof LOCALE_CONFIG)[Locale]["labelKey"]>;
 
 export function isLocale(value: string): value is Locale {
-  return value in LOCALE_CONFIG;
+  // `in` walks the prototype chain, so `constructor`/`toString` would pass as locales.
+  return Object.hasOwn(LOCALE_CONFIG, value);
 }
 
 export function getOgLocale(locale: string): string {

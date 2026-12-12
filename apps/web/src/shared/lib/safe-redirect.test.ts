@@ -5,6 +5,8 @@ import { isPathname, safeInternalPath } from "./safe-redirect";
 describe("safeInternalPath", () => {
   it.each([
     ["//evil.com"],
+    ["//"],
+    ["/\\"],
     ["/\\evil.com"],
     ["/\t/evil.com"],
     ["/\n/evil.com"],

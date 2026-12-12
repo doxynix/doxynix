@@ -3,6 +3,7 @@ import {
   CursorMetaSchema,
   PaginationMetaSchema,
   PublicRepoSchema,
+  RepoIdSchema,
   StatusSchema,
 } from "@doxynix/shared";
 import * as z from "zod";
@@ -49,7 +50,7 @@ export const repoRouter = createTRPCRouter({
     }),
 
   delete: workspaceProcedure
-    .input(z.object({ id: z.uuid() }))
+    .input(z.object({ id: RepoIdSchema }))
     .output(z.object({ success: z.boolean() }))
     .mutation(async ({ ctx, input }) => {
       return repoService.delete(ctx.db, input.id, ctx.workspace.id, ctx.session.user.id);

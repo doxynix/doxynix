@@ -13,7 +13,7 @@ export async function handleReviewCommentEvent(
   }
 
   const commentBody = payload.comment.body;
-  if (!commentBody.includes("@doxynix")) {
+  if (!commentBody.toLowerCase().includes("@doxynix")) {
     return [];
   }
 

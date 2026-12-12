@@ -39,16 +39,22 @@ describe("bannedEmailService against ZenStack policies", () => {
     const admin = await createTestUser("Admin", "ADMIN");
     const alice = await createTestUser("Alice", "USER");
 
-    await bannedEmailService.create(admin.db, { email: "spam@example.com" });
+    const seeded = await bannedEmailService.create(admin.db, { email: "spam@example.com" });
 
-    // Asserted by code: `handlePrismaError` rewrites ZenStack's P2004 into a generic BAD_REQUEST, so
-    // the message alone cannot tell a policy denial apart from a real constraint failure.
+    // Asserted by code and message: `handlePrismaError` rewrites ZenStack's P2004 into a generic
+    // BAD_REQUEST, so a P2025 from a missing row would say "Banned email not found" instead.
     await expect(
       bannedEmailService.create(alice.db, { email: "other@example.com" }),
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    await expect(bannedEmailService.remove(alice.db, seeded.id)).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+      message: "A database constraint was violated",
+    });
+
+    // The denial must leave the admin's row intact, not delete it and then fail.
     await expect(
-      bannedEmailService.remove(alice.db, "0195a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5d"),
-    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+      prisma.bannedEmail.findUniqueOrThrow({ where: { id: seeded.id } }),
+    ).resolves.toMatchObject({ email: "spam@example.com" });
 
     // ZenStack filters the read rather than rejecting it, so a plain user sees an empty list.
     const asAlice = await bannedEmailService.getAll(alice.db, { limit: 10 });

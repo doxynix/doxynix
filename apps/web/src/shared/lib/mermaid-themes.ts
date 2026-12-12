@@ -167,7 +167,7 @@ export const mermaidThemes: Record<string, MermaidThemeVariables> = {
     tertiaryColor: "#faf5ff",
     textColor: "#581c87",
   },
-} as const;
+};
 
 export type MermaidCustomTheme = keyof typeof mermaidThemes;
 
@@ -192,4 +192,4 @@ export const themeGroups = [
     label: "Dark",
     themes: ["slate", "charcoal"] as MermaidCustomTheme[],
   },
-] as const;
+];

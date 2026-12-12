@@ -7,6 +7,11 @@ import { taskLogger } from "@/server/utils/task-logger";
 
 import { parseGitUrl } from "./parse-url";
 
+// Git's own stall guard, not a total timeout: a partial clone of a big monorepo can legitimately
+// take minutes, but a transfer that stays under 1 KB/s for 60 s is a hang.
+const LOW_SPEED_LIMIT_BYTES_PER_SECOND = 1000;
+const LOW_SPEED_TIME_SECONDS = 60;
+
 export async function cloneRepository(
   repo: Repo,
   token: null | string | undefined,
@@ -24,7 +29,17 @@ export async function cloneRepository(
   const parsed = parseGitUrl(repo.url);
   const repoUrl = `https://${parsed.resource}/${parsed.full_name}.git`;
 
-  const options = ["--filter=blob:none", "--single-branch", "--branch", branchToClone, "--no-tags"];
+  const options = [
+    "--filter=blob:none",
+    "--single-branch",
+    "--branch",
+    branchToClone,
+    "--no-tags",
+    "-c",
+    `http.lowSpeedLimit=${LOW_SPEED_LIMIT_BYTES_PER_SECOND}`,
+    "-c",
+    `http.lowSpeedTime=${LOW_SPEED_TIME_SECONDS}`,
+  ];
   if (token != null) {
     const basicAuth = Buffer.from(`x-access-token:${token}`).toString("base64");
     options.push("-c", `http.extraheader=Authorization: Basic ${basicAuth}`);

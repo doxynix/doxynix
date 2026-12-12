@@ -41,40 +41,42 @@ export async function compressImage(
   const currentQuality = initialQuality;
   const maxSizeBytes = maxSizeMB * 1024 * 1024;
 
-  if (typeof OffscreenCanvas !== "undefined") {
-    const canvas = new OffscreenCanvas(targetWidth, targetHeight);
-    const ctx = canvas.getContext("2d");
-    if (!ctx) {
-      throw new Error("Failed to acquire OffscreenCanvas 2D context");
+  try {
+    if (typeof OffscreenCanvas !== "undefined") {
+      const canvas = new OffscreenCanvas(targetWidth, targetHeight);
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        throw new Error("Failed to acquire OffscreenCanvas 2D context");
+      }
+
+      ctx.drawImage(bitmap, 0, 0, targetWidth, targetHeight);
+
+      blob = await compressWithRetries(
+        (quality) => canvas.convertToBlob({ quality, type: fileType }),
+        currentQuality,
+        maxSizeBytes,
+      );
+    } else {
+      const canvas = document.createElement("canvas");
+      canvas.width = targetWidth;
+      canvas.height = targetHeight;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        throw new Error("Failed to acquire Canvas 2D context");
+      }
+
+      ctx.drawImage(bitmap, 0, 0, targetWidth, targetHeight);
+
+      blob = await compressWithRetries(
+        (quality) => canvasToBlob(canvas, fileType, quality),
+        currentQuality,
+        maxSizeBytes,
+      );
     }
-
-    ctx.drawImage(bitmap, 0, 0, targetWidth, targetHeight);
-
-    blob = await compressWithRetries(
-      (quality) => canvas.convertToBlob({ quality, type: fileType }),
-      currentQuality,
-      maxSizeBytes,
-    );
-  } else {
-    const canvas = document.createElement("canvas");
-    canvas.width = targetWidth;
-    canvas.height = targetHeight;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) {
-      throw new Error("Failed to acquire Canvas 2D context");
+  } finally {
+    if ("close" in bitmap && typeof bitmap.close === "function") {
+      bitmap.close();
     }
-
-    ctx.drawImage(bitmap, 0, 0, targetWidth, targetHeight);
-
-    blob = await compressWithRetries(
-      (quality) => canvasToBlob(canvas, fileType, quality),
-      currentQuality,
-      maxSizeBytes,
-    );
-  }
-
-  if ("close" in bitmap && typeof bitmap.close === "function") {
-    bitmap.close();
   }
 
   return blob;

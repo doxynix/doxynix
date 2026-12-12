@@ -40,7 +40,7 @@ describe("filterAndPrepareTools", () => {
   });
 
   // An MCP-scoped key that could mint a FULL key would reach the CLI surface through it.
-  it("should withhold every key-management tool from MCP", () => {
+  it("should withhold every key-mutating tool from MCP", () => {
     const keyTools = ["createApiKey", "listApiKeys", "revokeApiKey", "updateApiKey"];
     const exposed = filterAndPrepareTools(
       Object.fromEntries(
@@ -48,10 +48,9 @@ describe("filterAndPrepareTools", () => {
       ),
     );
 
-    for (const name of ["createApiKey", "updateApiKey"]) {
+    for (const name of ["createApiKey", "revokeApiKey", "updateApiKey"]) {
       expect(MUTATION_TOOLS).toContain(name);
+      expect(exposed.map((tool) => tool.name)).not.toContain(name);
     }
-    expect(exposed.map((tool) => tool.name)).not.toContain("createApiKey");
-    expect(exposed.map((tool) => tool.name)).not.toContain("updateApiKey");
   });
 });

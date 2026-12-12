@@ -1,9 +1,36 @@
+import type { RepoId, UserId, WorkspaceId } from "@doxynix/shared";
 import { MAX_PAGE, PublicRepoSchema, Status, Visibility } from "@doxynix/shared";
-import { describe, expect, it, vi } from "vitest";
+import { Prisma } from "@prisma/client";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DbClient } from "@/server/core/db";
+import { repoPublicSelect } from "@/server/modules/repos/repo.mapper";
 import { repoService } from "@/server/modules/repos/repo.service";
 import { clampPage, getPaginationMeta, PaginationSchema } from "@/server/utils/pagination";
+
+const parseUrlMock = vi.hoisted(() => vi.fn());
+const getRepoInfoMock = vi.hoisted(() => vi.fn());
+const getEntitlementMock = vi.hoisted(() => vi.fn());
+const assertPlanFeatureMock = vi.hoisted(() => vi.fn());
+const publishMock = vi.hoisted(() => vi.fn());
+
+const authErrorRef = vi.hoisted(() => {
+  const GitHubAuthRequiredError = class extends Error {};
+  return { GitHubAuthRequiredError };
+});
+
+vi.mock("@/server/core/github/github-client", () => ({
+  GitHubAuthRequiredError: authErrorRef.GitHubAuthRequiredError,
+  parseUrl: parseUrlMock,
+}));
+vi.mock("@/server/core/github/github-api", () => ({ getRepoInfo: getRepoInfoMock }));
+vi.mock("@/server/core/entitlements", () => ({
+  assertPlanFeature: assertPlanFeatureMock,
+  getWorkspaceEntitlement: getEntitlementMock,
+}));
+vi.mock("@/server/core/realtime", () => ({
+  realtimeService: { user: () => ({ publish: publishMock }) },
+}));
 
 function buildSearchClause(term: string) {
   return {
@@ -265,7 +292,7 @@ function makeRepoRecord(overrides?: Record<string, unknown>) {
   };
 }
 
-const WORKSPACE_ID = "0195a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a71";
+const WORKSPACE_ID = "0195a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a71" as WorkspaceId;
 const REPO_INPUT = {
   limit: 10,
   sortBy: "updatedAt",
@@ -606,7 +633,7 @@ describe("repoService.deleteAll", () => {
   it("returns success when there is nothing to delete", async () => {
     const { db, deleteMany } = createDeleteAllDbMock();
 
-    const result = await repoService.deleteAll(db, WORKSPACE_ID, "user-1");
+    const result = await repoService.deleteAll(db, WORKSPACE_ID, "user-1" as UserId);
 
     expect(result).toStrictEqual({ success: true });
     expect(deleteMany).toHaveBeenCalledTimes(1);
@@ -619,10 +646,401 @@ describe("repoService.deleteAll", () => {
   it("never issues an unfiltered delete, even for an admin", async () => {
     const { db, deleteMany } = createDeleteAllDbMock();
 
-    await repoService.deleteAll(db, WORKSPACE_ID, "admin-1");
+    await repoService.deleteAll(db, WORKSPACE_ID, "admin-1" as UserId);
 
     expect(deleteMany).toHaveBeenCalledWith({ where: { workspaceId: WORKSPACE_ID } });
     const args = deleteMany.mock.calls[0]?.[0] as { where?: unknown } | undefined;
     expect(args?.where).toBeDefined();
+  });
+});
+
+const USER_ID = "0195a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5d" as UserId;
+
+const GITHUB_REPO = {
+  created_at: "2024-01-01T00:00:00Z",
+  default_branch: "main",
+  description: "A repo",
+  forks_count: 2,
+  html_url: "https://github.com/acme/repo",
+  id: 12_345,
+  language: "TypeScript",
+  license: { name: "MIT" },
+  name: "repo",
+  open_issues_count: 1,
+  owner: { avatar_url: "https://a", login: "acme" },
+  private: false,
+  pushed_at: "2025-01-15T00:00:00Z",
+  size: 10,
+  stargazers_count: 5,
+  topics: ["x"],
+};
+
+function stubGithub() {
+  parseUrlMock.mockReturnValue({ name: "repo", owner: "acme" });
+  getRepoInfoMock.mockResolvedValue(GITHUB_REPO);
+  getEntitlementMock.mockResolvedValue({ privateReposAllowed: true });
+}
+
+function createRepoDb(repo: unknown = { id: "repo-1" }) {
+  const create = vi.fn().mockResolvedValue(repo);
+
+  return { create, db: { repo: { create } } as unknown as DbClient };
+}
+
+describe("repoService.createRepo", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
+
+  it("rejects a URL that cannot be parsed as owner/repo", async () => {
+    stubGithub();
+    parseUrlMock.mockImplementation(() => {
+      throw new Error("bad url");
+    });
+    const { create, db } = createRepoDb();
+
+    await expect(repoService.createRepo(db, USER_ID, WORKSPACE_ID, "nope")).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+      message: "Invalid URL. Use 'owner/repo' format or 'https://github.com/...'",
+    });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("asks the user to connect GitHub when the API requires authorization", async () => {
+    stubGithub();
+    getRepoInfoMock.mockRejectedValue(new authErrorRef.GitHubAuthRequiredError("no token"));
+    const { create, db } = createRepoDb();
+
+    await expect(
+      repoService.createRepo(db, USER_ID, WORKSPACE_ID, "acme/repo"),
+    ).rejects.toMatchObject({
+      code: "FORBIDDEN",
+      message: "Connect your GitHub account or install the app to access this repository.",
+    });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("maps a GitHub HTTP failure through the shared normalizer", async () => {
+    stubGithub();
+    getRepoInfoMock.mockRejectedValue({ message: "Not Found", status: 404 });
+    const { create, db } = createRepoDb();
+
+    await expect(
+      repoService.createRepo(db, USER_ID, WORKSPACE_ID, "acme/repo"),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("rethrows an unrecognized error untouched", async () => {
+    stubGithub();
+    const boom = new Error("boom");
+    getRepoInfoMock.mockRejectedValue(boom);
+    const { db } = createRepoDb();
+
+    await expect(repoService.createRepo(db, USER_ID, WORKSPACE_ID, "acme/repo")).rejects.toBe(boom);
+  });
+
+  it("checks the private-repo paywall before writing anything", async () => {
+    stubGithub();
+    getRepoInfoMock.mockResolvedValue({ ...GITHUB_REPO, private: true });
+    getEntitlementMock.mockResolvedValue({ privateReposAllowed: false });
+    assertPlanFeatureMock.mockImplementation(() => {
+      throw new Error("UPGRADE_REQUIRED");
+    });
+    const { create, db } = createRepoDb();
+
+    await expect(repoService.createRepo(db, USER_ID, WORKSPACE_ID, "acme/repo")).rejects.toThrow(
+      "UPGRADE_REQUIRED",
+    );
+
+    expect(assertPlanFeatureMock).toHaveBeenCalledWith(
+      { privateReposAllowed: false },
+      "privateReposAllowed",
+    );
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("stores every GitHub field and publishes the repo update", async () => {
+    stubGithub();
+    const { create, db } = createRepoDb();
+
+    const result = await repoService.createRepo(db, USER_ID, WORKSPACE_ID, "acme/repo");
+
+    expect(result).toStrictEqual({ id: "repo-1" });
+    expect(create).toHaveBeenCalledWith({
+      data: {
+        createdByUserId: USER_ID,
+        defaultBranch: "main",
+        description: "A repo",
+        forks: 2,
+        githubCreatedAt: new Date("2024-01-01T00:00:00Z"),
+        githubId: 12_345,
+        language: "TypeScript",
+        license: "MIT",
+        name: "repo",
+        openIssues: 1,
+        owner: "acme",
+        ownerAvatarUrl: "https://a",
+        pushedAt: new Date("2025-01-15T00:00:00Z"),
+        size: 10,
+        stars: 5,
+        topics: ["x"],
+        url: "https://github.com/acme/repo",
+        visibility: Visibility.PUBLIC,
+        workspaceId: WORKSPACE_ID,
+      },
+    });
+    expect(publishMock).toHaveBeenCalledWith("repo-updated", {});
+    expect(assertPlanFeatureMock).not.toHaveBeenCalled();
+  });
+
+  it("defaults missing topics and license instead of writing undefined", async () => {
+    stubGithub();
+    getRepoInfoMock.mockResolvedValue({ ...GITHUB_REPO, license: null, topics: null });
+    const { create, db } = createRepoDb();
+
+    await repoService.createRepo(db, USER_ID, WORKSPACE_ID, "acme/repo");
+
+    expect(create.mock.calls[0]?.[0].data).toMatchObject({ license: undefined, topics: [] });
+  });
+
+  it("marks a private repository as PRIVATE after the plan check passes", async () => {
+    stubGithub();
+    getRepoInfoMock.mockResolvedValue({ ...GITHUB_REPO, private: true });
+    const { create, db } = createRepoDb();
+
+    await repoService.createRepo(db, USER_ID, WORKSPACE_ID, "acme/repo");
+
+    expect(assertPlanFeatureMock).toHaveBeenCalledWith(
+      { privateReposAllowed: true },
+      "privateReposAllowed",
+    );
+    expect(create.mock.calls[0]?.[0].data.visibility).toBe(Visibility.PRIVATE);
+  });
+
+  it("maps a duplicate repository to the moderator-facing conflict", async () => {
+    stubGithub();
+    const { create, db } = createRepoDb();
+    create.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError("Unique constraint failed", {
+        clientVersion: "6",
+        code: "P2002",
+        meta: { target: ["githubId"] },
+      }),
+    );
+
+    await expect(
+      repoService.createRepo(db, USER_ID, WORKSPACE_ID, "acme/repo"),
+    ).rejects.toMatchObject({ code: "CONFLICT", message: "This repository is already added" });
+    expect(publishMock).not.toHaveBeenCalled();
+  });
+
+  it("uses the generic duplicate copy when Prisma does not name the constraint", async () => {
+    stubGithub();
+    const { create, db } = createRepoDb();
+    create.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError("Unique constraint failed", {
+        clientVersion: "6",
+        code: "P2002",
+      }),
+    );
+
+    await expect(
+      repoService.createRepo(db, USER_ID, WORKSPACE_ID, "acme/repo"),
+    ).rejects.toMatchObject({
+      code: "CONFLICT",
+      message: "You have already added this repository",
+    });
+  });
+
+  it("uses the generic copy for the composite index, which Prisma reports by name", async () => {
+    stubGithub();
+    const { create, db } = createRepoDb();
+    create.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError("Unique constraint failed", {
+        clientVersion: "6",
+        code: "P2002",
+        meta: { target: "repos_github_id_workspace_id_key" },
+      }),
+    );
+
+    await expect(
+      repoService.createRepo(db, USER_ID, WORKSPACE_ID, "acme/repo"),
+    ).rejects.toMatchObject({
+      code: "CONFLICT",
+      message: "You have already added this repository",
+    });
+  });
+});
+
+describe("repoService.delete", () => {
+  it("deletes by id inside the workspace and publishes the update", async () => {
+    const remove = vi.fn().mockResolvedValue({});
+    const db = { repo: { delete: remove } } as unknown as DbClient;
+
+    await expect(
+      repoService.delete(db, "repo-1" as RepoId, WORKSPACE_ID, USER_ID),
+    ).resolves.toStrictEqual({
+      success: true,
+    });
+
+    expect(remove).toHaveBeenCalledWith({ where: { id: "repo-1", workspaceId: WORKSPACE_ID } });
+    expect(publishMock).toHaveBeenCalledWith("repo-updated", {});
+  });
+
+  it("answers NOT_FOUND for a repository outside the workspace", async () => {
+    const db = {
+      repo: {
+        delete: vi.fn().mockRejectedValue(
+          new Prisma.PrismaClientKnownRequestError("Record not found", {
+            clientVersion: "6",
+            code: "P2025",
+          }),
+        ),
+      },
+    } as unknown as DbClient;
+
+    await expect(
+      repoService.delete(db, "repo-1" as RepoId, WORKSPACE_ID, USER_ID),
+    ).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      message: "Repository not found",
+    });
+  });
+});
+
+describe("repoService.deleteByOwner", () => {
+  it("scopes the bulk delete to the owner and workspace and returns the count", async () => {
+    const deleteMany = vi.fn().mockResolvedValue({ count: 3 });
+    const db = { repo: { deleteMany } } as unknown as DbClient;
+
+    await expect(
+      repoService.deleteByOwner(db, "acme", WORKSPACE_ID, USER_ID),
+    ).resolves.toStrictEqual({ count: 3, success: true });
+
+    expect(deleteMany).toHaveBeenCalledWith({
+      where: { owner: "acme", workspaceId: WORKSPACE_ID },
+    });
+    expect(publishMock).toHaveBeenCalledWith("repo-updated", {});
+  });
+});
+
+describe("repoService.getAll request shape", () => {
+  it("asks for the newest page with the latest analysis and counts the workspace twice", async () => {
+    const { db, findMany } = createRepoDbMock();
+
+    await repoService.getAll(db, { ...REPO_INPUT, limit: 10 }, WORKSPACE_ID);
+
+    expect(findMany).toHaveBeenCalledTimes(2);
+    expect(findMany).toHaveBeenNthCalledWith(1, {
+      include: {
+        analyses: {
+          orderBy: { createdAt: "desc" },
+          select: {
+            complexityScore: true,
+            createdAt: true,
+            onboardingScore: true,
+            score: true,
+            securityScore: true,
+            status: true,
+            techDebtScore: true,
+          },
+          take: 1,
+        },
+      },
+      orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+      skip: 0,
+      take: 10,
+      where: { workspaceId: WORKSPACE_ID },
+    });
+    expect(findMany).toHaveBeenNthCalledWith(2, {
+      select: { id: true },
+      take: MAX_PAGE * 10,
+      where: { workspaceId: WORKSPACE_ID },
+    });
+  });
+
+  it("counts the unfiltered workspace and records the search term in the meta", async () => {
+    const { db, findMany } = createRepoDbMock();
+
+    const result = await repoService.getAll(
+      db,
+      { ...REPO_INPUT, limit: 10, search: "react" },
+      WORKSPACE_ID,
+    );
+
+    expect(findMany).toHaveBeenCalledTimes(3);
+    expect(findMany).toHaveBeenNthCalledWith(
+      3,
+      expect.objectContaining({ where: { workspaceId: WORKSPACE_ID } }),
+    );
+    expect(result.meta.searchQuery).toBe("react");
+  });
+});
+
+describe("repoService.getSlim request shape", () => {
+  it("keysets on updatedAt with the four slim columns", async () => {
+    const { db, findMany } = createRepoDbMock();
+
+    await repoService.getSlim(
+      db,
+      { cursor: "0195a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a99", limit: 5 },
+      WORKSPACE_ID,
+    );
+
+    expect(findMany).toHaveBeenCalledWith({
+      cursor: { id: "0195a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a99" },
+      orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+      select: { id: true, name: true, owner: true, ownerAvatarUrl: true },
+      take: 6,
+      where: { workspaceId: WORKSPACE_ID },
+    });
+  });
+});
+
+describe("repoService.getByOwner request shape", () => {
+  it("reads the public columns scoped to the owner and workspace", async () => {
+    const { db, findFirst } = createRepoDbMock();
+
+    await repoService.getByOwner(db, "acme", WORKSPACE_ID);
+
+    expect(findFirst).toHaveBeenCalledWith({
+      select: repoPublicSelect,
+      where: { owner: "acme", workspaceId: WORKSPACE_ID },
+    });
+  });
+});
+
+describe("repoService.deleteAll failures", () => {
+  it("maps a vanished bulk delete to the plural NOT_FOUND copy", async () => {
+    const db = {
+      repo: {
+        deleteMany: vi.fn().mockRejectedValue(
+          new Prisma.PrismaClientKnownRequestError("Record not found", {
+            clientVersion: "6",
+            code: "P2025",
+          }),
+        ),
+      },
+    } as unknown as DbClient;
+
+    await expect(repoService.deleteAll(db, WORKSPACE_ID, USER_ID)).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      message: "Repositories not found",
+    });
+  });
+});
+
+describe("repoService.getSlim filters", () => {
+  it("keeps the visibility filter in the slim where clause", async () => {
+    const { db, findMany } = createRepoDbMock();
+
+    await repoService.getSlim(db, { limit: 5, visibility: Visibility.PRIVATE }, WORKSPACE_ID);
+
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { visibility: Visibility.PRIVATE, workspaceId: WORKSPACE_ID },
+      }),
+    );
   });
 });

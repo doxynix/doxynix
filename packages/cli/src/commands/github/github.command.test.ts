@@ -23,7 +23,10 @@ const runFormatError = async (argv: string[]) => {
   await program.parseAsync(["node", "dxnx", ...argv]);
 
   const envelopes = written.map((chunk) => chunk.trim()).filter((chunk) => chunk.startsWith("{"));
-  return envelopes.length > 0 ? (JSON.parse(envelopes.join("")) as unknown) : undefined;
+  return {
+    envelope: envelopes.length > 0 ? (JSON.parse(envelopes.join("")) as unknown) : undefined,
+    output: written.join(""),
+  };
 };
 
 describe("github target format errors", () => {
@@ -37,7 +40,7 @@ describe("github target format errors", () => {
     { argv: ["github", "branches", "no-slash", "--json"], command: "branches" },
     { argv: ["github", "tree", "no-slash", "--json"], command: "tree" },
   ])("fails $command in JSON mode with a non-zero exit code", async ({ argv }) => {
-    const envelope = await runFormatError(argv);
+    const { envelope } = await runFormatError(argv);
 
     expect(process.exitCode).toBe(1);
     expect(envelope).toEqual({
@@ -50,9 +53,15 @@ describe("github target format errors", () => {
   });
 
   it("leaves `github cat`, which has no --json flag, on the human-readable path", async () => {
-    const envelope = await runFormatError(["github", "cat", "no-slash", "src/index.ts"]);
+    const { envelope, output } = await runFormatError([
+      "github",
+      "cat",
+      "no-slash",
+      "src/index.ts",
+    ]);
 
     expect(envelope).toBeUndefined();
     expect(process.exitCode).toBe(0);
+    expect(output).toContain("Format must be: owner/name (e.g. facebook/react)");
   });
 });

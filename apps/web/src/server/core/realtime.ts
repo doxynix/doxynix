@@ -25,7 +25,7 @@ export type UserEventPayloads = {
   [REALTIME_CONFIG.events.user.analysisProgress]: {
     analysisId: string;
     message: string;
-    progress?: number;
+    progress: number;
     status: Status;
   };
   [REALTIME_CONFIG.events.user.analysisUpdated]: Record<string, never>;
@@ -36,6 +36,7 @@ export type UserEventPayloads = {
     type: "AUDIT" | "DOCUMENTATION";
   };
   [REALTIME_CONFIG.events.user.notification]: {
+    body: string;
     id: string;
     title: string;
   };

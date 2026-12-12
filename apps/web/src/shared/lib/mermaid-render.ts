@@ -61,13 +61,22 @@ export async function renderMermaidChart(options: {
 
   mermaid.initialize({
     htmlLabels: parsedConfig.flowchart?.htmlLabels ?? true,
-    ...(parsedConfig.flowchart?.padding != null
-      ? { flowchart: { padding: parsedConfig.flowchart.padding } }
+    ...(parsedConfig.flowchart?.curve != null || parsedConfig.flowchart?.padding != null
+      ? {
+          flowchart: {
+            ...(parsedConfig.flowchart.curve != null
+              ? { curve: parsedConfig.flowchart.curve }
+              : {}),
+            ...(parsedConfig.flowchart.padding != null
+              ? { padding: parsedConfig.flowchart.padding }
+              : {}),
+          },
+        }
       : {}),
     fontFamily: parsedConfig.fontFamily ?? "Inter, sans-serif",
     fontSize: parsedConfig.fontSize ?? 14,
     logLevel: parsedConfig.logLevel ?? "error",
-    look: parsedConfig.look === "handDrawn" ? "handDrawn" : "classic",
+    look: parsedConfig.look ?? "classic",
     securityLevel: "strict",
     sequence: parsedConfig.sequence,
     startOnLoad: false,

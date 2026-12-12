@@ -1,13 +1,14 @@
+import type { ApiKeyId, UserId, WorkspaceId } from "@doxynix/shared";
 import { ApiKeySchema, isApiKeyDead } from "@doxynix/shared";
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { describe, expect, it, vi } from "vitest";
 
 import type { DbClient } from "@/server/core/db";
 import { apiKeyService } from "@/server/modules/api-keys/api-key.service";
 
-const KEY_ID = "0195a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b";
-const WORKSPACE_ID = "0195a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a70";
-const USER_ID = "0195a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5d";
+const KEY_ID = "0195a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b" as ApiKeyId;
+const WORKSPACE_ID = "0195a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a70" as WorkspaceId;
+const USER_ID = "0195a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5d" as UserId;
 
 function createApiKeyDbMock(rows: unknown[] = []) {
   const create = vi.fn().mockResolvedValue({ id: "replacement-id" });
@@ -53,6 +54,14 @@ const SELECTED_COLUMNS = [
   "scopes",
   "updatedAt",
 ];
+
+function prismaError(code: string, target?: string[]) {
+  return new Prisma.PrismaClientKnownRequestError("simulated", {
+    clientVersion: Prisma.prismaVersion.client,
+    code,
+    ...(target == null ? {} : { meta: { target } }),
+  });
+}
 
 describe("apiKeyService.list", () => {
   const PAGE = { limit: 2 };
@@ -158,7 +167,19 @@ describe("apiKeyService.list", () => {
     await apiKeyService.list(db, WORKSPACE_ID, PAGE);
 
     const args = findMany.mock.calls[0]?.[0] as { select?: Record<string, boolean> };
-    expect(Object.keys(args.select ?? {}).sort()).toStrictEqual(SELECTED_COLUMNS);
+    expect(args.select).toStrictEqual({
+      createdAt: true,
+      description: true,
+      expiresAt: true,
+      id: true,
+      lastUsed: true,
+      name: true,
+      prefix: true,
+      revoked: true,
+      revokedAfter: true,
+      scopes: true,
+      updatedAt: true,
+    });
     expect(args.select).not.toHaveProperty("hashedKey");
   });
 
@@ -358,15 +379,6 @@ describe("apiKeyService.create", () => {
     expect(JSON.stringify(data)).not.toContain(result.key);
   });
 
-  it("should default new keys to full access when no scope is chosen", async () => {
-    const { create, db } = createApiKeyDbMock();
-
-    await apiKeyService.create(db, USER_ID, WORKSPACE_ID, { name: "ci", scopes: ["FULL"] });
-
-    const data = create.mock.calls[0]?.[0]?.data as { scopes: string[] };
-    expect(data.scopes).toStrictEqual(["FULL"]);
-  });
-
   it("should persist the requested scopes verbatim", async () => {
     const { create, db } = createApiKeyDbMock();
 
@@ -374,6 +386,50 @@ describe("apiKeyService.create", () => {
 
     const data = create.mock.calls[0]?.[0]?.data as { scopes: string[] };
     expect(data.scopes).toStrictEqual(["MCP"]);
+  });
+
+  it("should persist an explicit expiry", async () => {
+    const { create, db } = createApiKeyDbMock();
+    const expiresAt = new Date("2027-01-01T00:00:00Z");
+
+    await apiKeyService.create(db, USER_ID, WORKSPACE_ID, {
+      expiresAt,
+      name: "ci",
+      scopes: ["FULL"],
+    });
+
+    const data = create.mock.calls[0]?.[0]?.data as { expiresAt: Date };
+    expect(data.expiresAt).toBe(expiresAt);
+  });
+
+  it("should turn a hashed-key collision into the retry conflict", async () => {
+    const { create, db } = createApiKeyDbMock();
+    create.mockRejectedValueOnce(prismaError("P2002", ["hashedKey"]));
+
+    await expect(
+      apiKeyService.create(db, USER_ID, WORKSPACE_ID, { name: "ci", scopes: ["FULL"] }),
+    ).rejects.toMatchObject({
+      code: "CONFLICT",
+      message: "Incredible, but a duplicate key was generated. Try again.",
+    });
+  });
+
+  it("should use the generic conflict copy for an unmapped unique constraint", async () => {
+    const { create, db } = createApiKeyDbMock();
+    create.mockRejectedValueOnce(prismaError("P2002", ["name"]));
+
+    await expect(
+      apiKeyService.create(db, USER_ID, WORKSPACE_ID, { name: "ci", scopes: ["FULL"] }),
+    ).rejects.toMatchObject({ code: "CONFLICT", message: "Could not create the API key" });
+  });
+
+  it("should report an unexpected create failure as an internal error", async () => {
+    const { create, db } = createApiKeyDbMock();
+    create.mockRejectedValueOnce(new Error("boom"));
+
+    await expect(
+      apiKeyService.create(db, USER_ID, WORKSPACE_ID, { name: "ci", scopes: ["FULL"] }),
+    ).rejects.toMatchObject({ code: "INTERNAL_SERVER_ERROR" });
   });
 });
 
@@ -388,6 +444,26 @@ describe("apiKeyService mutations", () => {
     expect(updateMany).toHaveBeenCalledWith({
       data: { lastUsed: expect.any(Date) },
       where: { id: KEY_ID, workspaceId: WORKSPACE_ID },
+    });
+  });
+
+  it("should report a touch that matches no row as not found", async () => {
+    const { db, updateMany } = createApiKeyDbMock();
+    updateMany.mockResolvedValueOnce({ count: 0 });
+
+    await expect(apiKeyService.touch(db, KEY_ID, USER_ID, WORKSPACE_ID)).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      message: "API Key not found or access denied",
+    });
+  });
+
+  it("should map a rejected touch to not found", async () => {
+    const { db, updateMany } = createApiKeyDbMock();
+    updateMany.mockRejectedValueOnce(prismaError("P2025"));
+
+    await expect(apiKeyService.touch(db, KEY_ID, USER_ID, WORKSPACE_ID)).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      message: "Record not found",
     });
   });
 
@@ -406,6 +482,16 @@ describe("apiKeyService mutations", () => {
     const args = updateMany.mock.calls[0]?.[0] as { data: Record<string, unknown> };
     expect(Object.keys(args.data).sort()).toStrictEqual(["description", "name"]);
     expect(args.data).not.toHaveProperty("hashedKey");
+  });
+
+  it("should grandfather an empty scope list as full access on update", async () => {
+    const { db, updateMany } = createApiKeyDbMock();
+    updateMany.mockResolvedValue({ count: 1 });
+
+    await apiKeyService.update(db, { id: KEY_ID, name: "ci", scopes: [] }, USER_ID, WORKSPACE_ID);
+
+    const args = updateMany.mock.calls[0]?.[0] as { data: Record<string, unknown> };
+    expect(args.data.scopes).toStrictEqual(["FULL"]);
   });
 
   it("should clear the expiry when null is sent explicitly", async () => {
@@ -433,6 +519,49 @@ describe("apiKeyService mutations", () => {
     expect(args.data).not.toHaveProperty("expiresAt");
   });
 
+  it("should persist explicitly chosen scopes on update", async () => {
+    const { db, updateMany } = createApiKeyDbMock();
+    updateMany.mockResolvedValue({ count: 1 });
+
+    await apiKeyService.update(
+      db,
+      { id: KEY_ID, name: "ci", scopes: ["MCP"] },
+      USER_ID,
+      WORKSPACE_ID,
+    );
+
+    const args = updateMany.mock.calls[0]?.[0] as {
+      data: { scopes: string[] };
+      where: Record<string, unknown>;
+    };
+    expect(args.data.scopes).toStrictEqual(["MCP"]);
+    expect(args.where).toStrictEqual({ id: KEY_ID, workspaceId: WORKSPACE_ID });
+  });
+
+  it("should report an update that matches no row as not found", async () => {
+    const { db, updateMany } = createApiKeyDbMock();
+    updateMany.mockResolvedValueOnce({ count: 0 });
+
+    await expect(
+      apiKeyService.update(db, { id: KEY_ID, name: "ci" }, USER_ID, WORKSPACE_ID),
+    ).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      message: "Key not found or access denied",
+    });
+  });
+
+  it("should map a rejected update to not found", async () => {
+    const { db, updateMany } = createApiKeyDbMock();
+    updateMany.mockRejectedValueOnce(prismaError("P2025"));
+
+    await expect(
+      apiKeyService.update(db, { id: KEY_ID, name: "ci" }, USER_ID, WORKSPACE_ID),
+    ).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      message: "Key not found or access denied",
+    });
+  });
+
   it("should issue a replacement and only start the old key's grace window on rotate", async () => {
     const { create, db, findFirst, update } = createApiKeyDbMock([makeApiKeyRow()]);
 
@@ -442,8 +571,9 @@ describe("apiKeyService mutations", () => {
     expect(result.gracePeriodDays).toBe(7);
     expect(findFirst).toHaveBeenCalledWith({ where: { id: KEY_ID, workspaceId: WORKSPACE_ID } });
 
-    const created = create.mock.calls[0]?.[0]?.data as { scopes: string[] };
+    const created = create.mock.calls[0]?.[0]?.data as { prefix: string; scopes: string[] };
     expect(created.scopes).toStrictEqual(["FULL"]);
+    expect(created.prefix).toBe(result.key.slice(0, 11));
 
     const retired = update.mock.calls[0]?.[0] as { data: { revokedAfter: Date } };
     expect(retired.data.revokedAfter.getTime()).toBeGreaterThan(Date.now());
@@ -483,7 +613,17 @@ describe("apiKeyService mutations", () => {
 
     await expect(apiKeyService.rotate(db, KEY_ID, USER_ID, WORKSPACE_ID)).rejects.toMatchObject({
       code: "NOT_FOUND",
+      message: "Key not found",
     });
+  });
+
+  it("should refuse to rotate a key that is not in the workspace", async () => {
+    const { db, create } = createApiKeyDbMock([]);
+
+    await expect(apiKeyService.rotate(db, KEY_ID, USER_ID, WORKSPACE_ID)).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
+    expect(create).not.toHaveBeenCalled();
   });
 
   it("should clear any grace window when revoking outright", async () => {
@@ -491,8 +631,22 @@ describe("apiKeyService mutations", () => {
 
     await apiKeyService.revoke(db, KEY_ID, USER_ID, WORKSPACE_ID);
 
-    const retired = update.mock.calls[0]?.[0] as { data: Record<string, unknown> };
+    const retired = update.mock.calls[0]?.[0] as {
+      data: Record<string, unknown>;
+      where: Record<string, unknown>;
+    };
     expect(retired.data).toStrictEqual({ revoked: true, revokedAfter: null });
+    expect(retired.where).toStrictEqual({ id: KEY_ID, workspaceId: WORKSPACE_ID });
+  });
+
+  it("should report a revoke of a missing key as not found", async () => {
+    const { db, update } = createApiKeyDbMock();
+    update.mockRejectedValueOnce(prismaError("P2025"));
+
+    await expect(apiKeyService.revoke(db, KEY_ID, USER_ID, WORKSPACE_ID)).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      message: "Key not found",
+    });
   });
 
   it("should return no key material from revoke", async () => {

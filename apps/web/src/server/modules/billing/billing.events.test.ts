@@ -1,15 +1,12 @@
-import { readFileSync } from "node:fs";
-
 import { Prisma } from "@prisma/client";
-import { join } from "pathe";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { purgeBillingEventPayloads } from "@/server/core/billing/purge";
 import { STRIPE_API_VERSION } from "@/server/core/billing/stripe-version";
 
 import { proPlan } from "./billing.catalog";
-import { NonRetryableBillingError } from "./billing.errors";
 import { markEventDeadLetter, processStripeEvent, sweepStaleStripeEvents } from "./billing.events";
+import { sweepStripeEventsTask } from "./tasks/sweep-stripe-events.task";
 
 const WORKSPACE_ID = "0195a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5d";
 const OTHER_WORKSPACE_ID = "0195a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5e";
@@ -35,6 +32,7 @@ const dbMock = vi.hoisted(() => ({
     createMany: vi.fn().mockResolvedValue({ count: 1 }),
     updateMany: vi.fn().mockResolvedValue({ count: 1 }),
   },
+  billingLedgerEntry: { create: vi.fn(), createMany: vi.fn().mockResolvedValue({ count: 1 }) },
   billingSubscription: {
     findFirst: vi.fn(),
     findUnique: vi.fn(),
@@ -47,10 +45,19 @@ const dbMock = vi.hoisted(() => ({
 
 const batchTriggerMock = vi.hoisted(() => vi.fn());
 const logMock = vi.hoisted(() => ({ error: vi.fn(), info: vi.fn(), warn: vi.fn() }));
+const metricsMock = vi.hoisted(() => ({
+  captureBillingAlert: vi.fn(),
+  recordBillingMetric: vi.fn(),
+}));
 
 vi.mock("@/server/core/db", () => ({ prisma: dbMock }));
 vi.mock("@/server/core/app-logger", () => ({ appLogger: logMock }));
-vi.mock("@trigger.dev/sdk", () => ({ tasks: { batchTrigger: batchTriggerMock } }));
+vi.mock("@/server/core/billing/metrics", () => metricsMock);
+vi.mock("@trigger.dev/sdk", () => ({
+  schedules: { task: (config: unknown) => config },
+  tasks: { batchTrigger: batchTriggerMock },
+}));
+vi.mock("@/server/utils/task-config", () => ({ TASK_CONFIGS: { sweepStripeEvents: {} } }));
 vi.mock("@/server/core/billing/stripe-client", () => ({ getStripeClient: () => stripeMock }));
 
 function storedEvent(overrides: Record<string, unknown> = {}) {
@@ -102,6 +109,21 @@ function callArg(mock: ReturnType<typeof vi.fn>, index = 0): Record<string, unkn
   return call as Record<string, unknown>;
 }
 
+function invoice(overrides: Record<string, unknown> = {}) {
+  return {
+    amount_paid: 1900,
+    automatic_tax: { status: "not_collected" },
+    currency: "usd",
+    customer: "cus_1",
+    id: "in_1",
+    parent: { subscription_details: { subscription: "sub_1" }, type: "subscription_details" },
+    status_transitions: { paid_at: 1_795_000_000 },
+    total: 1900,
+    total_taxes: null,
+    ...overrides,
+  };
+}
+
 describe("stripe event worker", () => {
   beforeEach(() => {
     dbMock.$queryRawTyped.mockReset().mockResolvedValue([]);
@@ -119,6 +141,8 @@ describe("stripe event worker", () => {
     dbMock.billingEvent.updateMany.mockReset().mockResolvedValue({ count: 0 });
     dbMock.billingIssue.createMany.mockReset().mockResolvedValue({ count: 1 });
     dbMock.billingIssue.updateMany.mockReset().mockResolvedValue({ count: 1 });
+    dbMock.billingLedgerEntry.create.mockReset();
+    dbMock.billingLedgerEntry.createMany.mockReset().mockResolvedValue({ count: 1 });
     dbMock.billingSubscription.findFirst.mockReset().mockResolvedValue(null);
     dbMock.billingSubscription.findUnique.mockReset().mockResolvedValue(null);
     dbMock.billingSubscription.updateMany.mockReset().mockResolvedValue({ count: 0 });
@@ -136,6 +160,14 @@ describe("stripe event worker", () => {
       publicAccessToken: "token_1",
       runCount: 1,
     });
+    metricsMock.captureBillingAlert.mockReset();
+    metricsMock.recordBillingMetric.mockReset();
+    stripeMock.charges.retrieve.mockReset().mockResolvedValue({
+      customer: "cus_1",
+      id: "ch_1",
+      payment_intent: null,
+    });
+    stripeMock.invoices.retrieve.mockReset().mockResolvedValue(invoice());
     stripeMock.subscriptions.retrieve.mockReset().mockResolvedValue(subscription());
   });
 
@@ -153,6 +185,18 @@ describe("stripe event worker", () => {
     const mirror = callArg(dbMock.billingSubscription.upsert);
 
     expect(outcome).toEqual({ status: "processed" });
+    expect(dbMock.billingEvent.findUnique).toHaveBeenCalledWith({
+      select: { id: true, payload: true, status: true },
+      where: { id: "be_1" },
+    });
+    expect(dbMock.billingEvent.update).toHaveBeenNthCalledWith(1, {
+      data: { attempts: { increment: 1 }, status: "PROCESSING" },
+      where: { id: "be_1" },
+    });
+    expect(dbMock.billingEvent.update).toHaveBeenLastCalledWith({
+      data: { lastError: null, processedAt: expect.any(Date), status: "PROCESSED" },
+      where: { id: "be_1" },
+    });
     expect(stripeMock.subscriptions.retrieve).toHaveBeenCalledWith("sub_1", {
       expand: ["latest_invoice"],
     });
@@ -191,12 +235,36 @@ describe("stripe event worker", () => {
 
     expect(outcome).toEqual({ status: "unowned" });
     expect(dbMock.billingSubscription.upsert).not.toHaveBeenCalled();
-    expect(callArg(dbMock.workspaceEntitlement.upsert)).toMatchObject({
-      update: { accessState: "REVIEW" },
+    expect(dbMock.billingSubscription.findUnique).toHaveBeenCalledWith({
+      select: { workspaceId: true },
+      where: { externalSubscriptionId: "sub_1" },
+    });
+    expect(dbMock.workspaceEntitlement.upsert).toHaveBeenCalledWith({
+      create: {
+        accessState: "REVIEW",
+        planCode: "PRO",
+        seatLimit: 0,
+        workspaceId: WORKSPACE_ID,
+      },
+      update: { accessState: "REVIEW", revision: { increment: 1 } },
+      where: { workspaceId: WORKSPACE_ID },
     });
     expect(callArg(dbMock.billingIssue.createMany)).toMatchObject({
-      data: [{ kind: "UNOWNED_STRIPE_OBJECT", severity: "CRITICAL" }],
+      data: [
+        {
+          dedupeKey: "unowned:evt_1",
+          details: { type: "customer.subscription.updated" },
+          externalObjectId: "sub_1",
+          kind: "UNOWNED_STRIPE_OBJECT",
+          severity: "CRITICAL",
+          source: "worker",
+          workspaceId: WORKSPACE_ID,
+        },
+      ],
       skipDuplicates: true,
+    });
+    expect(metricsMock.captureBillingAlert).toHaveBeenCalledWith("UNOWNED_STRIPE_OBJECT", {
+      externalObjectId: "sub_1",
     });
   });
 
@@ -209,6 +277,9 @@ describe("stripe event worker", () => {
     expect(outcome).toEqual({ status: "unowned" });
     expect(dbMock.workspaceEntitlement.upsert).not.toHaveBeenCalled();
     expect(dbMock.billingIssue.createMany).toHaveBeenCalledTimes(1);
+    expect(callArg(dbMock.billingIssue.createMany)).toMatchObject({
+      data: [{ kind: "UNOWNED_STRIPE_OBJECT", workspaceId: null }],
+    });
   });
 
   it("refuses an event produced by another API version without calling Stripe", async () => {
@@ -216,14 +287,83 @@ describe("stripe event worker", () => {
       eventRow({ payload: storedEvent({ api_version: "2024-01-01" }) }),
     );
 
-    await expect(processStripeEvent("be_1")).rejects.toBeInstanceOf(NonRetryableBillingError);
+    await expect(processStripeEvent("be_1")).rejects.toMatchObject({
+      code: "UNKNOWN_API_VERSION",
+      message: "Unsupported API version: 2024-01-01",
+    });
+    expect(stripeMock.subscriptions.retrieve).not.toHaveBeenCalled();
+  });
+
+  it("accepts an event that carries no api_version", async () => {
+    dbMock.billingEvent.findUnique.mockResolvedValue(
+      eventRow({ payload: storedEvent({ api_version: null }) }),
+    );
+
+    await expect(processStripeEvent("be_1")).resolves.toEqual({ status: "processed" });
+    expect(stripeMock.subscriptions.retrieve).toHaveBeenCalledTimes(1);
+  });
+
+  // breaks when: a structural guard in parseStoredEvent is dropped or reports the wrong reason.
+  it.each([
+    ["null", null, "Stored event payload is not an object"],
+    ["a string", "evt_1", "Stored event payload is not an object"],
+    ["an array", [], "Stored event payload is not an object"],
+    ["no id or type", {}, "Stored event is missing id or type"],
+    ["a numeric id", { data: {}, id: 42, type: "t" }, "Stored event is missing id or type"],
+    ["a numeric type", { data: {}, id: "evt_1", type: 42 }, "Stored event is missing id or type"],
+    ["no data", { id: "evt_1", type: "t" }, "Stored event is missing data"],
+    ["a string data", { data: "x", id: "evt_1", type: "t" }, "Stored event is missing data"],
+    ["null data", { data: null, id: "evt_1", type: "t" }, "Stored event is missing data"],
+    ["no data.object", { data: {}, id: "evt_1", type: "t" }, "Stored event is missing data.object"],
+    [
+      "a string data.object",
+      { data: { object: "x" }, id: "evt_1", type: "t" },
+      "Stored event is missing data.object",
+    ],
+    [
+      "null data.object",
+      { data: { object: null }, id: "evt_1", type: "t" },
+      "Stored event is missing data.object",
+    ],
+    [
+      "no object id",
+      { data: { object: {} }, id: "evt_1", type: "t" },
+      "Stored event object has no id",
+    ],
+  ])("refuses %s as a stored payload", async (_label, payload, message) => {
+    dbMock.billingEvent.findUnique.mockResolvedValue(eventRow({ payload }));
+
+    await expect(processStripeEvent("be_1")).rejects.toMatchObject({
+      code: "SCHEMA_MISMATCH",
+      message,
+    });
+    expect(stripeMock.subscriptions.retrieve).not.toHaveBeenCalled();
+    expect(dbMock.billingEvent.update).not.toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ status: "PROCESSED" }) }),
+    );
+  });
+
+  it("refuses an event id that does not exist", async () => {
+    dbMock.billingEvent.findUnique.mockResolvedValue(null);
+
+    await expect(processStripeEvent("be_missing")).rejects.toMatchObject({
+      code: "EVENT_NOT_FOUND",
+      message: "Billing event not found: be_missing",
+    });
     expect(stripeMock.subscriptions.retrieve).not.toHaveBeenCalled();
   });
 
   it("refuses a subscription that already belongs to another workspace", async () => {
     dbMock.billingSubscription.findUnique.mockResolvedValue({ workspaceId: OTHER_WORKSPACE_ID });
 
-    await expect(processStripeEvent("be_1")).rejects.toMatchObject({ code: "OWNER_MISMATCH" });
+    await expect(processStripeEvent("be_1")).rejects.toMatchObject({
+      code: "OWNER_MISMATCH",
+      message: "Subscription sub_1 belongs to another workspace",
+    });
+    expect(dbMock.billingSubscription.findUnique).toHaveBeenCalledWith({
+      select: { workspaceId: true },
+      where: { externalSubscriptionId: "sub_1" },
+    });
     expect(dbMock.billingSubscription.upsert).not.toHaveBeenCalled();
   });
 
@@ -254,9 +394,111 @@ describe("stripe event worker", () => {
 
     expect(outcome).toEqual({ status: "processed" });
     expect(callArg(dbMock.billingCheckoutSession.upsert)).toMatchObject({
-      create: { externalStatus: "complete", workspaceId: WORKSPACE_ID },
+      create: {
+        externalCustomerId: "cus_1",
+        externalStatus: "complete",
+        workspaceId: WORKSPACE_ID,
+      },
+      update: { externalStatus: "complete" },
     });
     expect(dbMock.workspaceEntitlement.upsert).not.toHaveBeenCalled();
+  });
+
+  // breaks when: the event type stops overriding the status Stripe still reports as open.
+  it("expires a checkout session the event says expired", async () => {
+    dbMock.billingEvent.findUnique.mockResolvedValue(
+      eventRow({
+        payload: storedEvent({
+          data: { object: { id: "cs_1", object: "checkout.session" } },
+          type: "checkout.session.expired",
+        }),
+      }),
+    );
+    stripeMock.checkout.sessions.retrieve.mockResolvedValue({
+      customer: "cus_1",
+      id: "cs_1",
+      status: "open",
+    });
+
+    await expect(processStripeEvent("be_1")).resolves.toEqual({ status: "processed" });
+
+    expect(callArg(dbMock.billingCheckoutSession.upsert)).toMatchObject({
+      create: { externalStatus: "expired" },
+      update: { externalStatus: "expired" },
+      where: { externalCheckoutSessionId: "cs_1" },
+    });
+  });
+
+  it("keeps the Stripe session status for any other checkout event", async () => {
+    dbMock.billingEvent.findUnique.mockResolvedValue(
+      eventRow({
+        payload: storedEvent({
+          data: { object: { id: "cs_1", object: "checkout.session" } },
+          type: "checkout.session.async_payment_succeeded",
+        }),
+      }),
+    );
+    stripeMock.checkout.sessions.retrieve.mockResolvedValue({
+      customer: "cus_1",
+      id: "cs_1",
+      status: "open",
+    });
+
+    await expect(processStripeEvent("be_1")).resolves.toEqual({ status: "processed" });
+
+    expect(callArg(dbMock.billingCheckoutSession.upsert)).toMatchObject({
+      create: { externalStatus: "open" },
+      update: { externalStatus: "open" },
+    });
+  });
+
+  it("stores an owned checkout session that has no customer as an empty string", async () => {
+    dbMock.billingEvent.findUnique.mockResolvedValue(
+      eventRow({
+        payload: storedEvent({
+          data: { object: { id: "cs_1", object: "checkout.session" } },
+          type: "checkout.session.completed",
+        }),
+      }),
+    );
+    dbMock.billingCheckoutSession.findFirst.mockResolvedValue({ workspaceId: WORKSPACE_ID });
+    stripeMock.checkout.sessions.retrieve.mockResolvedValue({
+      customer: null,
+      id: "cs_1",
+      status: "complete",
+    });
+
+    await expect(processStripeEvent("be_1")).resolves.toEqual({ status: "processed" });
+
+    expect(dbMock.billingCustomer.findFirst).not.toHaveBeenCalled();
+    expect(callArg(dbMock.billingCheckoutSession.upsert)).toMatchObject({
+      create: { externalCustomerId: "", workspaceId: WORKSPACE_ID },
+    });
+  });
+
+  // breaks when: an unowned non-subscription object is looked up in the subscription mirror.
+  it("does not look for a subscription mirror when a checkout session is unowned", async () => {
+    dbMock.billingEvent.findUnique.mockResolvedValue(
+      eventRow({
+        payload: storedEvent({
+          data: { object: { id: "cs_1", object: "checkout.session" } },
+          type: "checkout.session.completed",
+        }),
+      }),
+    );
+    stripeMock.checkout.sessions.retrieve.mockResolvedValue({
+      customer: null,
+      id: "cs_1",
+      status: "open",
+    });
+
+    await expect(processStripeEvent("be_1")).resolves.toEqual({ status: "unowned" });
+
+    expect(dbMock.billingSubscription.findUnique).not.toHaveBeenCalled();
+    expect(dbMock.billingCheckoutSession.upsert).not.toHaveBeenCalled();
+    expect(callArg(dbMock.billingIssue.createMany)).toMatchObject({
+      data: [{ externalObjectId: "cs_1", kind: "UNOWNED_STRIPE_OBJECT", workspaceId: null }],
+    });
   });
 
   it("accepts invoice_payment.paid without projecting anything", async () => {
@@ -280,7 +522,128 @@ describe("stripe event worker", () => {
       expand: ["invoice"],
     });
     expect(dbMock.billingSubscription.upsert).not.toHaveBeenCalled();
-    expect("billingLedgerEntry" in dbMock).toBe(false);
+    // `invoice_payment` is not a ledger event: a write here would double-count the matching
+    // `invoice.paid` entry, so the absence of a call is what the test pins.
+    expect(dbMock.billingLedgerEntry.create).not.toHaveBeenCalled();
+  });
+
+  // breaks when: an invoice event stops retrieving its subscription before the transaction, or the
+  // invoice dispatch stops calling applyInvoiceEvent.
+  it("appends a paid invoice to the ledger and activates its subscription", async () => {
+    dbMock.billingEvent.findUnique.mockResolvedValue(
+      eventRow({
+        payload: storedEvent({
+          data: { object: { id: "in_1", object: "invoice" } },
+          type: "invoice.paid",
+        }),
+      }),
+    );
+
+    await expect(processStripeEvent("be_1")).resolves.toEqual({ status: "processed" });
+
+    expect(stripeMock.invoices.retrieve).toHaveBeenCalledWith("in_1");
+    expect(stripeMock.subscriptions.retrieve).toHaveBeenCalledWith("sub_1", {
+      expand: ["latest_invoice"],
+    });
+    expect(callArg(dbMock.billingLedgerEntry.createMany)).toMatchObject({
+      data: [
+        {
+          amount: BigInt(1900),
+          billingEventId: "be_1",
+          currency: "usd",
+          details: { type: "invoice.paid" },
+          entryKey: "INVOICE_PAID:in_1:paid",
+          externalObjectId: "in_1",
+          kind: "INVOICE_PAID",
+          occurredAt: new Date(1_795_000_000_000),
+          relatedInvoiceId: "in_1",
+          relatedSubscriptionId: "sub_1",
+          workspaceId: WORKSPACE_ID,
+        },
+      ],
+    });
+  });
+
+  // breaks when: the grace window starts from processing time instead of the event creation time.
+  it("starts the grace window at the event creation time", async () => {
+    dbMock.billingEvent.findUnique.mockResolvedValue(
+      eventRow({
+        payload: storedEvent({
+          created: 1_790_000_000,
+          data: { object: { id: "in_1", object: "invoice" } },
+          type: "invoice.payment_failed",
+        }),
+      }),
+    );
+
+    await expect(processStripeEvent("be_1")).resolves.toEqual({ status: "processed" });
+
+    expect(dbMock.billingSubscription.updateMany).toHaveBeenCalledWith({
+      data: {
+        graceEndsAt: new Date(1_790_000_000_000 + 604_800_000),
+        pastDueStartedAt: new Date(1_790_000_000_000),
+      },
+      where: { externalSubscriptionId: "sub_1" },
+    });
+  });
+
+  // breaks when: a missing event timestamp no longer falls back to the processing time.
+  it("uses the processing time when a failed invoice has no creation timestamp", async () => {
+    dbMock.billingEvent.findUnique.mockResolvedValue(
+      eventRow({
+        payload: storedEvent({
+          data: { object: { id: "in_1", object: "invoice" } },
+          type: "invoice.payment_failed",
+        }),
+      }),
+    );
+
+    await expect(processStripeEvent("be_1")).resolves.toEqual({ status: "processed" });
+
+    const calls = dbMock.billingSubscription.updateMany.mock.calls as Array<
+      [{ data?: { graceEndsAt?: Date; pastDueStartedAt?: Date } }]
+    >;
+    const data = calls.find(([arg]) => arg.data?.graceEndsAt != null)?.[0].data;
+
+    expect(data?.pastDueStartedAt?.getTime()).not.toBeNaN();
+    expect((data?.graceEndsAt?.getTime() ?? 0) - (data?.pastDueStartedAt?.getTime() ?? 0)).toBe(
+      604_800_000,
+    );
+  });
+
+  // breaks when: a risk object is not routed to the risk handler.
+  it("records an early fraud warning from its charge and alerts", async () => {
+    dbMock.billingEvent.findUnique.mockResolvedValue(
+      eventRow({
+        payload: storedEvent({
+          data: { object: { id: "efw_1", object: "radar.early_fraud_warning" } },
+          type: "radar.early_fraud_warning.created",
+        }),
+      }),
+    );
+    stripeMock.radar.earlyFraudWarnings.retrieve.mockResolvedValue({
+      charge: "ch_1",
+      created: 1_790_000_000,
+      id: "efw_1",
+    });
+
+    await expect(processStripeEvent("be_1")).resolves.toEqual({ status: "processed" });
+
+    expect(callArg(dbMock.billingIssue.createMany)).toMatchObject({
+      data: [
+        {
+          dedupeKey: "early_fraud_warning:efw_1",
+          externalObjectId: "efw_1",
+          kind: "EARLY_FRAUD_WARNING",
+          severity: "CRITICAL",
+          source: "risk",
+          workspaceId: WORKSPACE_ID,
+        },
+      ],
+    });
+    expect(metricsMock.captureBillingAlert).toHaveBeenCalledWith("EARLY_FRAUD_WARNING", {
+      warningId: "efw_1",
+    });
   });
 
   it("marks a failed event as DEAD_LETTER with a critical issue", async () => {
@@ -291,13 +654,71 @@ describe("stripe event worker", () => {
 
     await markEventDeadLetter("be_1", new Error("boom"));
 
+    expect(dbMock.billingEvent.findUnique).toHaveBeenCalledWith({
+      select: { externalEventId: true, type: true },
+      where: { id: "be_1" },
+    });
     expect(dbMock.billingEvent.update).toHaveBeenCalledWith({
       data: { lastError: "boom", status: "DEAD_LETTER" },
       where: { id: "be_1" },
     });
     expect(callArg(dbMock.billingIssue.createMany)).toMatchObject({
-      data: [{ kind: "EVENT_DEAD_LETTER", severity: "CRITICAL" }],
+      data: [
+        {
+          dedupeKey: "dead_letter:evt_1",
+          details: { type: "customer.subscription.updated" },
+          externalObjectId: "evt_1",
+          kind: "EVENT_DEAD_LETTER",
+          severity: "CRITICAL",
+          source: "worker",
+        },
+      ],
       skipDuplicates: true,
+    });
+    expect(metricsMock.recordBillingMetric).toHaveBeenCalledWith("billing_dlq_total", 1, {});
+    expect(metricsMock.recordBillingMetric).toHaveBeenCalledWith(
+      "billing_event_failures_total",
+      1,
+      {},
+    );
+    expect(metricsMock.captureBillingAlert).toHaveBeenCalledWith("DLQ", {
+      billingEventId: "be_1",
+    });
+  });
+
+  // breaks when: the message slice, the missing-row fallbacks or the non-Error branch are dropped.
+  it("dead-letters an unknown event with fallback diagnostics and slices the message", async () => {
+    dbMock.billingEvent.findUnique.mockResolvedValue(null);
+
+    await markEventDeadLetter("be_1", new Error("x".repeat(600)));
+
+    const update = dbMock.billingEvent.update.mock.calls[0]![0] as {
+      data: { lastError: string };
+    };
+
+    expect(update.data.lastError).toHaveLength(500);
+    expect(callArg(dbMock.billingIssue.createMany)).toMatchObject({
+      data: [
+        {
+          dedupeKey: "dead_letter:be_1",
+          details: { type: "unknown" },
+          externalObjectId: null,
+        },
+      ],
+    });
+  });
+
+  it("uses UNKNOWN_ERROR when the failure value is not an Error", async () => {
+    dbMock.billingEvent.findUnique.mockResolvedValue({
+      externalEventId: "evt_1",
+      type: "invoice.paid",
+    });
+
+    await markEventDeadLetter("be_1", "boom");
+
+    expect(dbMock.billingEvent.update).toHaveBeenCalledWith({
+      data: { lastError: "UNKNOWN_ERROR", status: "DEAD_LETTER" },
+      where: { id: "be_1" },
     });
   });
 
@@ -316,19 +737,27 @@ describe("stripe event worker", () => {
     const result = await sweepStaleStripeEvents(new Date("2026-10-30T12:00:00.000Z"));
 
     expect(result).toEqual({ requeued: 1 });
-    expect(dbMock.billingEvent.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: {
-          OR: [
-            {
-              status: { in: ["RECEIVED", "PROCESSING"] },
-              updatedAt: { lt: expect.any(Date) },
-            },
-            { status: "ENQUEUED", updatedAt: { lt: expect.any(Date) } },
-          ],
-        },
-      }),
-    );
+    expect(dbMock.billingEvent.findMany).toHaveBeenCalledWith({
+      orderBy: { receivedAt: "asc" },
+      select: {
+        externalEventId: true,
+        id: true,
+        payload: true,
+        replayCount: true,
+        updatedAt: true,
+      },
+      take: 50,
+      where: {
+        OR: [
+          {
+            status: { in: ["RECEIVED", "PROCESSING"] },
+            updatedAt: { lt: new Date("2026-10-30T11:45:00.000Z") },
+          },
+          { status: "ENQUEUED", updatedAt: { lt: new Date("2026-10-30T11:30:00.000Z") } },
+        ],
+      },
+    });
+    expect(logMock.warn).not.toHaveBeenCalled();
     expect(batchTriggerMock).toHaveBeenCalledTimes(1);
     expect(batchTriggerMock).toHaveBeenCalledWith("billing-process-stripe-event", [
       {
@@ -504,8 +933,9 @@ describe("stripe event worker", () => {
   });
 
   it("never sweeps processed events", async () => {
-    await sweepStaleStripeEvents();
+    const result = await sweepStaleStripeEvents();
 
+    expect(result).toEqual({ requeued: 0 });
     expect(dbMock.billingEvent.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
@@ -536,14 +966,15 @@ describe("stripe event worker", () => {
     expect(dbMock.billingEvent).not.toHaveProperty("deleteMany");
   });
 
-  it("schedules the sweeper with a bounded window", () => {
-    const source = readFileSync(
-      join(import.meta.dirname, "tasks/sweep-stripe-events.task.ts"),
-      "utf8",
-    );
+  // breaks when: the sweep cadence or its jitter window changes.
+  it("schedules the sweeper every 15 minutes inside a 5 minute window", () => {
+    // `Task` exposes the registered id and triggers only, not the declaration-time `cron` that the
+    // mocked `schedules.task` hands back verbatim.
+    const { cron } = sweepStripeEventsTask as unknown as {
+      cron: { pattern: string; window: string };
+    };
 
-    expect(source).toContain('pattern: "*/15 * * * *"');
-    expect(source).toContain('window: "5m"');
+    expect(cron).toEqual({ pattern: "*/15 * * * *", window: "5m" });
   });
 
   it("requeues a stale ENQUEUED event whose run was lost", async () => {

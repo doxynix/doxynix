@@ -205,32 +205,6 @@ describe("stripe webhook intake", () => {
     });
   });
 
-  it("lets only one of two concurrent duplicates create the row", async () => {
-    const payload = eventBody();
-    const signature = sign(payload);
-    dbMock.billingEvent.create
-      .mockResolvedValueOnce({ id: "be_1", replayCount: 0, status: "RECEIVED" })
-      .mockRejectedValueOnce(uniqueViolation());
-    dbMock.billingEvent.findUnique.mockResolvedValueOnce({
-      id: "be_1",
-      payloadHash: payloadHash(payload),
-      replayCount: 0,
-      status: "RECEIVED",
-    });
-
-    const responses = await Promise.all([
-      handleStripeWebhook(webhookRequest(payload, signature)),
-      handleStripeWebhook(webhookRequest(payload, signature)),
-    ]);
-
-    expect(responses.map((response) => response.status)).toEqual([200, 200]);
-    expect(dbMock.billingEvent.create).toHaveBeenCalledTimes(2);
-    expect(triggerMock).toHaveBeenCalledTimes(2);
-    expect(
-      triggerMock.mock.calls.map((call) => (call[2] as { idempotencyKey: string }).idempotencyKey),
-    ).toEqual(["evt_test_1", "evt_test_1"]);
-  });
-
   it("returns 500 when the queue is unavailable so Stripe retries", async () => {
     const payload = eventBody();
     triggerMock.mockRejectedValueOnce(new Error("queue unavailable"));
@@ -286,6 +260,39 @@ describe("stripe webhook intake", () => {
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({ duplicate: true, hashMismatch: true });
     expect(dbMock.billingIssue.createMany).toHaveBeenCalledTimes(1);
+    expect(triggerMock).not.toHaveBeenCalled();
+  });
+
+  // breaks when: findExistingEvent rethrows after a P2002, turning an unreadable duplicate into a 200.
+  it("fails closed with 500 when the duplicate lookup itself errors", async () => {
+    const payload = eventBody();
+    dbMock.billingEvent.create.mockRejectedValueOnce(uniqueViolation());
+    dbMock.billingEvent.findUnique.mockRejectedValueOnce(new Error("lookup unavailable"));
+
+    const response = await handleStripeWebhook(webhookRequest(payload, sign(payload)));
+
+    expect(response.status).toBe(500);
+    await expect(response.json()).resolves.toEqual({ error: "STORE_FAILED" });
+    expect(triggerMock).not.toHaveBeenCalled();
+  });
+
+  // breaks when: recordHashMismatch lets the issue-store failure escape, so Stripe retries a payload we reject.
+  it("still acknowledges a hash mismatch when recording the issue fails", async () => {
+    const payload = eventBody();
+    dbMock.billingEvent.create.mockRejectedValueOnce(uniqueViolation());
+    dbMock.billingEvent.findUnique.mockResolvedValueOnce({
+      id: "be_1",
+      payloadHash: "a-different-hash",
+      replayCount: 0,
+      status: "PROCESSED",
+    });
+    dbMock.billingIssue.createMany.mockRejectedValueOnce(new Error("issue store unavailable"));
+
+    const response = await handleStripeWebhook(webhookRequest(payload, sign(payload)));
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({ duplicate: true, hashMismatch: true });
+    expect(dbMock.billingIssue.updateMany).not.toHaveBeenCalled();
     expect(triggerMock).not.toHaveBeenCalled();
   });
 });

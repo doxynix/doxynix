@@ -261,3 +261,90 @@ describe("agentService.deleteSession", () => {
     expect(publishMock).toHaveBeenCalledWith(REALTIME_CONFIG.events.user.agentSessionUpdated, {});
   });
 });
+
+describe("agentService.createSession", () => {
+  function createDb(repo: unknown = { id: REPO_ID }) {
+    const create = vi.fn().mockResolvedValue({ id: SESSION_ID, title: "Chat" });
+    const findFirst = vi.fn().mockResolvedValue(repo);
+    const db = {
+      chatSession: { create },
+      repo: { findFirst },
+    } as unknown as DbClient;
+
+    return { create, db, findFirst };
+  }
+
+  it("resolves the repo inside the workspace before creating the session", async () => {
+    const { create, db, findFirst } = createDb();
+
+    const session = await agentService.createSession(db, USER_ID, "ws-1", {
+      repoId: REPO_ID,
+      title: "Chat",
+    });
+
+    expect(findFirst).toHaveBeenCalledWith({
+      select: { id: true },
+      where: { id: REPO_ID, workspaceId: "ws-1" },
+    });
+    expect(create).toHaveBeenCalledWith({
+      data: { repoId: REPO_ID, title: "Chat", userId: USER_ID },
+    });
+    expect(session).toStrictEqual({ id: SESSION_ID, title: "Chat" });
+    expect(publishMock).toHaveBeenCalledWith(REALTIME_CONFIG.events.user.agentSessionUpdated, {});
+  });
+
+  it("creates a repo-less session without probing the repo table", async () => {
+    const { create, db, findFirst } = createDb();
+
+    await agentService.createSession(db, USER_ID, "ws-1", { title: "General" });
+
+    expect(findFirst).not.toHaveBeenCalled();
+    expect(create).toHaveBeenCalledWith({
+      data: { repoId: undefined, title: "General", userId: USER_ID },
+    });
+  });
+
+  it("refuses a repo id outside the caller's workspace", async () => {
+    const { create, db } = createDb(null);
+
+    await expect(
+      agentService.createSession(db, USER_ID, "ws-1", { repoId: REPO_ID, title: "Chat" }),
+    ).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      message: "Repository not found or access denied",
+    });
+    expect(create).not.toHaveBeenCalled();
+    expect(publishMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("agentService.listSessions repo resolution", () => {
+  it("resolves the currentRepo by owner, name and workspace but filters by its id", async () => {
+    const { db } = stubDb();
+    const findFirst = vi
+      .spyOn((db as unknown as { repo: { findFirst: () => Promise<unknown> } }).repo, "findFirst")
+      .mockResolvedValue({ id: REPO_ID });
+
+    await agentService.listSessions(db, USER_ID, "ws-1", {
+      currentRepo: { name: "repo", owner: "acme" },
+      limit: 50,
+    });
+
+    expect(findFirst).toHaveBeenCalledWith({
+      select: { id: true },
+      where: { name: "repo", owner: "acme", workspaceId: "ws-1" },
+    });
+  });
+
+  it("falls back to repo-less sessions when the repo lookup misses", async () => {
+    const { db, sessionListCalls } = stubDb([], [], null);
+
+    const page = await agentService.listSessions(db, USER_ID, "ws-1", {
+      currentRepo: { name: "gone", owner: "acme" },
+      limit: 50,
+    });
+
+    expect(sessionListCalls[0]).toMatchObject({ where: { repoId: null, userId: USER_ID } });
+    expect(page.meta).toStrictEqual({ hasNextPage: false, nextCursor: undefined });
+  });
+});

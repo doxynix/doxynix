@@ -1,4 +1,6 @@
+import type { NotificationId, UserId } from "@doxynix/shared";
 import { MAX_PAGE, NotifyType } from "@doxynix/shared";
+import { Prisma } from "@prisma/client";
 import { describe, expect, it, vi } from "vitest";
 
 import type { DbClient } from "@/server/core/db";
@@ -87,7 +89,15 @@ function createNotificationDbMock(rows: unknown[] = []) {
   const updateMany = vi.fn().mockResolvedValue({ count: 0 });
 
   const db = {
-    notification: { count, deleteMany, findMany, groupBy, updateMany },
+    notification: {
+      count,
+      delete: vi.fn().mockResolvedValue({}),
+      deleteMany,
+      findMany,
+      groupBy,
+      update: vi.fn().mockResolvedValue({}),
+      updateMany,
+    },
   } as unknown as DbClient;
 
   return { count, db, deleteMany, findMany, groupBy, updateMany };
@@ -113,6 +123,13 @@ describe("notificationsService.getFeed keyset", () => {
     expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({ cursor: { id: "a" }, take: 3 }),
     );
+    expect(findMany.mock.calls[0]?.[0]).toStrictEqual({
+      cursor: { id: "a" },
+      include: { repo: { select: { name: true, owner: true } } },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: 3,
+      where: { userId: "user-1" },
+    });
     expect(findMany.mock.calls[0]?.[0]).not.toHaveProperty("skip");
   });
 
@@ -163,7 +180,8 @@ describe("notificationsService.getFeed keyset", () => {
 
     await notificationsService.getFeed(db, { limit: 2 }, "user-1");
 
-    expect(findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { userId: "user-1" } }));
+    const args = findMany.mock.calls[0]?.[0] as { where: Record<string, unknown> };
+    expect(Object.keys(args.where)).toStrictEqual(["userId"]);
   });
 });
 
@@ -436,5 +454,166 @@ describe("notificationsService.markAllAsRead", () => {
         userId: "user-1",
       },
     });
+  });
+});
+
+function prismaNotFound() {
+  return new Prisma.PrismaClientKnownRequestError("Record not found", {
+    clientVersion: "6",
+    code: "P2025",
+  });
+}
+
+describe("notificationsService.buildWhereClause repo and search edges", () => {
+  it("trims both repo halves and keys the filter by the trimmed values", () => {
+    expect(
+      notificationsService.buildWhereClause(
+        { repoName: "  react-query ", repoOwner: " TanStack  " },
+        "user-1",
+      ),
+    ).toEqual({
+      repo: { is: { name: "react-query", owner: "TanStack" } },
+      userId: "user-1",
+    });
+  });
+
+  it("drops the repo filter unless both halves are present and non-blank", () => {
+    for (const filters of [
+      { repoName: "react-query" },
+      { repoOwner: "TanStack" },
+      { repoName: " ", repoOwner: "TanStack" },
+      { repoName: "react-query", repoOwner: "  " },
+    ]) {
+      expect(notificationsService.buildWhereClause(filters, "user-1")).toEqual({
+        userId: "user-1",
+      });
+    }
+  });
+
+  it("falls back to the literal phrase when every token is shorter than two chars", () => {
+    expect(notificationsService.buildWhereClause({ search: "a b" }, "user-1")).toEqual({
+      ...buildSearchClause("a b"),
+      userId: "user-1",
+    });
+  });
+
+  it("yields only the raw filter for a single-word search", () => {
+    expect(notificationsService.buildWhereClause({ search: "  React  " }, "user-1")).toEqual({
+      ...buildSearchClause("react"),
+      userId: "user-1",
+    });
+  });
+});
+
+describe("notificationsService.deleteOne", () => {
+  it("deletes by id inside the caller's scope and publishes", async () => {
+    const { db } = createNotificationDbMock();
+    const remove = vi.mocked(db.notification.delete);
+
+    await expect(
+      notificationsService.deleteOne(db, "notif-1" as NotificationId, "user-1" as UserId),
+    ).resolves.toStrictEqual({
+      success: true,
+    });
+    expect(remove).toHaveBeenCalledWith({ where: { id: "notif-1", userId: "user-1" } });
+  });
+
+  it("answers NOT_FOUND for another user's notification", async () => {
+    const { db } = createNotificationDbMock();
+    vi.mocked(db.notification.delete).mockRejectedValue(prismaNotFound());
+
+    await expect(
+      notificationsService.deleteOne(db, "notif-1" as NotificationId, "user-1" as UserId),
+    ).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      message: "Notification not found",
+    });
+  });
+});
+
+describe("notificationsService failure paths", () => {
+  it("maps a failed bulk delete to NOT_FOUND", async () => {
+    const { db, deleteMany } = createNotificationDbMock();
+    deleteMany.mockRejectedValue(prismaNotFound());
+
+    await expect(notificationsService.deleteRead(db, {}, "user-1")).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      message: "Notification not found",
+    });
+  });
+
+  it("surfaces a failed feed read instead of returning an empty page", async () => {
+    const { db, findMany } = createNotificationDbMock();
+    findMany.mockRejectedValue(new Error("db down"));
+
+    await expect(notificationsService.getFeed(db, { limit: 2 }, "user-1")).rejects.toMatchObject({
+      code: "INTERNAL_SERVER_ERROR",
+    });
+  });
+
+  it("surfaces a failed stats query instead of reporting zeroes", async () => {
+    const { db, groupBy } = createNotificationDbMock();
+    groupBy.mockRejectedValue(new Error("db down"));
+
+    await expect(notificationsService.getStats(db, "user-1")).rejects.toMatchObject({
+      code: "INTERNAL_SERVER_ERROR",
+    });
+  });
+
+  it("surfaces a failed mark-all update", async () => {
+    const { db, updateMany } = createNotificationDbMock();
+    updateMany.mockRejectedValue(new Error("db down"));
+
+    await expect(notificationsService.markAllAsRead(db, {}, "user-1")).rejects.toMatchObject({
+      code: "INTERNAL_SERVER_ERROR",
+    });
+  });
+});
+
+describe("notificationsService.markAs", () => {
+  it("sets the read flag on the caller's own notification", async () => {
+    const { db } = createNotificationDbMock();
+    const update = vi.mocked(db.notification.update);
+
+    await expect(notificationsService.markAs(db, "notif-1", true, "user-1")).resolves.toStrictEqual(
+      { success: true },
+    );
+    expect(update).toHaveBeenCalledWith({
+      data: { isRead: true },
+      where: { id: "notif-1", userId: "user-1" },
+    });
+  });
+
+  it("answers NOT_FOUND for a missing notification", async () => {
+    const { db } = createNotificationDbMock();
+    vi.mocked(db.notification.update).mockRejectedValue(prismaNotFound());
+
+    await expect(notificationsService.markAs(db, "notif-1", false, "user-1")).rejects.toMatchObject(
+      { code: "NOT_FOUND", message: "Notification not found" },
+    );
+  });
+});
+
+describe("notificationsService.getAll request shape", () => {
+  it("includes the repo label and orders newest-first", async () => {
+    const { db, findMany } = createNotificationDbMock();
+
+    await notificationsService.getAll(db, { limit: 10 }, "user-1");
+
+    expect(findMany).toHaveBeenCalledWith({
+      include: { repo: { select: { name: true, owner: true } } },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      skip: 0,
+      take: 10,
+      where: { userId: "user-1" },
+    });
+  });
+
+  it("carries the search term into the meta", async () => {
+    const { db } = createNotificationDbMock();
+
+    const result = await notificationsService.getAll(db, { limit: 10, search: "react" }, "user-1");
+
+    expect(result.meta.searchQuery).toBe("react");
   });
 });

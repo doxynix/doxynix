@@ -25,7 +25,7 @@ export function useGithubInstall() {
 
     void refetch()
       .then(({ data, error }) => {
-        if (error != null || data == null) {
+        if (error != null || data == null || data.trim() === "") {
           trackClientEvent("github_app_install_failed");
           toast.error(errorMessage(error));
           return;

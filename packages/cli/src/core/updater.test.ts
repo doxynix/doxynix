@@ -176,6 +176,7 @@ describe("checkCliUpdate", () => {
 
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(bannerOutput()).toBe("");
+    expect(() => readFileSync(cachePath(), "utf-8")).toThrow(/ENOENT/);
   });
 
   it("ignores a non-ok registry response", async () => {
@@ -198,7 +199,7 @@ describe("checkCliUpdate", () => {
     expect(() => readFileSync(cachePath(), "utf-8")).toThrow(/ENOENT/);
   });
 
-  it("recovers from a corrupt cache file instead of crashing", () => {
+  it("recovers from a corrupt cache file instead of crashing", async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       json: async () => ({ version: "3.0.0" }),
       ok: true,
@@ -208,5 +209,11 @@ describe("checkCliUpdate", () => {
     writeFileSync(cachePath(), "{ this is not json", "utf-8");
 
     expect(() => checkCliUpdate("1.0.0")).not.toThrow();
+
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(JSON.parse(readFileSync(cachePath(), "utf-8"))).toEqual({
+      lastChecked: expect.any(Number),
+      latestVersion: "3.0.0",
+    });
   });
 });

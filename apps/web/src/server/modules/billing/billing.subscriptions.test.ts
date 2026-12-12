@@ -1,8 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { recordBillingMetric } from "@/server/core/billing/metrics";
 import type { DbClient } from "@/server/core/db";
 
 import { proPlan } from "./billing.catalog";
+
+vi.mock("@/server/core/billing/metrics", () => ({ recordBillingMetric: vi.fn() }));
+
 import { fromStripeSubscription } from "./billing.snapshot";
 import { markSubscriptionActivated, projectSubscription } from "./billing.subscriptions";
 
@@ -864,5 +868,800 @@ describe("markSubscriptionActivated", () => {
     expect(callArg(tx.workspaceEntitlement.upsert)).toMatchObject({
       update: { activatedAt: OLD_ACTIVATION },
     });
+  });
+});
+
+const ENTITLEMENT_ACTIVATION = new Date("2026-09-15T00:00:00.000Z");
+const GRACE_ENDS_AT = new Date(NOW.getTime() + 86_400_000);
+
+function branch(mock: ReturnType<typeof vi.fn>, key: "create" | "update"): Record<string, unknown> {
+  return callArg(mock)[key] as Record<string, unknown>;
+}
+
+function issueKeys(mock: ReturnType<typeof vi.fn>): unknown[] {
+  return mock.mock.calls.map((call) => {
+    const arg = call[0] as { where?: { dedupeKey?: unknown } } | undefined;
+
+    return arg?.where?.dedupeKey;
+  });
+}
+
+function proEntitlement(overrides: Record<string, unknown> = {}) {
+  return {
+    accessState: "ACTIVE",
+    activatedAt: ENTITLEMENT_ACTIVATION,
+    aiTokensPerMonth: 20_000_000,
+    analysesPerMonth: 500,
+    autoResync: true,
+    historyDays: 90,
+    planCode: "PRO",
+    privateReposAllowed: true,
+    prReviews: true,
+    reposLimit: null,
+    sourceSubscriptionId: "bs_old",
+    ...overrides,
+  };
+}
+
+describe("projectSubscription contracts", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("reads and writes only the fields the projection needs", async () => {
+    const tx = createTx();
+    tx.billingSubscription.findUnique.mockResolvedValue({
+      activatedAt: NOW,
+      externalStatus: "active",
+      graceEndsAt: null,
+    });
+
+    await projectSubscription(tx as unknown as DbClient, {
+      now: NOW,
+      ownership: ownership(),
+      snapshot: fromStripeSubscription(subscription() as never),
+    });
+
+    expect(tx.billingSubscription.findUnique).toHaveBeenCalledWith({
+      select: {
+        activatedAt: true,
+        externalStatus: true,
+        graceEndsAt: true,
+        id: true,
+        isCurrent: true,
+        needsReview: true,
+        reviewReason: true,
+      },
+      where: { externalSubscriptionId: "sub_1" },
+    });
+    expect(tx.workspaceEntitlement.findUnique).toHaveBeenCalledWith({
+      select: {
+        accessState: true,
+        activatedAt: true,
+        aiTokensPerMonth: true,
+        analysesPerMonth: true,
+        autoResync: true,
+        historyDays: true,
+        planCode: true,
+        privateReposAllowed: true,
+        prReviews: true,
+        reposLimit: true,
+        sourceSubscriptionId: true,
+      },
+      where: { workspaceId: WORKSPACE_ID },
+    });
+    expect(tx.billingSubscription.findFirst).toHaveBeenCalledWith({
+      select: { externalStatus: true },
+      where: {
+        externalSubscriptionId: { not: "sub_1" },
+        isCurrent: true,
+        workspaceId: WORKSPACE_ID,
+      },
+    });
+    expect(tx.workspaceMember.count).toHaveBeenCalledWith({ where: { workspaceId: WORKSPACE_ID } });
+    expect(callArg(tx.billingSubscription.upsert).where).toEqual({
+      externalSubscriptionId: "sub_1",
+    });
+    expect(callArg(tx.workspaceEntitlement.upsert).where).toEqual({ workspaceId: WORKSPACE_ID });
+  });
+
+  it("rejects a subscription whose workspace has no billing customer mapping", async () => {
+    const tx = createTx();
+
+    await expect(
+      projectSubscription(tx as unknown as DbClient, {
+        now: NOW,
+        ownership: { ...ownership(), billingCustomerId: null },
+        snapshot: fromStripeSubscription(subscription() as never),
+      }),
+    ).rejects.toMatchObject({
+      code: "CUSTOMER_MAPPING_MISSING",
+      message: "No billing customer mapping for subscription sub_1",
+    });
+    expect(tx.billingSubscription.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("projects a first subscription for a workspace without an entitlement row", async () => {
+    const tx = createTx();
+    const paidAt = new Date("2026-10-01T00:00:00.000Z");
+    tx.workspaceEntitlement.findUnique.mockResolvedValue(null);
+
+    const result = await projectSubscription(tx as unknown as DbClient, {
+      now: NOW,
+      ownership: ownership(),
+      snapshot: fromStripeSubscription(
+        subscription({
+          latest_invoice: {
+            id: "in_1",
+            status: "paid",
+            status_transitions: { paid_at: Math.floor(paidAt.getTime() / 1000) },
+          },
+        }) as never,
+      ),
+    });
+
+    const entitlement = callArg(tx.workspaceEntitlement.upsert);
+
+    expect(result.accessState).toBe("ACTIVE");
+    expect(branch(tx.workspaceEntitlement.upsert, "create")).toMatchObject({
+      accessState: "ACTIVE",
+      activatedAt: paidAt,
+      planCode: "PRO",
+    });
+    expect(branch(tx.workspaceEntitlement.upsert, "update").activatedAt).toEqual(paidAt);
+    expect(entitlement.where).toEqual({ workspaceId: WORKSPACE_ID });
+  });
+
+  it("keeps a TEAM workspace on TEAM when Stripe reports a live subscription", async () => {
+    const tx = createTx();
+    tx.billingSubscription.findUnique.mockResolvedValue({
+      activatedAt: NOW,
+      externalStatus: "active",
+      graceEndsAt: null,
+    });
+    tx.workspaceEntitlement.findUnique.mockResolvedValue({
+      accessState: "ACTIVE",
+      activatedAt: ENTITLEMENT_ACTIVATION,
+      aiTokensPerMonth: null,
+      analysesPerMonth: null,
+      autoResync: true,
+      historyDays: null,
+      planCode: "TEAM",
+      privateReposAllowed: true,
+      prReviews: true,
+      reposLimit: null,
+      sourceSubscriptionId: "bs_old",
+    });
+
+    await projectSubscription(tx as unknown as DbClient, {
+      now: NOW,
+      ownership: ownership(),
+      snapshot: fromStripeSubscription(subscription() as never),
+    });
+
+    expect(branch(tx.workspaceEntitlement.upsert, "create")).toMatchObject({
+      aiTokensPerMonth: null,
+      analysesPerMonth: null,
+      planCode: "TEAM",
+    });
+    expect(branch(tx.workspaceEntitlement.upsert, "update")).toMatchObject({ planCode: "TEAM" });
+  });
+
+  it.each([
+    { expected: 20_000_000, field: "aiTokensPerMonth", stale: 5_000_000 },
+    { expected: 500, field: "analysesPerMonth", stale: 21 },
+    { expected: true, field: "autoResync", stale: false },
+    { expected: 90, field: "historyDays", stale: 30 },
+    { expected: true, field: "privateReposAllowed", stale: false },
+    { expected: true, field: "prReviews", stale: false },
+    { expected: null, field: "reposLimit", stale: 25 },
+  ])("heals a PRO row whose $field limit drifted", async ({ expected, field, stale }) => {
+    const tx = createTx();
+    tx.billingSubscription.findUnique.mockResolvedValue({
+      activatedAt: NOW,
+      externalStatus: "active",
+      graceEndsAt: null,
+    });
+    tx.workspaceEntitlement.findUnique.mockResolvedValue(proEntitlement({ [field]: stale }));
+
+    await projectSubscription(tx as unknown as DbClient, {
+      now: NOW,
+      ownership: ownership(),
+      snapshot: fromStripeSubscription(subscription() as never),
+    });
+
+    expect(branch(tx.workspaceEntitlement.upsert, "update")[field]).toBe(expected);
+  });
+
+  it("treats a missing entitlement state as NO_SUBSCRIPTION", async () => {
+    const tx = createTx();
+    tx.billingSubscription.findUnique.mockResolvedValue({
+      activatedAt: OLD_ACTIVATION,
+      externalStatus: "unpaid",
+      graceEndsAt: null,
+    });
+    tx.workspaceEntitlement.findUnique.mockResolvedValue({
+      accessState: null,
+      sourceSubscriptionId: "bs_old",
+    });
+
+    const result = await projectSubscription(tx as unknown as DbClient, {
+      now: NOW,
+      ownership: ownership(),
+      snapshot: fromStripeSubscription(subscription({ status: "unpaid" }) as never),
+    });
+
+    expect(result.accessState).toBe("REVIEW");
+    expect(result.reviewReason).toBe("UNEXPECTED_TRANSITION:NO_SUBSCRIPTION->SUSPENDED");
+  });
+
+  it("treats an unknown stored access state as REVIEW", async () => {
+    const tx = createTx();
+    tx.billingSubscription.findUnique.mockResolvedValue({
+      activatedAt: OLD_ACTIVATION,
+      externalStatus: "unpaid",
+      graceEndsAt: null,
+    });
+    tx.workspaceEntitlement.findUnique.mockResolvedValue({
+      accessState: "BOGUS",
+      sourceSubscriptionId: "bs_old",
+    });
+
+    const result = await projectSubscription(tx as unknown as DbClient, {
+      now: NOW,
+      ownership: ownership(),
+      snapshot: fromStripeSubscription(subscription({ status: "unpaid" }) as never),
+    });
+
+    expect(result.accessState).toBe("SUSPENDED");
+  });
+
+  it("activates a trialing subscription from a paid invoice", async () => {
+    const tx = createTx();
+    const paidAt = new Date("2026-10-01T00:00:00.000Z");
+    tx.billingSubscription.findUnique.mockResolvedValue({
+      activatedAt: null,
+      externalStatus: "trialing",
+      graceEndsAt: null,
+    });
+
+    const result = await projectSubscription(tx as unknown as DbClient, {
+      now: NOW,
+      ownership: ownership(),
+      snapshot: fromStripeSubscription(
+        subscription({
+          latest_invoice: {
+            id: "in_1",
+            status: "paid",
+            status_transitions: { paid_at: Math.floor(paidAt.getTime() / 1000) },
+          },
+          status: "trialing",
+        }) as never,
+      ),
+    });
+
+    expect(result.accessState).toBe("ACTIVE");
+    expect(tx.billingSubscription.updateMany).toHaveBeenCalledWith({
+      data: { activatedAt: paidAt },
+      where: { activatedAt: null, externalSubscriptionId: "sub_1" },
+    });
+  });
+
+  it("does not activate from a paid invoice while the subscription is past_due", async () => {
+    const tx = createTx();
+    const paidAt = new Date("2026-10-01T00:00:00.000Z");
+    tx.billingSubscription.findUnique.mockResolvedValue({
+      activatedAt: null,
+      externalStatus: "past_due",
+      graceEndsAt: GRACE_ENDS_AT,
+    });
+
+    const result = await projectSubscription(tx as unknown as DbClient, {
+      now: NOW,
+      ownership: ownership(),
+      snapshot: fromStripeSubscription(
+        subscription({
+          latest_invoice: {
+            id: "in_1",
+            status: "paid",
+            status_transitions: { paid_at: Math.floor(paidAt.getTime() / 1000) },
+          },
+          status: "past_due",
+        }) as never,
+      ),
+    });
+
+    expect(result.accessState).toBe("SUSPENDED");
+    expect(tx.billingSubscription.updateMany).not.toHaveBeenCalledWith(
+      expect.objectContaining({ data: { activatedAt: expect.any(Date) } }),
+    );
+  });
+
+  it("records the transition and entitlement metrics when the subscription owns access", async () => {
+    const tx = createTx();
+    tx.billingSubscription.findUnique.mockResolvedValue({
+      activatedAt: NOW,
+      externalStatus: "active",
+      graceEndsAt: null,
+    });
+
+    await projectSubscription(tx as unknown as DbClient, {
+      now: NOW,
+      ownership: ownership(),
+      snapshot: fromStripeSubscription(subscription() as never),
+    });
+
+    expect(recordBillingMetric).toHaveBeenCalledTimes(2);
+    expect(recordBillingMetric).toHaveBeenCalledWith("billing_subscription_transition_total", 1, {
+      from: "ACTIVE",
+      to: "ACTIVE",
+    });
+    expect(recordBillingMetric).toHaveBeenCalledWith("billing_entitlement_total", 1, {
+      state: "ACTIVE",
+    });
+  });
+
+  it("records no metrics for a subscription that does not own access", async () => {
+    const tx = createTx();
+    tx.billingSubscription.findUnique.mockResolvedValue({
+      activatedAt: OLD_ACTIVATION,
+      externalStatus: "active",
+      graceEndsAt: null,
+      id: "bs_historical",
+      isCurrent: null,
+      needsReview: false,
+      reviewReason: null,
+    });
+    tx.billingSubscription.findFirst.mockResolvedValue({ externalStatus: "active" });
+    tx.workspaceEntitlement.findUnique.mockResolvedValue({
+      accessState: "ACTIVE",
+      sourceSubscriptionId: "bs_live",
+    });
+
+    await projectSubscription(tx as unknown as DbClient, {
+      now: NOW,
+      ownership: ownership(),
+      snapshot: fromStripeSubscription(
+        subscription({ id: "sub_historical", status: "active" }) as never,
+      ),
+    });
+
+    expect(recordBillingMetric).not.toHaveBeenCalled();
+  });
+
+  it("keeps ownership when the mirror row already holds the current slot", async () => {
+    const tx = createTx();
+    tx.billingSubscription.findUnique.mockResolvedValue({
+      activatedAt: NOW,
+      externalStatus: "active",
+      graceEndsAt: null,
+      id: "bs_1",
+      isCurrent: true,
+    });
+    tx.billingSubscription.findFirst.mockResolvedValue({ externalStatus: "active" });
+    tx.workspaceEntitlement.findUnique.mockResolvedValue({
+      accessState: "ACTIVE",
+      sourceSubscriptionId: "bs_1",
+    });
+
+    const result = await projectSubscription(tx as unknown as DbClient, {
+      now: NOW,
+      ownership: ownership(),
+      snapshot: fromStripeSubscription(subscription() as never),
+    });
+
+    expect(result.ownsAccess).toBe(true);
+    expect(tx.workspaceEntitlement.upsert).toHaveBeenCalled();
+  });
+
+  it("does not gain ownership from a row explicitly marked not current", async () => {
+    const tx = createTx();
+    tx.billingSubscription.findUnique.mockResolvedValue({
+      activatedAt: OLD_ACTIVATION,
+      externalStatus: "active",
+      graceEndsAt: null,
+      id: "bs_historical",
+      isCurrent: false,
+    });
+    tx.billingSubscription.findFirst.mockResolvedValue({ externalStatus: "active" });
+
+    const result = await projectSubscription(tx as unknown as DbClient, {
+      now: NOW,
+      ownership: ownership(),
+      snapshot: fromStripeSubscription(
+        subscription({ id: "sub_historical", status: "active" }) as never,
+      ),
+    });
+
+    expect(result.ownsAccess).toBe(false);
+    expect(tx.workspaceEntitlement.upsert).not.toHaveBeenCalled();
+  });
+
+  it("keeps a revived terminal review until an operator clears it", async () => {
+    const tx = createTx();
+    tx.billingSubscription.findUnique.mockResolvedValue({
+      activatedAt: NOW,
+      externalStatus: "active",
+      graceEndsAt: null,
+      needsReview: true,
+      reviewReason: "REVIVED_TERMINAL_SUBSCRIPTION",
+    });
+    tx.workspaceEntitlement.findUnique.mockResolvedValue({
+      accessState: "ACTIVE",
+      sourceSubscriptionId: "bs_1",
+    });
+
+    const result = await projectSubscription(tx as unknown as DbClient, {
+      now: NOW,
+      ownership: ownership(),
+      snapshot: fromStripeSubscription(subscription() as never),
+    });
+
+    expect(result.accessState).toBe("REVIEW");
+    expect(result.reviewReason).toBe("REVIVED_TERMINAL_SUBSCRIPTION");
+    expect(branch(tx.billingSubscription.upsert, "create")).toMatchObject({
+      needsReview: true,
+      reviewReason: "REVIVED_TERMINAL_SUBSCRIPTION",
+    });
+  });
+
+  it("does not keep a non-revival review sticky", async () => {
+    const tx = createTx();
+    tx.billingSubscription.findUnique.mockResolvedValue({
+      activatedAt: NOW,
+      externalStatus: "active",
+      graceEndsAt: null,
+      needsReview: true,
+      reviewReason: "MULTIPLE_ITEMS",
+    });
+
+    const result = await projectSubscription(tx as unknown as DbClient, {
+      now: NOW,
+      ownership: ownership(),
+      snapshot: fromStripeSubscription(subscription() as never),
+    });
+
+    expect(result.accessState).toBe("ACTIVE");
+    expect(result.reviewReason).toBeNull();
+  });
+
+  it("does not keep the revival review sticky when the decision is not ACTIVE", async () => {
+    const tx = createTx();
+    tx.billingSubscription.findUnique.mockResolvedValue({
+      activatedAt: OLD_ACTIVATION,
+      externalStatus: "active",
+      graceEndsAt: GRACE_ENDS_AT,
+      needsReview: true,
+      reviewReason: "REVIVED_TERMINAL_SUBSCRIPTION",
+    });
+
+    const result = await projectSubscription(tx as unknown as DbClient, {
+      now: NOW,
+      ownership: ownership(),
+      snapshot: fromStripeSubscription(subscription({ status: "past_due" }) as never),
+    });
+
+    expect(result.accessState).toBe("GRACE");
+  });
+
+  it("does not raise issues for a subscription that owns access", async () => {
+    const tx = createTx();
+    tx.billingSubscription.findUnique.mockResolvedValue({
+      activatedAt: NOW,
+      externalStatus: "active",
+      graceEndsAt: null,
+    });
+
+    await projectSubscription(tx as unknown as DbClient, {
+      now: NOW,
+      ownership: ownership(),
+      snapshot: fromStripeSubscription(subscription() as never),
+    });
+
+    expect(tx.billingIssue.createMany).not.toHaveBeenCalled();
+  });
+
+  it("marks a review decision in the mirror and raises one review issue", async () => {
+    const tx = createTx();
+    const addon = {
+      current_period_end: 1_800_000_000,
+      current_period_start: 1_790_000_000,
+      id: "si_addon",
+      price: { currency: "usd", id: "price_addon", recurring: { interval: "month" } },
+      quantity: 1,
+    };
+
+    await projectSubscription(tx as unknown as DbClient, {
+      now: NOW,
+      ownership: ownership(),
+      snapshot: fromStripeSubscription(
+        subscription({ items: { data: [...subscription().items.data, addon] } }) as never,
+      ),
+    });
+
+    expect(branch(tx.billingSubscription.upsert, "create")).toMatchObject({
+      needsReview: true,
+      reviewReason: "MULTIPLE_ITEMS",
+    });
+    expect(branch(tx.billingSubscription.upsert, "update")).toMatchObject({
+      needsReview: true,
+      reviewReason: "MULTIPLE_ITEMS",
+    });
+    expect(tx.billingIssue.createMany).toHaveBeenCalledWith({
+      data: [
+        {
+          dedupeKey: "subscription_review:sub_1:MULTIPLE_ITEMS",
+          details: { reason: "MULTIPLE_ITEMS", status: "active" },
+          externalObjectId: "sub_1",
+          firstSeenAt: expect.any(Date),
+          kind: "SUBSCRIPTION_REVIEW",
+          lastSeenAt: expect.any(Date),
+          severity: "CRITICAL",
+          source: "worker",
+          status: "OPEN",
+          workspaceId: WORKSPACE_ID,
+        },
+      ],
+      skipDuplicates: true,
+    });
+  });
+
+  it("raises only the duplicate issue for a live subscription outside the current slot", async () => {
+    const tx = createTx();
+    tx.billingSubscription.findUnique.mockResolvedValue({
+      activatedAt: OLD_ACTIVATION,
+      externalStatus: "active",
+      graceEndsAt: null,
+      id: "bs_historical",
+      isCurrent: null,
+      needsReview: false,
+      reviewReason: null,
+    });
+    tx.billingSubscription.findFirst.mockResolvedValue({ externalStatus: "active" });
+
+    const result = await projectSubscription(tx as unknown as DbClient, {
+      now: NOW,
+      ownership: ownership(),
+      snapshot: fromStripeSubscription(
+        subscription({ id: "sub_historical", status: "active" }) as never,
+      ),
+    });
+
+    expect(result.ownsAccess).toBe(false);
+    expect(tx.billingIssue.createMany).toHaveBeenCalledWith({
+      data: [
+        {
+          dedupeKey: "duplicate_active:sub_historical",
+          details: { subscriptionStatus: "active" },
+          externalObjectId: "sub_historical",
+          firstSeenAt: expect.any(Date),
+          kind: "DUPLICATE_ACTIVE_SUBSCRIPTION",
+          lastSeenAt: expect.any(Date),
+          severity: "CRITICAL",
+          source: "worker",
+          status: "OPEN",
+          workspaceId: WORKSPACE_ID,
+        },
+      ],
+      skipDuplicates: true,
+    });
+    expect(tx.billingIssue.createMany).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: [expect.objectContaining({ kind: "SUBSCRIPTION_REVIEW" })],
+      }),
+    );
+    expect(tx.billingIssue.updateMany).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          dedupeKey: { startsWith: "subscription_review:sub_historical:" },
+        }),
+      }),
+    );
+    expect(tx.billingIssue.updateMany).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ status: "RESOLVED" }),
+        where: expect.objectContaining({
+          dedupeKey: "duplicate_active:sub_historical",
+          status: "OPEN",
+        }),
+      }),
+    );
+  });
+
+  it("closes the subscription review issue when access returns to ACTIVE", async () => {
+    const tx = createTx();
+    tx.billingSubscription.findUnique.mockResolvedValue({
+      activatedAt: NOW,
+      externalStatus: "active",
+      graceEndsAt: null,
+      id: "bs_1",
+      isCurrent: true,
+    });
+
+    await projectSubscription(tx as unknown as DbClient, {
+      now: NOW,
+      ownership: ownership(),
+      snapshot: fromStripeSubscription(subscription() as never),
+    });
+
+    expect(tx.billingIssue.updateMany).toHaveBeenCalledWith({
+      data: { resolvedAt: expect.any(Date), status: "RESOLVED" },
+      where: { dedupeKey: { startsWith: "subscription_review:sub_1:" }, status: "OPEN" },
+    });
+  });
+
+  it("does not close review issues for a subscription still pending", async () => {
+    const tx = createTx();
+    tx.billingSubscription.findFirst.mockResolvedValue({ externalStatus: "canceled" });
+    tx.workspaceEntitlement.findUnique.mockResolvedValue({
+      accessState: "CANCELED",
+      sourceSubscriptionId: "bs_old",
+    });
+
+    await projectSubscription(tx as unknown as DbClient, {
+      allowCurrentTakeover: true,
+      now: NOW,
+      ownership: ownership(),
+      snapshot: fromStripeSubscription(subscription({ id: "sub_new" }) as never),
+    });
+
+    expect(issueKeys(tx.billingIssue.updateMany)).not.toContainEqual({
+      startsWith: "subscription_review:sub_new:",
+    });
+  });
+
+  it("does not free the current slot for a terminal subscription", async () => {
+    const tx = createTx();
+    tx.billingSubscription.findUnique.mockResolvedValue({
+      activatedAt: NOW,
+      externalStatus: "active",
+      graceEndsAt: null,
+      id: "bs_1",
+      isCurrent: true,
+    });
+
+    await projectSubscription(tx as unknown as DbClient, {
+      now: NOW,
+      ownership: ownership(),
+      snapshot: fromStripeSubscription(subscription({ status: "canceled" }) as never),
+    });
+
+    expect(tx.billingSubscription.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("records the seat gap with the exact issue payload", async () => {
+    const tx = createTx();
+    tx.billingSubscription.findUnique.mockResolvedValue({
+      activatedAt: NOW,
+      externalStatus: "active",
+      graceEndsAt: null,
+    });
+    tx.workspaceMember.count.mockResolvedValue(5);
+
+    await projectSubscription(tx as unknown as DbClient, {
+      now: NOW,
+      ownership: ownership(),
+      snapshot: fromStripeSubscription(subscription() as never),
+    });
+
+    expect(tx.billingIssue.createMany).toHaveBeenCalledWith({
+      data: [
+        {
+          dedupeKey: "seats_below_members:sub_1",
+          details: { activeMembers: 5, requestedSeats: 2 },
+          externalObjectId: "sub_1",
+          firstSeenAt: expect.any(Date),
+          kind: "SEATS_BELOW_MEMBERS",
+          lastSeenAt: expect.any(Date),
+          severity: "WARNING",
+          source: "worker",
+          status: "OPEN",
+          workspaceId: WORKSPACE_ID,
+        },
+      ],
+      skipDuplicates: true,
+    });
+  });
+
+  it("does not raise a seat issue when the paid quantity covers the members", async () => {
+    const tx = createTx();
+    tx.billingSubscription.findUnique.mockResolvedValue({
+      activatedAt: NOW,
+      externalStatus: "active",
+      graceEndsAt: null,
+    });
+    tx.workspaceMember.count.mockResolvedValue(2);
+
+    await projectSubscription(tx as unknown as DbClient, {
+      now: NOW,
+      ownership: ownership(),
+      snapshot: fromStripeSubscription(subscription() as never),
+    });
+
+    expect(tx.billingIssue.createMany).not.toHaveBeenCalled();
+  });
+
+  it("does not raise a seat issue for a subscription without access", async () => {
+    const tx = createTx();
+    tx.billingSubscription.findUnique.mockResolvedValue({
+      activatedAt: OLD_ACTIVATION,
+      externalStatus: "active",
+      graceEndsAt: null,
+      id: "bs_historical",
+      isCurrent: null,
+    });
+    tx.billingSubscription.findFirst.mockResolvedValue({ externalStatus: "active" });
+    tx.workspaceMember.count.mockResolvedValue(5);
+
+    await projectSubscription(tx as unknown as DbClient, {
+      now: NOW,
+      ownership: ownership(),
+      snapshot: fromStripeSubscription(
+        subscription({ id: "sub_historical", status: "active" }) as never,
+      ),
+    });
+
+    expect(tx.billingIssue.createMany).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: [expect.objectContaining({ kind: "SEATS_BELOW_MEMBERS" })],
+      }),
+    );
+  });
+
+  it("clears dunning columns only when the subscription is ACTIVE", async () => {
+    const tx = createTx();
+    tx.billingSubscription.findUnique.mockResolvedValue({
+      activatedAt: OLD_ACTIVATION,
+      externalStatus: "active",
+      graceEndsAt: GRACE_ENDS_AT,
+      id: "bs_1",
+      isCurrent: true,
+    });
+    tx.workspaceEntitlement.findUnique.mockResolvedValue(proEntitlement());
+
+    await projectSubscription(tx as unknown as DbClient, {
+      now: NOW,
+      ownership: ownership(),
+      snapshot: fromStripeSubscription(subscription() as never),
+    });
+
+    const mirrorUpdate = branch(tx.billingSubscription.upsert, "update");
+    const entitlementCreate = branch(tx.workspaceEntitlement.upsert, "create");
+    const entitlementUpdate = branch(tx.workspaceEntitlement.upsert, "update");
+
+    expect(entitlementCreate.activatedAt).toBe(ENTITLEMENT_ACTIVATION);
+    expect(entitlementCreate.graceEndsAt).toBeNull();
+    expect(entitlementUpdate.activatedAt).toBeUndefined();
+    expect(entitlementUpdate.graceEndsAt).toBeNull();
+    expect(mirrorUpdate.graceEndsAt).toBeNull();
+    expect(mirrorUpdate.needsAction).toBeNull();
+    expect(mirrorUpdate.pastDueStartedAt).toBeNull();
+    expect(mirrorUpdate).not.toHaveProperty("latestInvoiceStatus");
+  });
+
+  it("keeps the grace deadline and dunning columns during GRACE", async () => {
+    const tx = createTx();
+    tx.billingSubscription.findUnique.mockResolvedValue({
+      activatedAt: OLD_ACTIVATION,
+      externalStatus: "past_due",
+      graceEndsAt: GRACE_ENDS_AT,
+    });
+
+    const result = await projectSubscription(tx as unknown as DbClient, {
+      now: NOW,
+      ownership: ownership(),
+      snapshot: fromStripeSubscription(subscription({ status: "past_due" }) as never),
+    });
+
+    const mirrorUpdate = branch(tx.billingSubscription.upsert, "update");
+    const entitlementCreate = branch(tx.workspaceEntitlement.upsert, "create");
+    const entitlementUpdate = branch(tx.workspaceEntitlement.upsert, "update");
+
+    expect(result.accessState).toBe("GRACE");
+    expect(entitlementCreate.graceEndsAt).toBe(GRACE_ENDS_AT);
+    expect(entitlementCreate.activatedAt).toBeNull();
+    expect(entitlementUpdate.activatedAt).toBeUndefined();
+    expect(mirrorUpdate.graceEndsAt).toBeUndefined();
+    expect(mirrorUpdate.needsAction).toBeUndefined();
   });
 });

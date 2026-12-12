@@ -102,6 +102,10 @@ export function resolvePlanForPrice(price: PriceIdentity): BillingPlan {
     throw new BillingCatalogError("UNKNOWN_PRICE", `Unknown price: ${price.id}`);
   }
 
+  if (typeof price.currency !== "string") {
+    throw new BillingCatalogError("UNSUPPORTED_CURRENCY", "Malformed price: no currency");
+  }
+
   if (price.currency.toLowerCase() !== plan.currency) {
     throw new BillingCatalogError(
       "UNSUPPORTED_CURRENCY",

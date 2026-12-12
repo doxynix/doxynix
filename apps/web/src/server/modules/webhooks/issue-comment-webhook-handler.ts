@@ -87,8 +87,30 @@ export async function handleIssueCommentEvent(
   }
 
   const repoIdByAnalysis = new Map(prAnalyses.map((analysis) => [analysis.id, analysis.repoId]));
-  const mentions = commentBody.includes("@doxynix");
-  let mentionReply: GithubMentionReply | null = null;
+  const mentions = commentBody.toLowerCase().includes("@doxynix");
+
+  // Resolved before the concurrent publishes: the mirror row order is stable, a Promise race is not.
+  const mentionRepo = mentions
+    ? prComments
+        .map((prComment) => repoById.get(repoIdByAnalysis.get(prComment.analysisId) ?? ""))
+        .find((repo) => repo != null)
+    : undefined;
+
+  const mentionReply: GithubMentionReply | null =
+    mentionRepo == null
+      ? null
+      : {
+          branch: mentionRepo.defaultBranch,
+          commentBody,
+          commentId: payload.comment.id,
+          commentType: "issue",
+          owner: payload.repository.owner.login,
+          prNumber: payload.issue.number,
+          repoId: mentionRepo.id,
+          repoName: payload.repository.name,
+          userId: mentionRepo.createdByUserId,
+          workspaceId: mentionRepo.workspaceId,
+        };
 
   await Promise.all(
     prComments.map(async (prComment) => {
@@ -108,21 +130,6 @@ export async function handleIssueCommentEvent(
           repoName: payload.repository.name,
           repoOwner: payload.repository.owner.login,
         });
-
-      if (mentionReply == null && mentions) {
-        mentionReply = {
-          branch: repo.defaultBranch,
-          commentBody,
-          commentId: payload.comment.id,
-          commentType: "issue",
-          owner: payload.repository.owner.login,
-          prNumber: payload.issue.number,
-          repoId: repo.id,
-          repoName: payload.repository.name,
-          userId: repo.createdByUserId,
-          workspaceId: repo.workspaceId,
-        };
-      }
     }),
   );
 

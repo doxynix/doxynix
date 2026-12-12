@@ -14,9 +14,22 @@ const stripeMock = vi.hoisted(() => ({
   subscriptions: { retrieve: vi.fn(), update: vi.fn() },
 }));
 
+const redisMock = vi.hoisted(() => {
+  const client = { del: vi.fn(), set: vi.fn() };
+  const state: { importError: Error | null } = { importError: null };
+
+  return { client, state };
+});
+
 vi.mock("@/server/core/db", () => ({ prisma: dbMock }));
 vi.mock("@/server/core/redis", () => ({
-  redisClient: { del: vi.fn().mockResolvedValue(1), set: vi.fn().mockResolvedValue("OK") },
+  get redisClient() {
+    if (redisMock.state.importError != null) {
+      throw redisMock.state.importError;
+    }
+
+    return redisMock.client;
+  },
 }));
 vi.mock("./stripe-client", () => ({
   getStripeClient: () => stripeMock,
@@ -48,6 +61,9 @@ function arrange(input: {
 describe("syncWorkspaceSeats", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    redisMock.state.importError = null;
+    redisMock.client.set.mockReset().mockResolvedValue("OK");
+    redisMock.client.del.mockReset().mockResolvedValue(1);
   });
 
   it("bills the extra seat immediately when the workspace grows", async () => {
@@ -146,5 +162,73 @@ describe("syncWorkspaceSeats", () => {
       select: expect.objectContaining({ externalSubscriptionItemId: true }),
       where: { isCurrent: true, workspaceId: WORKSPACE_ID },
     });
+  });
+
+  it("syncs without the lock when the redis module cannot be imported", async () => {
+    arrange({ members: 3, remoteQuantity: 2, subscription: subscription() });
+    redisMock.state.importError = new Error("redis down");
+
+    const result = await syncWorkspaceSeats({ requestId: REQUEST_ID, workspaceId: WORKSPACE_ID });
+
+    expect(result).toEqual({ quantity: 3, synced: true });
+    expect(redisMock.client.set).not.toHaveBeenCalled();
+    expect(stripeMock.subscriptions.update).toHaveBeenCalledTimes(1);
+  });
+
+  it("syncs without the lock when Redis rejects the acquire", async () => {
+    arrange({ members: 3, remoteQuantity: 2, subscription: subscription() });
+    redisMock.client.set.mockRejectedValueOnce(new Error("redis down"));
+
+    const result = await syncWorkspaceSeats({ requestId: REQUEST_ID, workspaceId: WORKSPACE_ID });
+
+    expect(result).toEqual({ quantity: 3, synced: true });
+    expect(stripeMock.subscriptions.update).toHaveBeenCalledTimes(1);
+    expect(redisMock.client.del).not.toHaveBeenCalled();
+  });
+
+  it("treats a subscription without a line item as a single seat", async () => {
+    arrange({ members: 1, subscription: subscription() });
+    stripeMock.subscriptions.retrieve.mockResolvedValue({ items: { data: [] } });
+
+    const result = await syncWorkspaceSeats({ requestId: REQUEST_ID, workspaceId: WORKSPACE_ID });
+
+    expect(result).toEqual({ quantity: 1, synced: false });
+    expect(stripeMock.subscriptions.update).not.toHaveBeenCalled();
+  });
+
+  it("still syncs once when another worker holds the lock through every retry", async () => {
+    arrange({ members: 3, remoteQuantity: 2, subscription: subscription() });
+    redisMock.client.set.mockResolvedValue(null);
+
+    const result = await syncWorkspaceSeats({ requestId: REQUEST_ID, workspaceId: WORKSPACE_ID });
+
+    expect(result).toEqual({ quantity: 3, synced: true });
+    expect(stripeMock.subscriptions.update).toHaveBeenCalledTimes(1);
+    expect(redisMock.client.set).toHaveBeenCalledTimes(5);
+    expect(redisMock.client.set).toHaveBeenCalledWith(`seat-sync:${WORKSPACE_ID}`, "1", {
+      nx: true,
+      px: 15_000,
+    });
+    expect(redisMock.client.del).not.toHaveBeenCalled();
+  });
+
+  it("releases the lock when the sync itself throws", async () => {
+    arrange({ members: 3, remoteQuantity: 2, subscription: subscription() });
+    dbMock.workspaceMember.count.mockRejectedValueOnce(new Error("db down"));
+
+    await expect(
+      syncWorkspaceSeats({ requestId: REQUEST_ID, workspaceId: WORKSPACE_ID }),
+    ).rejects.toThrow("db down");
+
+    expect(redisMock.client.del).toHaveBeenCalledWith(`seat-sync:${WORKSPACE_ID}`);
+  });
+
+  it("does not let a failed lock release break the sync", async () => {
+    arrange({ members: 3, remoteQuantity: 2, subscription: subscription() });
+    redisMock.client.del.mockRejectedValueOnce(new Error("redis down"));
+
+    const result = await syncWorkspaceSeats({ requestId: REQUEST_ID, workspaceId: WORKSPACE_ID });
+
+    expect(result).toEqual({ quantity: 3, synced: true });
   });
 });

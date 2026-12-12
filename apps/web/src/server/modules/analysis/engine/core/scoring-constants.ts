@@ -97,7 +97,7 @@ export const MAPPER_FILE_SCORING = {
   configFileBonus: 100,
 
   lineMultiplier: 0.02, // per line; 400 lines = 8 points
-  maxFilesInTree: 75,
+  maxFilesInTree: 1000,
   maxLinesForLineScore: 400,
   primaryArchitectureBonus: 70,
   primaryEntrypointBonus: 120,

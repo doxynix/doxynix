@@ -8,8 +8,10 @@ import {
   isStepCount,
   streamText,
   toUIMessageStream,
+  type UIMessage,
 } from "ai";
 import { dedent } from "es-toolkit";
+import * as z from "zod/mini";
 
 import { TOOL_APPROVAL_SECRET } from "@/shared/config/env.server";
 import { REALTIME_CONFIG } from "@/shared/config/realtime";
@@ -41,8 +43,31 @@ const AGENT_TOKEN_ESTIMATE = 2000;
 
 const NEW_CHAT_TITLE = "New Chat";
 
+// The body is client input: parsing it without a guard turns a typo into a 500 that echoes the
+// parser message, and a non-array `messages` reaches the converter.
+const AgentChatBodySchema = z.object({
+  currentRepo: z.optional(
+    z.object({ name: z.optional(z.string()), owner: z.optional(z.string()) }),
+  ),
+  currentRepoId: z.optional(z.string()),
+  messages: z.array(z.unknown()),
+  sessionId: z.optional(z.string()),
+});
+
 async function handler(req: Request) {
-  const { currentRepo, currentRepoId, messages, sessionId } = await req.json();
+  const parsedBody = AgentChatBodySchema.safeParse(await req.json().catch(() => null));
+
+  if (!parsedBody.success) {
+    throw new AppError({
+      code: "BAD_REQUEST",
+      messageCode: MessageCode.REQUEST_BODY_INVALID,
+      publicMessage: "Invalid request body",
+    });
+  }
+
+  const { currentRepo, currentRepoId, sessionId } = parsedBody.data;
+  // The transport serialises UI messages; the array shape is checked, the element shape is the SDK's.
+  const messages = parsedBody.data.messages as UIMessage[];
 
   const activeModels = await getActiveModels();
   const agentModelId = activeModels.AGENT[0];
@@ -101,7 +126,7 @@ async function handler(req: Request) {
       resolvedRepoId = dbRepo.id;
       internalRepoId = dbRepo.id;
     }
-  } else if (currentRepo?.owner != null && currentRepo?.name != null) {
+  } else if (currentRepo?.owner != null && currentRepo.name != null) {
     const dbRepo = await prisma.repo.findFirst({
       select: { id: true },
       where: {
@@ -121,7 +146,9 @@ async function handler(req: Request) {
     const lastUserMessage = messages.at(-1);
 
     if (lastUserMessage?.role === "user") {
-      const processedParts = await processMessageParts(lastUserMessage.parts);
+      const processedParts = await processMessageParts(
+        lastUserMessage.parts as Parameters<typeof processMessageParts>[0],
+      );
 
       await prisma.$transaction(async (tx) => {
         const sessionExists = await tx.chatSession.findUnique({

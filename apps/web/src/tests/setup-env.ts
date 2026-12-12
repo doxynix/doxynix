@@ -34,3 +34,4 @@ process.env.ABLY_API_KEY ??= "local.test:abcdefghijklmnopqrstuvwxyz012345";
 process.env.LOG_SALT_SECRET ??= "test-log-salt-secret";
 process.env.API_KEY_CHECKSUM_SECRET ??= "test-api-key-checksum-secret";
 process.env.API_KEY_PEPPER ??= "test-api-key-pepper";
+process.env.RESEND_API_KEY ??= "test-resend-key";

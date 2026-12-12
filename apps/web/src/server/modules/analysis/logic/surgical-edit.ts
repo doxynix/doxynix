@@ -60,6 +60,29 @@ export type SurgicalEditResult = {
   similarity: number;
 };
 
+const IDENTIFIER_CHAR = /[\w$]/u;
+
+function isTokenBounded(content: string, index: number, length: number): boolean {
+  const before = index === 0 ? "" : (content[index - 1] ?? "");
+  const after = content[index + length] ?? "";
+
+  return !IDENTIFIER_CHAR.test(before) && !IDENTIFIER_CHAR.test(after);
+}
+
+// `-1` covers both "absent" and "ambiguous": either way the caller must not take the exact path.
+function uniqueTokenBoundedIndex(content: string, block: string): number {
+  const index = content.indexOf(block);
+
+  if (index === -1) {
+    return -1;
+  }
+  if (content.includes(block, index + block.length)) {
+    return -1;
+  }
+
+  return isTokenBounded(content, index, block.length) ? index : -1;
+}
+
 export function applySurgicalEditBlock(params: {
   fileContent: string;
   replaceBlock: string;
@@ -67,9 +90,15 @@ export function applySurgicalEditBlock(params: {
 }): SurgicalEditResult {
   const { fileContent, replaceBlock, searchBlock } = params;
 
-  if (fileContent.includes(searchBlock)) {
+  const exactIndex = uniqueTokenBoundedIndex(fileContent, searchBlock);
+
+  if (exactIndex !== -1) {
+    // Sliced rather than `String.replace`: a replacement containing `$&`/`$1` must stay literal.
     return {
-      content: fileContent.replace(searchBlock, replaceBlock),
+      content:
+        fileContent.slice(0, exactIndex) +
+        replaceBlock +
+        fileContent.slice(exactIndex + searchBlock.length),
       kind: "exact",
       similarity: 1,
     };
@@ -84,6 +113,8 @@ export function applySurgicalEditBlock(params: {
 
   const firstNonEmptySearchLine = searchLines.find((l) => l.trim() !== "") ?? "";
   originalSearchIndent = getIndent(firstNonEmptySearchLine);
+
+  let windowMatches = 0;
 
   for (let i = 0; i <= fileLines.length - searchLines.length; i++) {
     let isMatch = true;
@@ -113,10 +144,19 @@ export function applySurgicalEditBlock(params: {
     }
 
     if (isMatch) {
-      matchedIndex = i;
-      matchedIndent = detectedIndent ?? "";
-      break;
+      windowMatches += 1;
+
+      if (matchedIndex === -1) {
+        matchedIndex = i;
+        matchedIndent = detectedIndent ?? "";
+        continue;
+      }
     }
+  }
+
+  // Two candidate windows mean the anchor is ambiguous; editing one of them would be a guess.
+  if (windowMatches > 1) {
+    return { content: fileContent, kind: "none", similarity: 0 };
   }
 
   if (matchedIndex !== -1) {

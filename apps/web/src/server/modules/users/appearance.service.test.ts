@@ -22,6 +22,17 @@ describe("appearanceService.getAppearance", () => {
     await expect(appearanceService.getAppearance(makeDb(), USER_ID)).resolves.toBeNull();
   });
 
+  it("reads only the preferences column for the caller", async () => {
+    const db = makeDb(null);
+
+    await appearanceService.getAppearance(db, USER_ID);
+
+    expect(db.userAppearance.findUnique).toHaveBeenCalledWith({
+      select: { preferences: true },
+      where: { userId: USER_ID },
+    });
+  });
+
   it("normalizes a corrupted field instead of failing", async () => {
     const db = makeDb({ preferences: { radius: "square", textScale: "large" } });
     const result = await appearanceService.getAppearance(db, USER_ID);

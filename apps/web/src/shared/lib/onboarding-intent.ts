@@ -4,7 +4,7 @@ const INTENT_BY_LOWER = {
   architecture: "ARCHITECTURE",
   documentation: "DOCUMENTATION",
   risks: "RISKS",
-} as const satisfies Record<string, OnboardingIntent>;
+} satisfies Record<string, OnboardingIntent>;
 
 export function intentToAnalyzeHref(intent: OnboardingIntent, owner: string, name: string): string {
   return `/dashboard/repo/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/analyze?onboarding=1&intent=${intent.toLowerCase()}`;

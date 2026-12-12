@@ -1,3 +1,4 @@
+import type { NotificationId, UserId } from "@doxynix/shared";
 import { MAX_PAGE } from "@doxynix/shared";
 import type { Prisma } from "@prisma/client";
 
@@ -92,7 +93,7 @@ export const notificationsService = {
     };
   },
 
-  async deleteOne(db: DbClient, id: string, userId: string) {
+  async deleteOne(db: DbClient, id: NotificationId, userId: UserId) {
     try {
       await db.notification.delete({ where: { id, userId } });
 

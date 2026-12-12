@@ -135,10 +135,7 @@ async function handler(request: Request) {
       cause: error,
       code: "BAD_REQUEST",
       messageCode: MessageCode.REQUEST_INVALID,
-      publicMessage:
-        error instanceof Error && error.message.length > 0
-          ? error.message
-          : "Upload authorization failed",
+      publicMessage: "Upload authorization failed",
     });
   }
 }

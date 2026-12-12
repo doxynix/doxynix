@@ -232,6 +232,36 @@ function existingOperationState(operation: BillingOperationRow): BillingOperatio
   return { operation, state: "in_progress" };
 }
 
+// Read-only: returns the existing operation for this request id, or null when there is none.
+// Reusing a request id with a different body is a conflict here exactly as it is on insert.
+export async function lookupBillingOperation(
+  db: DbClient,
+  input: BeginBillingOperationInput,
+): Promise<BillingOperationStart | null> {
+  const request = parseRequest(input);
+  const requestHash = canonicalRequestHash(input.requestBody);
+
+  const existing = await db.billingOperation.findUnique({
+    select: OPERATION_SELECT,
+    where: {
+      workspaceId_requestId: {
+        requestId: request.requestId,
+        workspaceId: request.workspaceId,
+      },
+    },
+  });
+
+  if (existing == null) {
+    return null;
+  }
+
+  if (existing.requestHash !== requestHash) {
+    throw idempotencyConflict();
+  }
+
+  return existingOperationState(existing);
+}
+
 export async function beginBillingOperation(
   db: DbClient,
   input: BeginBillingOperationInput,
@@ -259,25 +289,13 @@ export async function beginBillingOperation(
     }
 
     // A concurrent caller won the insert; the unique constraint, not the queue, is the guarantee.
-    const existing = await db.billingOperation.findUnique({
-      select: OPERATION_SELECT,
-      where: {
-        workspaceId_requestId: {
-          requestId: request.requestId,
-          workspaceId: request.workspaceId,
-        },
-      },
-    });
+    const existing = await lookupBillingOperation(db, input);
 
     if (existing == null) {
       throw error;
     }
 
-    if (existing.requestHash !== requestHash) {
-      throw idempotencyConflict();
-    }
-
-    return existingOperationState(existing);
+    return existing;
   }
 }
 

@@ -122,14 +122,14 @@ describe("Complex Attacks: Nested Writes & Bulk Operations", () => {
         where: { id: repo.id },
       });
     } catch (error: unknown) {
-      if (
-        error instanceof Error &&
-        error.message.includes("result is not allowed to be read back")
-      ) {
-        return;
-      }
+      // ZenStack commits the move and then refuses to read the result back into the admin's
+      // policy scope; anything else is a real failure.
+      const readBackDenied =
+        error instanceof Error && error.message.includes("result is not allowed to be read back");
 
-      throw error;
+      if (!readBackDenied) {
+        throw error;
+      }
     }
 
     const final = await prisma.repo.findUnique({ where: { id: repo.id } });

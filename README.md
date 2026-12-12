@@ -1,13 +1,9 @@
 <div align="center">
 
-<pre>
-  ██████╗   ██████╗  ██╗  ██╗ ██╗   ██╗ ███╗   ██╗ ██╗ ██╗  ██╗
-  ██╔══██╗ ██╔═══██╗ ╚██╗██╔╝ ╚██╗ ██╔╝ ████╗  ██║ ██║ ╚██╗██╔╝
-  ██║  ██║ ██║   ██║  ╚███╔╝   ╚████╔╝  ██╔██╗ ██║ ██║  ╚███╔╝
-  ██║  ██║ ██║   ██║  ██╔██╗    ╚██╔╝   ██║╚██╗██║ ██║  ██╔██╗
-  ██████╔╝ ╚██████╔╝ ██╔╝ ██╗    ██║    ██║ ╚████║ ██║ ██╔╝ ██╗
-  ╚═════╝   ╚═════╝  ╚═╝  ╚═╝    ╚═╝    ╚═╝  ╚═══╝ ╚═╝ ╚═╝  ╚═╝
-</pre>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/doxynix-banner-dark.svg">
+  <img src="docs/assets/doxynix-banner-light.svg" alt="Doxynix" width="720" height="140">
+</picture>
 
 ### Deterministic Codebase Intelligence & Contextual Architecture Navigation
 
