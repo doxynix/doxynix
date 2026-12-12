@@ -38,6 +38,7 @@ import {
 } from "@/server/modules/agent/agent.prompts";
 import { APPROVAL_TOOLS, getAgentTools } from "@/server/modules/agent/agent.tools";
 import { processMessageParts } from "@/server/modules/agent/agent-storage";
+import { countToolCalls, hasExceededToolBudget } from "@/server/modules/agent/tool-budget";
 import { requestContext } from "@/server/utils/request-context";
 import { withApiHandler } from "@/server/utils/with-api-handler";
 
@@ -298,6 +299,8 @@ async function handler(req: Request) {
         appLogger.error({ error, msg: "agent.usage_release_failed" });
       });
     },
+    prepareStep: ({ steps }) =>
+      hasExceededToolBudget(countToolCalls(steps)) ? { activeTools: [] } : {},
     stopWhen: isStepCount(10),
     timeout: { chunkMs: 20_000, stepMs: 55_000, toolMs: 40_000 },
     toolApproval: Object.fromEntries(

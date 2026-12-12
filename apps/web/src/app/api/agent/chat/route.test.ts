@@ -3,7 +3,12 @@ import { Prisma } from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as ControlTokenSanitizer from "@/server/core/ai/control-token-sanitizer";
+import { MAX_TOOL_CALLS } from "@/server/modules/agent/tool-budget";
 import { buildRequestStore, requestContext } from "@/server/utils/request-context";
+
+type PrepareStep = (options: { steps: Array<{ toolCalls: unknown[] }> }) => {
+  activeTools?: unknown[];
+};
 
 type StreamTextOptions = {
   abortSignal: AbortSignal;
@@ -13,6 +18,7 @@ type StreamTextOptions = {
   onAbort: () => void;
   onEnd: (event: { usage: unknown }) => Promise<void>;
   onError: () => void;
+  prepareStep: PrepareStep;
   stopWhen: unknown;
   timeout: unknown;
   toolApproval: unknown;
@@ -356,6 +362,21 @@ describe("POST /api/agent/chat request wiring", () => {
     expect(options.onAbort).toBeTypeOf("function");
     expect(options.onError).toBeTypeOf("function");
     expect(options.onEnd).toBeTypeOf("function");
+    expect(options.prepareStep).toBeTypeOf("function");
+  });
+
+  // breaks when: prepareStep stops enforcing the budget, so one turn can chain tools up to the
+  // 10-step stop condition (each of those calls spends workspace tokens and external API quota).
+  it("disables every tool once the run has spent its per-run tool-call budget", async () => {
+    await runChat();
+    const { prepareStep } = streamOptions();
+    const stepWith = (calls: number) => ({ toolCalls: Array.from({ length: calls }, () => ({})) });
+
+    expect(prepareStep({ steps: [] })).toEqual({});
+    expect(prepareStep({ steps: [stepWith(MAX_TOOL_CALLS - 1)] })).toEqual({});
+    expect(prepareStep({ steps: [stepWith(MAX_TOOL_CALLS - 2), stepWith(1)] })).toEqual({});
+    expect(prepareStep({ steps: [stepWith(MAX_TOOL_CALLS)] })).toEqual({ activeTools: [] });
+    expect(prepareStep({ steps: [stepWith(MAX_TOOL_CALLS + 1)] })).toEqual({ activeTools: [] });
   });
 
   it("strips model control tokens from the history before converting and persisting it", async () => {
