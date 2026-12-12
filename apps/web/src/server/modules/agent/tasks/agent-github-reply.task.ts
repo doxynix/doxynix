@@ -3,6 +3,7 @@ import { task } from "@trigger.dev/sdk";
 import { dedent } from "es-toolkit";
 
 import { getActiveModels } from "@/server/core/ai/ai-constants";
+import { stripModelControlTokens } from "@/server/core/ai/control-token-sanitizer";
 import { appLogger } from "@/server/core/app-logger";
 import { prisma } from "@/server/core/db";
 import { getWorkspaceEntitlement } from "@/server/core/entitlements";
@@ -138,6 +139,8 @@ export const agentGithubReplyTask = task({
       appLogger.error({ err: error, msg: "Failed to assemble rich GitHub conversation context" });
     }
 
+    threadContext = stripModelControlTokens(threadContext);
+
     // No HTTP context here, and a synthetic NextRequest would fabricate a host, so an empty-header cast is the least-wrong option.
     const taskRequest = { headers: new Headers() } as unknown as NextRequest;
 
@@ -150,6 +153,10 @@ export const agentGithubReplyTask = task({
       workspaceId: payload.workspaceId,
     });
 
+    const latestComment = stripModelControlTokens(
+      payload.commentBody.replaceAll(/@doxynix/gi, "").trim(),
+    );
+
     return requestContext.run(store, async () => {
       const prompt = dedent`
         An authenticated user has mentioned you in a GitHub Pull Request comment thread.
@@ -160,7 +167,7 @@ export const agentGithubReplyTask = task({
 
         ${threadContext ? `\n[CONVERSATION HISTORY OF THIS THREAD]:\n${threadContext}` : ""}
 
-        User's Latest Comment: "${payload.commentBody.replaceAll(/@doxynix/gi, "").trim()}"
+        User's Latest Comment: "${latestComment}"
 
         Analyze their request and the provided conversation history.
         Use your tools (like searchCode or readFile) to investigate the repository if needed.

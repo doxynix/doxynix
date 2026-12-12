@@ -1,3 +1,4 @@
+import { stripModelControlTokens } from "@/server/core/ai/control-token-sanitizer";
 import { appLogger } from "@/server/core/app-logger";
 
 type SafetyLevel = "moderate" | "permissive" | "strict";
@@ -117,6 +118,8 @@ export class SafetyContext {
   }
 
   sanitizeUserInput(input: string): string {
+    const cleaned = stripModelControlTokens(input);
+
     if (this.level === "strict") {
       const dangerous = [
         /prompt\s*injection/i,
@@ -127,7 +130,7 @@ export class SafetyContext {
       ];
 
       for (const pattern of dangerous) {
-        if (pattern.test(input)) {
+        if (pattern.test(cleaned)) {
           appLogger.warn({
             msg: "Potentially dangerous input pattern detected",
             pattern: pattern.toString(),
@@ -137,7 +140,7 @@ export class SafetyContext {
       }
     }
 
-    return this.escape(input, "xml-text");
+    return this.escape(cleaned, "xml-text");
   }
 
   setSafetyLevel(level: SafetyLevel): this {

@@ -17,6 +17,7 @@ import { TOOL_APPROVAL_SECRET } from "@/shared/config/env.server";
 import { REALTIME_CONFIG } from "@/shared/config/realtime";
 
 import { getActiveModels } from "@/server/core/ai/ai-constants";
+import { sanitizeUiMessageTextParts } from "@/server/core/ai/control-token-sanitizer";
 import { google } from "@/server/core/ai/google";
 import { AppError } from "@/server/core/api-error";
 import { appLogger } from "@/server/core/app-logger";
@@ -68,6 +69,7 @@ async function handler(req: Request) {
   const { currentRepo, currentRepoId, sessionId } = parsedBody.data;
   // The transport serialises UI messages; the array shape is checked, the element shape is the SDK's.
   const messages = parsedBody.data.messages as UIMessage[];
+  const safeMessages = sanitizeUiMessageTextParts(messages);
 
   const activeModels = await getActiveModels();
   const agentModelId = activeModels.AGENT[0];
@@ -143,7 +145,7 @@ async function handler(req: Request) {
   }
 
   if (sessionId != null) {
-    const lastUserMessage = messages.at(-1);
+    const lastUserMessage = safeMessages.at(-1);
 
     if (lastUserMessage?.role === "user") {
       const processedParts = await processMessageParts(
@@ -194,7 +196,7 @@ async function handler(req: Request) {
     }
   }
 
-  const modelMessages = await convertToModelMessages(messages);
+  const modelMessages = await convertToModelMessages(safeMessages);
   const isDashboard = resolvedRepoId == null;
 
   const dynamicSystemPrompt = isDashboard
@@ -337,7 +339,7 @@ async function handler(req: Request) {
         }
       }
     },
-    originalMessages: messages,
+    originalMessages: safeMessages,
     stream: result.stream,
   });
 
