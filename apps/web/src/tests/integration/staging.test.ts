@@ -68,16 +68,23 @@ describe("stagingService stageFile", () => {
   });
 
   it("stores a staged file and reads it back", async () => {
-    const { user, workspace } = await createTestUser("StageOne");
+    const { user, workspace, db } = await createTestUser("StageOne");
     const repo = await createRepoFixture(user.id, workspace.id, "stage-one");
 
     await expect(
-      stagingService.stageFile(user.id, repo.id, "src/a.ts", "export const a = 1;\n"),
+      stagingService.stageFile(
+        db,
+        workspace.id,
+        user.id,
+        repo.id,
+        "src/a.ts",
+        "export const a = 1;\n",
+      ),
     ).resolves.toEqual({ stagedCount: 1, success: true });
 
-    await expect(stagingService.getStagedFiles(user.id, repo.id)).resolves.toEqual([
-      { content: "export const a = 1;\n", filePath: "src/a.ts" },
-    ]);
+    await expect(
+      stagingService.getStagedFiles(db, workspace.id, user.id, repo.id),
+    ).resolves.toEqual([{ content: "export const a = 1;\n", filePath: "src/a.ts" }]);
 
     // getStagedFiles is a read; only the mutation before it publishes.
     expect(mocks.publish).toHaveBeenCalledTimes(1);
@@ -85,16 +92,18 @@ describe("stagingService stageFile", () => {
   });
 
   it("keeps the first file when a second one is staged", async () => {
-    const { user, workspace } = await createTestUser("StageTwo");
+    const { user, workspace, db } = await createTestUser("StageTwo");
     const repo = await createRepoFixture(user.id, workspace.id, "stage-two");
 
-    await stagingService.stageFile(user.id, repo.id, "src/a.ts", "a");
-    await expect(stagingService.stageFile(user.id, repo.id, "src/b.ts", "b")).resolves.toEqual({
+    await stagingService.stageFile(db, workspace.id, user.id, repo.id, "src/a.ts", "a");
+    await expect(
+      stagingService.stageFile(db, workspace.id, user.id, repo.id, "src/b.ts", "b"),
+    ).resolves.toEqual({
       stagedCount: 2,
       success: true,
     });
 
-    expect(sorted(await stagingService.getStagedFiles(user.id, repo.id))).toEqual(
+    expect(sorted(await stagingService.getStagedFiles(db, workspace.id, user.id, repo.id))).toEqual(
       sorted([
         { content: "a", filePath: "src/a.ts" },
         { content: "b", filePath: "src/b.ts" },
@@ -105,39 +114,80 @@ describe("stagingService stageFile", () => {
   });
 
   it("unstages only the requested path", async () => {
-    const { user, workspace } = await createTestUser("StageUnstage");
+    const { user, workspace, db } = await createTestUser("StageUnstage");
     const repo = await createRepoFixture(user.id, workspace.id, "stage-unstage");
 
-    await stagingService.stageFile(user.id, repo.id, "src/a.ts", "a");
-    await stagingService.stageFile(user.id, repo.id, "src/b.ts", "b");
+    await stagingService.stageFile(db, workspace.id, user.id, repo.id, "src/a.ts", "a");
+    await stagingService.stageFile(db, workspace.id, user.id, repo.id, "src/b.ts", "b");
 
-    await expect(stagingService.unstageFile(user.id, repo.id, "src/a.ts")).resolves.toEqual({
+    await expect(
+      stagingService.unstageFile(db, workspace.id, user.id, repo.id, "src/a.ts"),
+    ).resolves.toEqual({
       stagedCount: 1,
       success: true,
     });
 
-    await expect(stagingService.getStagedFiles(user.id, repo.id)).resolves.toEqual([
-      { content: "b", filePath: "src/b.ts" },
-    ]);
+    await expect(
+      stagingService.getStagedFiles(db, workspace.id, user.id, repo.id),
+    ).resolves.toEqual([{ content: "b", filePath: "src/b.ts" }]);
 
     expect(mocks.publish).toHaveBeenCalledTimes(3);
     expect(mocks.publish).toHaveBeenCalledWith(user.id, STAGED_EVENT, {});
   });
 
   it("clears every staged file", async () => {
-    const { user, workspace } = await createTestUser("StageClear");
+    const { user, workspace, db } = await createTestUser("StageClear");
     const repo = await createRepoFixture(user.id, workspace.id, "stage-clear");
 
-    await stagingService.stageFile(user.id, repo.id, "src/a.ts", "a");
-    await stagingService.stageFile(user.id, repo.id, "src/b.ts", "b");
+    await stagingService.stageFile(db, workspace.id, user.id, repo.id, "src/a.ts", "a");
+    await stagingService.stageFile(db, workspace.id, user.id, repo.id, "src/b.ts", "b");
 
-    await expect(stagingService.clearStaging(user.id, repo.id)).resolves.toEqual({ success: true });
+    await expect(stagingService.clearStaging(db, workspace.id, user.id, repo.id)).resolves.toEqual({
+      success: true,
+    });
 
-    await expect(stagingService.getStagedFiles(user.id, repo.id)).resolves.toEqual([]);
+    await expect(
+      stagingService.getStagedFiles(db, workspace.id, user.id, repo.id),
+    ).resolves.toEqual([]);
     // Clearing deletes the key rather than emptying the hash.
     await expect(redisClient.ttl(REDIS_CONFIG.keys.prStaging(user.id, repo.id))).resolves.toBe(-2);
 
     expect(mocks.publish).toHaveBeenCalledTimes(3);
+  });
+
+  it("rejects a repo that belongs to another workspace before touching the cache", async () => {
+    // breaks when: assertRepoAccess leaves the staging entry points, and a foreign repo id reaches
+    // the caller's own staging hash.
+    const owner = await createTestUser("StageOwner");
+    const outsider = await createTestUser("StageAlien");
+    const repo = await createRepoFixture(outsider.user.id, outsider.workspace.id, "stage-alien");
+
+    await expect(
+      stagingService.stageFile(
+        owner.db,
+        owner.workspace.id,
+        owner.user.id,
+        repo.id,
+        "src/a.ts",
+        "a",
+      ),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+
+    await expect(
+      stagingService.getStagedFiles(owner.db, owner.workspace.id, owner.user.id, repo.id),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+
+    expect(
+      sorted(
+        await stagingService.getStagedFiles(
+          outsider.db,
+          outsider.workspace.id,
+          outsider.user.id,
+          repo.id,
+        ),
+      ),
+    ).toEqual([]);
+    expect(mocks.publish).not.toHaveBeenCalled();
   });
 });
 
@@ -148,7 +198,7 @@ describe("stagingService stageGeneratedFix", () => {
   });
 
   it("stages every fixed file from the cached result with a ttl", async () => {
-    const { user, workspace } = await createTestUser("StageFix");
+    const { user, workspace, db } = await createTestUser("StageFix");
     const repo = await createRepoFixture(user.id, workspace.id, "stage-fix");
     const fix = await createFix(repo.id, "Cached");
     await redisClient.set(REDIS_CONFIG.keys.fixResult(fix.id), { fixedFiles: FIXED_FILES });
@@ -165,7 +215,7 @@ describe("stagingService stageGeneratedFix", () => {
       ),
     ).resolves.toEqual({ stagedCount: 2, stagedFilesAdded: 2, success: true });
 
-    expect(sorted(await stagingService.getStagedFiles(user.id, repo.id))).toEqual(
+    expect(sorted(await stagingService.getStagedFiles(db, workspace.id, user.id, repo.id))).toEqual(
       sorted(STAGED_FIXED_FILES),
     );
 
@@ -178,7 +228,7 @@ describe("stagingService stageGeneratedFix", () => {
   });
 
   it("rejects an unknown fix id without writing anything", async () => {
-    const { user, workspace } = await createTestUser("StageMissing");
+    const { user, workspace, db } = await createTestUser("StageMissing");
     const repo = await createRepoFixture(user.id, workspace.id, "stage-missing");
 
     await expect(
@@ -191,12 +241,14 @@ describe("stagingService stageGeneratedFix", () => {
       ),
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
 
-    await expect(stagingService.getStagedFiles(user.id, repo.id)).resolves.toEqual([]);
+    await expect(
+      stagingService.getStagedFiles(db, workspace.id, user.id, repo.id),
+    ).resolves.toEqual([]);
     expect(mocks.publish).not.toHaveBeenCalled();
   });
 
   it("rejects a fix that belongs to another repository in the same workspace", async () => {
-    const { user, workspace } = await createTestUser("StageMismatch");
+    const { user, workspace, db } = await createTestUser("StageMismatch");
     const target = await createRepoFixture(user.id, workspace.id, "stage-target");
     const other = await createRepoFixture(user.id, workspace.id, "stage-other");
     const fix = await createFix(other.id, "Mismatch");
@@ -212,8 +264,12 @@ describe("stagingService stageGeneratedFix", () => {
       ),
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
 
-    await expect(stagingService.getStagedFiles(user.id, target.id)).resolves.toEqual([]);
-    await expect(stagingService.getStagedFiles(user.id, other.id)).resolves.toEqual([]);
+    await expect(
+      stagingService.getStagedFiles(db, workspace.id, user.id, target.id),
+    ).resolves.toEqual([]);
+    await expect(
+      stagingService.getStagedFiles(db, workspace.id, user.id, other.id),
+    ).resolves.toEqual([]);
     expect(mocks.publish).not.toHaveBeenCalled();
   });
 
@@ -244,15 +300,22 @@ describe("stagingService stageGeneratedFix", () => {
       ),
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
 
-    await expect(stagingService.getStagedFiles(owner.user.id, repo.id)).resolves.toEqual([]);
-    await expect(stagingService.getStagedFiles(outsider.user.id, foreignRepo.id)).resolves.toEqual(
-      [],
-    );
+    await expect(
+      stagingService.getStagedFiles(owner.db, owner.workspace.id, owner.user.id, repo.id),
+    ).resolves.toEqual([]);
+    await expect(
+      stagingService.getStagedFiles(
+        outsider.db,
+        outsider.workspace.id,
+        outsider.user.id,
+        foreignRepo.id,
+      ),
+    ).resolves.toEqual([]);
     expect(mocks.publish).not.toHaveBeenCalled();
   });
 
   it("rejects when the cached result is missing", async () => {
-    const { user, workspace } = await createTestUser("StageNoCache");
+    const { user, workspace, db } = await createTestUser("StageNoCache");
     const repo = await createRepoFixture(user.id, workspace.id, "stage-no-cache");
     const fix = await createFix(repo.id, "NoCache");
 
@@ -266,12 +329,14 @@ describe("stagingService stageGeneratedFix", () => {
       ),
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
 
-    await expect(stagingService.getStagedFiles(user.id, repo.id)).resolves.toEqual([]);
+    await expect(
+      stagingService.getStagedFiles(db, workspace.id, user.id, repo.id),
+    ).resolves.toEqual([]);
     expect(mocks.publish).not.toHaveBeenCalled();
   });
 
   it("rejects when the cached result is malformed", async () => {
-    const { user, workspace } = await createTestUser("StageBadCache");
+    const { user, workspace, db } = await createTestUser("StageBadCache");
     const repo = await createRepoFixture(user.id, workspace.id, "stage-bad-cache");
     const fix = await createFix(repo.id, "BadCache");
     await redisClient.set(REDIS_CONFIG.keys.fixResult(fix.id), { fixedFiles: [] });
@@ -286,7 +351,9 @@ describe("stagingService stageGeneratedFix", () => {
       ),
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
 
-    await expect(stagingService.getStagedFiles(user.id, repo.id)).resolves.toEqual([]);
+    await expect(
+      stagingService.getStagedFiles(db, workspace.id, user.id, repo.id),
+    ).resolves.toEqual([]);
     expect(mocks.publish).not.toHaveBeenCalled();
   });
 });
