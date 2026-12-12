@@ -27,7 +27,10 @@ vi.mock("@/core/repo", () => ({
   resolveRepository,
 }));
 
-const docsService = vi.hoisted(() => ({ getDocumentContent: vi.fn() }));
+const docsService = vi.hoisted(() => ({
+  documentFile: vi.fn(),
+  getDocumentContent: vi.fn(),
+}));
 
 vi.mock("./docs.service", () => ({ docsService }));
 
@@ -86,5 +89,34 @@ describe("docs view document types", () => {
     expect(process.exitCode).toBe(1);
     expect(docsService.getDocumentContent).not.toHaveBeenCalled();
     expect(prompts.select).not.toHaveBeenCalled();
+  });
+});
+
+describe("docs generate file documentation", () => {
+  it("reports a skipped file with the server reason instead of claiming success", async () => {
+    docsService.documentFile.mockResolvedValue({
+      jobId: null,
+      reason: "The file looks generated, so documenting it adds noise.",
+      skipped: true,
+    });
+
+    await runView(["docs", "generate", "package.json", "-r", "octo/api"]);
+
+    const outro = String(prompts.outro.mock.calls.at(-1)?.[0] ?? "");
+    expect(outro).toContain("skipped");
+    expect(outro).toContain("The file looks generated");
+    expect(docsService.documentFile).toHaveBeenCalledWith(
+      expect.objectContaining({ path: "package.json", repoId: "repo-1" }),
+    );
+  });
+
+  it("reports the queued job id instead of claiming the doc is ready", async () => {
+    docsService.documentFile.mockResolvedValue({ jobId: "job-9" });
+
+    await runView(["docs", "generate", "package.json", "-r", "octo/api"]);
+
+    const outro = String(prompts.outro.mock.calls.at(-1)?.[0] ?? "");
+    expect(outro).toContain("queued");
+    expect(outro).not.toContain("ready");
   });
 });

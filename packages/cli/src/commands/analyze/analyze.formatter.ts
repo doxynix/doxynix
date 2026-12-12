@@ -7,6 +7,7 @@ import { createTable } from "@/ui/table";
 import type {
   AnalysisItem,
   DetailedMetrics,
+  QuickFileAuditResult,
   RepoConfig,
   StructureMap,
   WorkspaceSearchResult,
@@ -218,7 +219,24 @@ export function renderSearchResultsTable(results: WorkspaceSearchResult): string
   return table.toString();
 }
 
-export function renderAuditResult(result: { jobId: string }, target: string, repo: string): string {
+export function renderAuditResult(
+  result: QuickFileAuditResult,
+  target: string,
+  repo: string,
+): string {
+  if (result.jobId == null) {
+    const skipped = [
+      `File: ${brand.highlight(target)}`,
+      `Repository: ${pc.cyan(repo)}`,
+      "",
+      brand.warning(result.reason),
+      "",
+      brand.muted("Nothing was added to the analysis queue."),
+    ].join("\n");
+
+    return renderBlock(brand.logo("Single-File Audit Skipped"), skipped);
+  }
+
   const table = createTable(["Property", "Value"]);
   table.push(
     ["File", brand.highlight(target)],

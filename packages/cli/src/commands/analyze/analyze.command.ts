@@ -279,15 +279,24 @@ export function registerAnalyzeCommand(program: Command) {
         }
 
         const rendered = renderAuditResult(result, filePath, repoContext.target);
+        const isSkipped = result.jobId == null;
 
         if (options.output) {
           writeLocalFile(options.output, rendered);
-          p.outro(brand.success(`Audit payload written to ${brand.highlight(options.output)}`));
+          p.outro(
+            isSkipped
+              ? brand.warning(`Skip details written to ${brand.highlight(options.output)}`)
+              : brand.success(`Audit payload written to ${brand.highlight(options.output)}`),
+          );
           return;
         }
 
         output.write(rendered);
-        p.outro(brand.success("File audit finished!"));
+        p.outro(
+          isSkipped
+            ? brand.warning("Audit skipped — nothing was queued.")
+            : brand.success("File audit finished!"),
+        );
       },
     );
 

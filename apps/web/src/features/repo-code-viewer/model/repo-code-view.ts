@@ -8,6 +8,11 @@ type AuditPanelInput = {
 
 export const isBusy = (pending: PendingAction) => pending !== null;
 
+export type FileActionOutcome = { jobId: null; reason: string } | { jobId: string };
+
+export const getFileActionSkipReason = (result: FileActionOutcome): null | string =>
+  result.jobId == null ? result.reason : null;
+
 export const shouldShowAuditPanel = ({
   isAuditDismissed,
   isAuditLoaded,

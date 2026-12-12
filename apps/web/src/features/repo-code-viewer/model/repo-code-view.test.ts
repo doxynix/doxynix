@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isBusy, shouldShowAuditPanel } from "./repo-code-view";
+import { getFileActionSkipReason, isBusy, shouldShowAuditPanel } from "./repo-code-view";
 
 describe("shouldShowAuditPanel", () => {
   it("opens while an audit is pending", () => {
@@ -33,5 +33,14 @@ describe("isBusy", () => {
     expect(isBusy(null)).toBe(false);
     expect(isBusy("audit")).toBe(true);
     expect(isBusy("document")).toBe(true);
+  });
+});
+
+describe("getFileActionSkipReason", () => {
+  it("returns the server reason only when no job was queued", () => {
+    expect(getFileActionSkipReason({ jobId: null, reason: "The file looks generated." })).toBe(
+      "The file looks generated.",
+    );
+    expect(getFileActionSkipReason({ jobId: "job-1" })).toBeNull();
   });
 });
