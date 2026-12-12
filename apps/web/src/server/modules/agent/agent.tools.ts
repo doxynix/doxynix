@@ -1,10 +1,12 @@
 import { DocTypeSchema } from "@doxynix/shared";
 import type { inferRouterInputs } from "@trpc/server";
-import { tool } from "ai";
+import { type Tool, tool } from "ai";
 import * as z from "zod";
 
 import { api } from "@/server/core/trpc/server";
 import type { AppRouter } from "@/server/modules";
+
+import type { ToolBudget } from "./tool-budget";
 
 type CreateFixFindings = inferRouterInputs<AppRouter>["analysis"]["createFix"]["findings"];
 
@@ -53,7 +55,7 @@ export const APPROVAL_TOOLS = [
   "triggerRepositoryAnalysis",
 ] as const;
 
-export const getAgentTools = (currentRepoId?: string) => ({
+const buildAgentTools = (currentRepoId?: string) => ({
   applyFix: tool({
     description: "Apply a generated code correction (creates a Pull Request on GitHub).",
     execute: async ({ branch, fixedFiles, fixId, repoId, title }) => {
@@ -618,3 +620,38 @@ export const getAgentTools = (currentRepoId?: string) => ({
     }),
   }),
 });
+
+// Over-budget calls answer the model with a string instead of throwing: a thrown tool error would
+// abort the whole stream, while a plain result lets the turn finish with the evidence it has.
+function guardTool(name: string, agentTool: Tool, budget: ToolBudget): Tool {
+  const innerExecute = agentTool.execute;
+
+  if (innerExecute == null) {
+    return agentTool;
+  }
+
+  return {
+    ...agentTool,
+    execute: (input: never, options: never) => {
+      const decision = budget.tryConsume(name);
+
+      return decision.allowed ? innerExecute(input, options) : decision.reason;
+    },
+  } as Tool;
+}
+
+export const getAgentTools = (
+  currentRepoId?: string,
+  options?: { budget?: ToolBudget },
+): ReturnType<typeof buildAgentTools> => {
+  const registry = buildAgentTools(currentRepoId);
+  const budget = options?.budget;
+
+  if (budget == null) {
+    return registry;
+  }
+
+  return Object.fromEntries(
+    Object.entries(registry).map(([name, agentTool]) => [name, guardTool(name, agentTool, budget)]),
+  ) as ReturnType<typeof buildAgentTools>;
+};

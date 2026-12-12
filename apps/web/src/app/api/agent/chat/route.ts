@@ -38,7 +38,7 @@ import {
 } from "@/server/modules/agent/agent.prompts";
 import { APPROVAL_TOOLS, getAgentTools } from "@/server/modules/agent/agent.tools";
 import { processMessageParts } from "@/server/modules/agent/agent-storage";
-import { countToolCalls, hasExceededToolBudget } from "@/server/modules/agent/tool-budget";
+import { ToolBudget } from "@/server/modules/agent/tool-budget";
 import { requestContext } from "@/server/utils/request-context";
 import { withApiHandler } from "@/server/utils/with-api-handler";
 
@@ -256,6 +256,8 @@ async function handler(req: Request) {
     });
   });
 
+  const toolBudget = new ToolBudget();
+
   const result = streamText({
     abortSignal: req.signal,
     experimental_toolApprovalSecret: TOOL_APPROVAL_SECRET,
@@ -299,14 +301,13 @@ async function handler(req: Request) {
         appLogger.error({ error, msg: "agent.usage_release_failed" });
       });
     },
-    prepareStep: ({ steps }) =>
-      hasExceededToolBudget(countToolCalls(steps)) ? { activeTools: [] } : {},
+    prepareStep: () => (toolBudget.hasExhausted() ? { activeTools: [] } : {}),
     stopWhen: isStepCount(10),
     timeout: { chunkMs: 20_000, stepMs: 55_000, toolMs: 40_000 },
     toolApproval: Object.fromEntries(
       APPROVAL_TOOLS.map((name) => [name, "user-approval"] as const),
     ) as Record<(typeof APPROVAL_TOOLS)[number], "user-approval">,
-    tools: getAgentTools(resolvedRepoId),
+    tools: getAgentTools(resolvedRepoId, { budget: toolBudget }),
   });
 
   const uiMessageStream = toUIMessageStream({

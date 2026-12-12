@@ -3,12 +3,10 @@ import { Prisma } from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as ControlTokenSanitizer from "@/server/core/ai/control-token-sanitizer";
-import { MAX_TOOL_CALLS } from "@/server/modules/agent/tool-budget";
+import { MAX_TOOL_CALLS, ToolBudget } from "@/server/modules/agent/tool-budget";
 import { buildRequestStore, requestContext } from "@/server/utils/request-context";
 
-type PrepareStep = (options: { steps: Array<{ toolCalls: unknown[] }> }) => {
-  activeTools?: unknown[];
-};
+type PrepareStep = () => { activeTools?: unknown[] };
 
 type StreamTextOptions = {
   abortSignal: AbortSignal;
@@ -167,6 +165,16 @@ function streamOptions(): StreamTextOptions {
   }
 
   return options;
+}
+
+function budgetPassedToTools(): ToolBudget {
+  const options = mocks.getAgentTools.mock.calls.at(-1)?.[1] as { budget?: ToolBudget } | undefined;
+
+  if (options?.budget == null) {
+    throw new Error("getAgentTools was not called with a budget");
+  }
+
+  return options.budget;
 }
 
 async function errorBody(response: Response) {
@@ -353,7 +361,7 @@ describe("POST /api/agent/chat request wiring", () => {
     expect(options.instructions).toContain("Active Repository ID");
     expect(options.instructions).not.toContain("GLOBAL DASHBOARD");
     expect(mocks.isStepCount).toHaveBeenCalledWith(10);
-    expect(mocks.getAgentTools).toHaveBeenCalledWith(REPO_ID);
+    expect(mocks.getAgentTools).toHaveBeenCalledWith(REPO_ID, { budget: expect.any(ToolBudget) });
     // High-risk tools require an explicit user approval before they run.
     expect(options.toolApproval).toEqual({
       applyFix: "user-approval",
@@ -365,18 +373,34 @@ describe("POST /api/agent/chat request wiring", () => {
     expect(options.prepareStep).toBeTypeOf("function");
   });
 
-  // breaks when: prepareStep stops enforcing the budget, so one turn can chain tools up to the
-  // 10-step stop condition (each of those calls spends workspace tokens and external API quota).
-  it("disables every tool once the run has spent its per-run tool-call budget", async () => {
+  // Secondary stop only: the execution-time guard inside getAgentTools denies the over-budget call
+  // itself; prepareStep just stops offering tools on the next step once the request budget is gone.
+  it("disables every remaining tool once the request budget is exhausted", async () => {
     await runChat();
     const { prepareStep } = streamOptions();
-    const stepWith = (calls: number) => ({ toolCalls: Array.from({ length: calls }, () => ({})) });
+    const budget = budgetPassedToTools();
 
-    expect(prepareStep({ steps: [] })).toEqual({});
-    expect(prepareStep({ steps: [stepWith(MAX_TOOL_CALLS - 1)] })).toEqual({});
-    expect(prepareStep({ steps: [stepWith(MAX_TOOL_CALLS - 2), stepWith(1)] })).toEqual({});
-    expect(prepareStep({ steps: [stepWith(MAX_TOOL_CALLS)] })).toEqual({ activeTools: [] });
-    expect(prepareStep({ steps: [stepWith(MAX_TOOL_CALLS + 1)] })).toEqual({ activeTools: [] });
+    expect(prepareStep()).toEqual({});
+
+    budget.tryConsume("getFileContent");
+    expect(prepareStep()).toEqual({});
+
+    for (let call = 1; call < MAX_TOOL_CALLS; call += 1) {
+      budget.tryConsume("getFileContent");
+    }
+
+    expect(prepareStep()).toEqual({ activeTools: [] });
+  });
+
+  it("gives each request its own tool budget", async () => {
+    // breaks when: the budget is created at module scope, so one turn's spent calls trip the next.
+    await runChat();
+    const first = budgetPassedToTools();
+
+    await runChat();
+
+    expect(budgetPassedToTools()).not.toBe(first);
+    expect(first.hasExhausted()).toBe(false);
   });
 
   it("strips model control tokens from the history before converting and persisting it", async () => {
@@ -412,7 +436,7 @@ describe("POST /api/agent/chat request wiring", () => {
 
     expect(options.instructions).toContain("GLOBAL DASHBOARD");
     expect(options.instructions).not.toContain("Active Repository ID");
-    expect(mocks.getAgentTools).toHaveBeenCalledWith(undefined);
+    expect(mocks.getAgentTools).toHaveBeenCalledWith(undefined, { budget: expect.any(ToolBudget) });
     expect(mocks.repoFindUnique).not.toHaveBeenCalled();
     expect(mocks.repoFindFirst).not.toHaveBeenCalled();
   });
@@ -426,7 +450,7 @@ describe("POST /api/agent/chat request wiring", () => {
       select: { id: true },
       where: { id: REPO_ID, workspaceId: "ws-1" },
     });
-    expect(mocks.getAgentTools).toHaveBeenCalledWith(REPO_ID);
+    expect(mocks.getAgentTools).toHaveBeenCalledWith(REPO_ID, { budget: expect.any(ToolBudget) });
   });
 
   it("ignores an explicit currentRepoId owned by another workspace", async () => {
@@ -434,7 +458,7 @@ describe("POST /api/agent/chat request wiring", () => {
 
     await runChat({ currentRepoId: REPO_ID, messages, sessionId: SESSION_ID });
 
-    expect(mocks.getAgentTools).toHaveBeenCalledWith(undefined);
+    expect(mocks.getAgentTools).toHaveBeenCalledWith(undefined, { budget: expect.any(ToolBudget) });
     expect(streamOptions().instructions).toContain("GLOBAL DASHBOARD");
   });
 
@@ -451,7 +475,7 @@ describe("POST /api/agent/chat request wiring", () => {
       select: { id: true },
       where: { name: "doxynix", owner: "acme", workspaceId: "ws-1" },
     });
-    expect(mocks.getAgentTools).toHaveBeenCalledWith(REPO_ID);
+    expect(mocks.getAgentTools).toHaveBeenCalledWith(REPO_ID, { budget: expect.any(ToolBudget) });
     expect(streamOptions().instructions).toContain(REPO_ID);
   });
 
@@ -464,7 +488,7 @@ describe("POST /api/agent/chat request wiring", () => {
       sessionId: SESSION_ID,
     });
 
-    expect(mocks.getAgentTools).toHaveBeenCalledWith(undefined);
+    expect(mocks.getAgentTools).toHaveBeenCalledWith(undefined, { budget: expect.any(ToolBudget) });
     expect(streamOptions().instructions).toContain("GLOBAL DASHBOARD");
   });
 
@@ -472,7 +496,7 @@ describe("POST /api/agent/chat request wiring", () => {
     await runChat({ currentRepo: { owner: "acme" }, messages, sessionId: SESSION_ID });
 
     expect(mocks.repoFindFirst).not.toHaveBeenCalled();
-    expect(mocks.getAgentTools).toHaveBeenCalledWith(undefined);
+    expect(mocks.getAgentTools).toHaveBeenCalledWith(undefined, { budget: expect.any(ToolBudget) });
   });
 
   it("pins the request store to the resolved workspace before the model runs", async () => {

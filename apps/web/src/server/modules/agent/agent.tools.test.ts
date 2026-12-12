@@ -1,6 +1,6 @@
 import type { Mock } from "vitest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type * as z from "zod";
+import * as z from "zod";
 
 const { apiMock } = vi.hoisted(() => ({
   apiMock: vi.fn(),
@@ -9,6 +9,7 @@ const { apiMock } = vi.hoisted(() => ({
 vi.mock("@/server/core/trpc/server", () => ({ api: apiMock }));
 
 import { APPROVAL_TOOLS, getAgentTools, MUTATION_TOOLS } from "./agent.tools";
+import { MAX_SEARCH_CALLS, MAX_TOOL_CALLS, TOOL_BUDGET_EXCEEDED, ToolBudget } from "./tool-budget";
 
 const KEY_ID = "0195a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b";
 const FIX_ID = "0195a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5c";
@@ -59,12 +60,16 @@ type Spy = Mock<(...args: any[]) => any>;
 const trpcMock = createTrpcMock();
 
 type AgentTool = {
-  execute: (input: Record<string, unknown>, options: unknown) => Promise<unknown>;
+  description?: unknown;
+  execute: (input: Record<string, unknown>, options: unknown) => unknown;
   inputSchema: z.ZodType;
 };
 
-const tools = (currentRepoId?: string): Record<string, AgentTool> =>
-  getAgentTools(currentRepoId) as unknown as Record<string, AgentTool>;
+const tools = (
+  currentRepoId?: string,
+  options?: { budget?: ToolBudget },
+): Record<string, AgentTool> =>
+  getAgentTools(currentRepoId, options) as unknown as Record<string, AgentTool>;
 
 function issuesOf(schema: z.ZodType, value: unknown): string[] {
   const result = schema.safeParse(value);
@@ -622,5 +627,75 @@ describe("failure handling", () => {
     await expect(tools(REPO_ID).unstageFile!.execute({ filePath: "src/a.ts" }, {})).rejects.toThrow(
       "NOT_FOUND",
     );
+  });
+});
+
+describe("tool budget enforcement", () => {
+  // breaks when: the wrapper counts calls after awaiting, so a fan-out in one message all passes.
+  it("denies the sixth call before the inner procedure runs", async () => {
+    const registry = tools(REPO_ID, { budget: new ToolBudget() });
+
+    for (let call = 0; call < MAX_TOOL_CALLS; call += 1) {
+      await registry.getStagedFiles!.execute({}, {});
+    }
+
+    const denied = await registry.getStagedFiles!.execute({}, {});
+
+    expect(denied).toBe(TOOL_BUDGET_EXCEEDED);
+    expect(trpcMock.analysis.getStagedFiles).toHaveBeenCalledTimes(MAX_TOOL_CALLS);
+  });
+
+  it("runs only three of twenty-five parallel searches", async () => {
+    const registry = tools(REPO_ID, { budget: new ToolBudget() });
+
+    const results = await Promise.all(
+      Array.from({ length: 25 }, () =>
+        registry.searchWorkspace!.execute({ search: "fan-out" }, {}),
+      ),
+    );
+
+    expect(trpcMock.analysis.searchWorkspace).toHaveBeenCalledTimes(MAX_SEARCH_CALLS);
+    expect(results.filter((result) => result === TOOL_BUDGET_EXCEEDED)).toHaveLength(
+      25 - MAX_SEARCH_CALLS,
+    );
+  });
+
+  it("returns the budget message instead of throwing, so the stream survives", async () => {
+    const registry = tools(REPO_ID, { budget: new ToolBudget() });
+
+    for (let call = 0; call < MAX_TOOL_CALLS; call += 1) {
+      await registry.getStagedFiles!.execute({}, {});
+    }
+
+    trpcMock.analysis.getStagedFiles.mockRejectedValueOnce(new Error("inner exploded"));
+
+    expect(registry.getStagedFiles!.execute({}, {})).toBe(TOOL_BUDGET_EXCEEDED);
+    expect(trpcMock.analysis.getStagedFiles).toHaveBeenCalledTimes(MAX_TOOL_CALLS);
+    // The queued rejection must not leak into the next test, since clearAllMocks keeps once
+    // implementations.
+    trpcMock.analysis.getStagedFiles.mockReset();
+  });
+
+  it("preserves the description and input schema of every wrapped tool", () => {
+    const plain = tools(REPO_ID);
+    const guarded = tools(REPO_ID, { budget: new ToolBudget() });
+
+    for (const name of Object.keys(plain)) {
+      expect(guarded[name]!.description).toBe(plain[name]!.description);
+      expect(z.toJSONSchema(guarded[name]!.inputSchema)).toEqual(
+        z.toJSONSchema(plain[name]!.inputSchema),
+      );
+    }
+  });
+
+  it("leaves MCP callers without a budget uncapped", async () => {
+    // breaks when: a default budget is attached inside getAgentTools, capping MCP too.
+    const registry = tools(REPO_ID);
+
+    for (let call = 0; call < MAX_TOOL_CALLS + 1; call += 1) {
+      await registry.getStagedFiles!.execute({}, {});
+    }
+
+    expect(trpcMock.analysis.getStagedFiles).toHaveBeenCalledTimes(MAX_TOOL_CALLS + 1);
   });
 });
