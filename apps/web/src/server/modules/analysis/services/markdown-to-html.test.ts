@@ -252,6 +252,21 @@ describe("markdown-to-html", () => {
     expect(html).not.toContain("evil.example");
   });
 
+  // breaks when: embedded control characters pass img src validation.
+  it("rejects embedded control characters in image sources", async () => {
+    const html = await markdownToHtml({
+      content: [
+        '<img src="/\t/evil.example/x.png">',
+        '<img src="/&#9;/evil.example/x.png">',
+        '<img src="/\n/evil.example/x.png">',
+        '<img src="/\r/evil.example/x.png">',
+        '<img src="/&#10;/evil.example/x.png">',
+      ].join("\n\n"),
+    });
+
+    expect(html).not.toContain("evil.example");
+  });
+
   // breaks when: the allowlist stops rejecting non-allowlisted URL schemes.
   it("rejects unsafe image URL schemes", async () => {
     const html = await markdownToHtml({
