@@ -3,18 +3,26 @@
 const MODEL_CONTROL_TOKEN = /<\|(?:call|channel|response|think)(?:\|[a-z]+)?\|?>(?:thought\b)?/giu;
 
 // Client parts are nested JSON; bound the walk so a hostile payload cannot recursion-bomb the route.
-// 16 leaves room for real tool payloads (about six levels) while staying bounded.
+// Containers past the bound are neutralized instead of forwarded unsanitized.
 const MAX_SANITIZE_DEPTH = 16;
+// A payload can also be wide rather than deep; once this cap is hit, deeper values are neutralized.
+const MAX_SANITIZE_NODES = 50_000;
 // The strip loop is quadratic on crafted splice chains, so routes reject a message whose prompt text
 // is over this size before sanitizing it instead of paying that cost.
 const MAX_PROMPT_TEXT_CHARS = 16_000;
-// One message can upload every attachment concurrently, so bound the count and the aggregate payload;
-// the char cap matches the 10 MB per-file limit in `agent-storage.ts`.
+// A request can carry 200 messages, so the per-message cap alone still allows a large aggregate.
+const MAX_TOTAL_PROMPT_TEXT_CHARS = 200_000;
+// One message can upload every attachment concurrently, so bound the count and the aggregate payload.
+// The char cap mirrors the 10 MB decoded limit in `agent-storage.ts` plus room for a data-URL prefix.
 const MAX_ATTACHMENT_PARTS = 5;
-const MAX_ATTACHMENT_CHARS = 10 * 1024 * 1024;
+export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+const MAX_ATTACHMENT_BASE64_CHARS = Math.ceil((MAX_ATTACHMENT_BYTES * 4) / 3);
+const MAX_ATTACHMENT_PREFIX_CHARS = 256;
+export const MAX_ATTACHMENT_DATA_URL_CHARS =
+  MAX_ATTACHMENT_BASE64_CHARS + MAX_ATTACHMENT_PREFIX_CHARS;
 
-// Attachments carry data URLs up to 10 MB (`agent-storage.ts`). They are forwarded untouched rather
-// than read as instructions, so neither the prompt-text walk nor the strip loop opens a payload.
+// Attachments carry data URLs up to 10 MB (`agent-storage.ts`). Only a top-level part with this type
+// is exempt from the walk; a nested object that merely claims the type is walked like any other.
 function isFilePart(value: unknown): value is object {
   if (value == null || typeof value !== "object") {
     return false;
@@ -28,16 +36,16 @@ function promptTextChars(value: unknown, depth: number): number {
     return value.length;
   }
 
-  if (depth >= MAX_SANITIZE_DEPTH || value == null || typeof value !== "object") {
+  if (value == null || typeof value !== "object") {
+    return 0;
+  }
+
+  if (depth >= MAX_SANITIZE_DEPTH) {
     return 0;
   }
 
   if (Array.isArray(value)) {
     return value.reduce((total: number, entry) => total + promptTextChars(entry, depth + 1), 0);
-  }
-
-  if (isFilePart(value)) {
-    return 0;
   }
 
   const prototype: unknown = Object.getPrototypeOf(value);
@@ -52,20 +60,68 @@ function promptTextChars(value: unknown, depth: number): number {
   );
 }
 
-export function isUiMessageOverBudget(message: unknown): boolean {
-  const candidate: unknown = message;
-
-  if (candidate == null || typeof candidate !== "object") {
-    return false;
+function promptPartsChars(message: unknown): number {
+  if (message == null || typeof message !== "object") {
+    return 0;
   }
 
-  const { parts } = candidate as UiMessageLike;
+  const { parts } = message as UiMessageLike;
 
   if (!Array.isArray(parts)) {
+    return 0;
+  }
+
+  let total = 0;
+
+  for (const part of parts) {
+    if (isFilePart(part)) {
+      continue;
+    }
+
+    total += promptTextChars(part, 0);
+  }
+
+  return total;
+}
+
+export function isUiMessageOverBudget(message: unknown): boolean {
+  return promptPartsChars(message) > MAX_PROMPT_TEXT_CHARS;
+}
+
+export function isUiMessageHistoryOverBudget(messages: unknown): boolean {
+  if (!Array.isArray(messages)) {
     return false;
   }
 
-  return promptTextChars(parts, 0) > MAX_PROMPT_TEXT_CHARS;
+  let total = 0;
+
+  for (const message of messages) {
+    total += promptPartsChars(message);
+
+    if (total > MAX_TOTAL_PROMPT_TEXT_CHARS) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value != null && typeof value === "object" && !Array.isArray(value);
+}
+
+export function isUiMessageHistoryWellFormed(messages: unknown): boolean {
+  if (!Array.isArray(messages)) {
+    return false;
+  }
+
+  return messages.every((message) => {
+    if (!isRecord(message) || typeof message.role !== "string" || !Array.isArray(message.parts)) {
+      return false;
+    }
+
+    return message.parts.every((part) => isRecord(part) && typeof part.type === "string");
+  });
 }
 
 function attachmentChars(part: object): number {
@@ -100,7 +156,7 @@ export function isUiMessageOverAttachmentBudget(message: unknown): boolean {
     count += 1;
     chars += attachmentChars(part);
 
-    if (count > MAX_ATTACHMENT_PARTS || chars > MAX_ATTACHMENT_CHARS) {
+    if (count > MAX_ATTACHMENT_PARTS || chars > MAX_ATTACHMENT_DATA_URL_CHARS) {
       return true;
     }
   }
@@ -130,35 +186,47 @@ type UiMessageLike = {
   parts?: unknown;
 };
 
-function sanitizeValue(value: unknown, depth: number): unknown {
+type SanitizeState = {
+  nodes: number;
+};
+
+function sanitizeValue(value: unknown, depth: number, state: SanitizeState): unknown {
+  state.nodes += 1;
+
+  if (state.nodes > MAX_SANITIZE_NODES) {
+    return null;
+  }
+
   if (typeof value === "string") {
     return stripModelControlTokens(value);
   }
 
-  if (depth >= MAX_SANITIZE_DEPTH || value == null || typeof value !== "object") {
+  if (value == null || typeof value !== "object") {
     return value;
+  }
+
+  if (depth >= MAX_SANITIZE_DEPTH) {
+    return null;
   }
 
   if (Array.isArray(value)) {
-    return value.map((entry) => sanitizeValue(entry, depth + 1));
-  }
-
-  if (isFilePart(value)) {
-    return value;
+    return value.map((entry) => sanitizeValue(entry, depth + 1, state));
   }
 
   const prototype: unknown = Object.getPrototypeOf(value);
 
   if (prototype !== Object.prototype && prototype !== null) {
-    return value;
+    return null;
   }
 
   return Object.fromEntries(
-    Object.entries(value).map(([key, entry]) => [key, sanitizeValue(entry, depth + 1)]),
+    Object.entries(value).map(([key, entry]) => [key, sanitizeValue(entry, depth + 1, state)]),
   );
 }
 
 export function sanitizeUiMessageTextParts<T extends UiMessageLike>(messages: T[]): T[] {
+  const state: SanitizeState = { nodes: 0 };
+
   return messages.map((message) => {
     const candidate: unknown = message;
 
@@ -176,7 +244,13 @@ export function sanitizeUiMessageTextParts<T extends UiMessageLike>(messages: T[
 
     return {
       ...message,
-      parts: safeParts.map((part) => sanitizeValue(part, 0)),
+      parts: safeParts.map((part) => {
+        if (isFilePart(part)) {
+          return part;
+        }
+
+        return sanitizeValue(part, 0, state);
+      }),
     };
   });
 }

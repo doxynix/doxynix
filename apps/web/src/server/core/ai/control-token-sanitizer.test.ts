@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  isUiMessageHistoryOverBudget,
+  isUiMessageHistoryWellFormed,
   isUiMessageOverAttachmentBudget,
   isUiMessageOverBudget,
+  MAX_ATTACHMENT_BYTES,
+  MAX_ATTACHMENT_DATA_URL_CHARS,
   sanitizeUiMessageTextParts,
   stripModelControlTokens,
 } from "./control-token-sanitizer";
@@ -154,6 +158,29 @@ describe("sanitizeUiMessageTextParts", () => {
     expect(sanitized?.parts).toEqual([{ text: "hello", type: "text" }, filePart]);
   });
 
+  it("walks a nested file-shaped object and strips its text", () => {
+    // breaks when: the `type === "file"` exemption applies at any depth and hides text in a part
+    const messages = [
+      {
+        id: "m1",
+        parts: [
+          {
+            data: { data: { text: "<|think|>" }, type: "file" },
+            type: "data-nested",
+          },
+        ],
+        role: "assistant",
+      },
+    ];
+
+    const [sanitized] = sanitizeUiMessageTextParts(messages);
+
+    expect(sanitized?.parts).toEqual([
+      { data: { data: { text: "" }, type: "file" }, type: "data-nested" },
+    ]);
+    expect(JSON.stringify(sanitized)).not.toContain("<|think|>");
+  });
+
   it("strips tokens nested six object levels deep", () => {
     // breaks when: the depth bound drops below real tool-payload nesting
     const messages = [
@@ -176,8 +203,8 @@ describe("sanitizeUiMessageTextParts", () => {
     expect(serialized).not.toContain("<|think|>");
   });
 
-  it("leaves strings beyond the depth bound untouched", () => {
-    // breaks when: the bound is raised without bound and a deep payload can exhaust the stack
+  it("neutralizes payloads beyond the depth bound instead of passing tokens through", () => {
+    // breaks when: the depth guard returns the untouched subtree instead of dropping it
     let payload: Record<string, unknown> = { value: "<|think|>deep" };
 
     for (let level = 0; level < 20; level++) {
@@ -190,7 +217,7 @@ describe("sanitizeUiMessageTextParts", () => {
 
     const [sanitized] = sanitizeUiMessageTextParts(messages);
 
-    expect(JSON.stringify(sanitized)).toContain("<|think|>deep");
+    expect(JSON.stringify(sanitized)).not.toContain("<|think|>");
   });
 });
 
@@ -230,6 +257,52 @@ describe("isUiMessageOverBudget", () => {
   });
 });
 
+describe("isUiMessageHistoryOverBudget", () => {
+  it("flags a history whose total prompt text exceeds the request budget", () => {
+    // breaks when: only per-message text is capped, so 200 messages can still stack up sanitizer work
+    const atLimit = Array.from({ length: 100 }, () => ({
+      parts: [{ text: "x".repeat(2000) }],
+    }));
+    const overLimit = Array.from({ length: 100 }, () => ({
+      parts: [{ text: "x".repeat(2001) }],
+    }));
+
+    expect(isUiMessageHistoryOverBudget(atLimit)).toBe(false);
+    expect(isUiMessageHistoryOverBudget(overLimit)).toBe(true);
+    expect(isUiMessageHistoryOverBudget(null)).toBe(false);
+  });
+
+  it("ignores top-level attachments in the aggregate prompt budget", () => {
+    // breaks when: a file data URL is summed as prompt text and a valid attachment gets a 400
+    const message = {
+      parts: [
+        {
+          type: "file",
+          url: `data:image/png;base64,${"A".repeat(14 * 1024 * 1024)}`,
+        },
+      ],
+    };
+
+    expect(isUiMessageHistoryOverBudget([message])).toBe(false);
+  });
+});
+
+describe("isUiMessageHistoryWellFormed", () => {
+  it("accepts a well-formed history", () => {
+    expect(
+      isUiMessageHistoryWellFormed([{ parts: [{ text: "hi", type: "text" }], role: "user" }]),
+    ).toBe(true);
+  });
+
+  it("rejects null messages, non-array parts and malformed parts", () => {
+    // breaks when: malformed client histories reach the SDK converter and throw a 500
+    expect(isUiMessageHistoryWellFormed([null])).toBe(false);
+    expect(isUiMessageHistoryWellFormed([{ parts: "x", role: "user" }])).toBe(false);
+    expect(isUiMessageHistoryWellFormed([{ parts: [null], role: "user" }])).toBe(false);
+    expect(isUiMessageHistoryWellFormed("nope")).toBe(false);
+  });
+});
+
 describe("isUiMessageOverAttachmentBudget", () => {
   const filePart = (url = "data:image/png;base64,AAAA") => ({ type: "file", url });
 
@@ -243,17 +316,31 @@ describe("isUiMessageOverAttachmentBudget", () => {
     ).toBe(false);
   });
 
-  it("rejects an aggregate payload over 10 MB", () => {
+  it("rejects an aggregate payload over the base64 budget", () => {
     // breaks when: only the count is capped and a message can upload oversized payloads
-    const sixMb = `data:image/png;base64,${"A".repeat(6 * 1024 * 1024)}`;
-    const fiveMb = `data:image/png;base64,${"A".repeat(5 * 1024 * 1024)}`;
+    const eightMb = `data:image/png;base64,${"A".repeat(8 * 1024 * 1024)}`;
+    const sevenMb = `data:image/png;base64,${"A".repeat(7 * 1024 * 1024)}`;
 
-    expect(isUiMessageOverAttachmentBudget({ parts: [filePart(sixMb), filePart(fiveMb)] })).toBe(
+    expect(isUiMessageOverAttachmentBudget({ parts: [filePart(eightMb), filePart(sevenMb)] })).toBe(
       true,
     );
-    expect(isUiMessageOverAttachmentBudget({ parts: [filePart(sixMb), filePart("data:x")] })).toBe(
-      false,
-    );
+    expect(
+      isUiMessageOverAttachmentBudget({ parts: [filePart(eightMb), filePart("data:x")] }),
+    ).toBe(false);
+  });
+
+  it("accepts a valid 10 MB decoded data URL and rejects over the base64 cap", () => {
+    // breaks when: the cap stays at 10 MB chars and rejects a valid 10 MB decoded attachment
+    const base64 = Buffer.alloc(MAX_ATTACHMENT_BYTES).toString("base64");
+    const validUrl = `data:image/png;base64,${base64}`;
+
+    expect(validUrl.length).toBeGreaterThan(13_000_000);
+    expect(isUiMessageOverAttachmentBudget({ parts: [filePart(validUrl)] })).toBe(false);
+    expect(
+      isUiMessageOverAttachmentBudget({
+        parts: [filePart(`data:image/png;base64,${"A".repeat(14 * 1024 * 1024)}`)],
+      }),
+    ).toBe(true);
   });
 
   it("counts a data payload alongside the url", () => {
@@ -261,7 +348,7 @@ describe("isUiMessageOverAttachmentBudget", () => {
     const message = {
       parts: [
         {
-          data: "A".repeat(10 * 1024 * 1024 + 1),
+          data: "A".repeat(MAX_ATTACHMENT_DATA_URL_CHARS + 1),
           type: "file",
           url: "https://example.com/shot.png",
         },

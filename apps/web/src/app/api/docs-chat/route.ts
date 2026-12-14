@@ -12,6 +12,8 @@ import { docsSource } from "@/shared/lib/docs-source";
 
 import { getActiveModels } from "@/server/core/ai/ai-constants";
 import {
+  isUiMessageHistoryOverBudget,
+  isUiMessageHistoryWellFormed,
   isUiMessageOverAttachmentBudget,
   isUiMessageOverBudget,
   sanitizeUiMessageTextParts,
@@ -124,9 +126,20 @@ async function handler(req: Request) {
     });
   }
 
-  const overBudget = messages.some(
-    (message) => isUiMessageOverBudget(message) || isUiMessageOverAttachmentBudget(message),
-  );
+  // Malformed histories must fail as a 400 after the limiter instead of throwing in the converter.
+  if (!isUiMessageHistoryWellFormed(messages)) {
+    throw new AppError({
+      code: "BAD_REQUEST",
+      messageCode: MessageCode.REQUEST_INVALID,
+      publicMessage: "Invalid messages",
+    });
+  }
+
+  const overBudget =
+    isUiMessageHistoryOverBudget(messages) ||
+    messages.some(
+      (message) => isUiMessageOverBudget(message) || isUiMessageOverAttachmentBudget(message),
+    );
 
   if (overBudget) {
     throw new AppError({

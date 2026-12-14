@@ -290,8 +290,9 @@ describe("POST /api/docs-chat", () => {
 
       expect(res.status).toBe(400);
       await expect(res.json()).resolves.toMatchObject({
-        error: { code: "BAD_REQUEST", message: "Invalid question" },
+        error: { code: "BAD_REQUEST", message: "Invalid messages" },
       });
+      expect(mocks.sanitizeMessages).not.toHaveBeenCalled();
       expect(mocks.streamText).not.toHaveBeenCalled();
     });
 
@@ -300,8 +301,9 @@ describe("POST /api/docs-chat", () => {
 
       expect(res.status).toBe(400);
       await expect(res.json()).resolves.toMatchObject({
-        error: { code: "BAD_REQUEST", message: "Invalid question" },
+        error: { code: "BAD_REQUEST", message: "Invalid messages" },
       });
+      expect(mocks.sanitizeMessages).not.toHaveBeenCalled();
       expect(mocks.streamText).not.toHaveBeenCalled();
     });
 
@@ -312,9 +314,27 @@ describe("POST /api/docs-chat", () => {
 
       expect(res.status).toBe(400);
       await expect(res.json()).resolves.toMatchObject({
-        error: { code: "BAD_REQUEST", message: "Invalid question" },
+        error: { code: "BAD_REQUEST", message: "Invalid messages" },
       });
+      expect(mocks.sanitizeMessages).not.toHaveBeenCalled();
       expect(mocks.streamText).not.toHaveBeenCalled();
+    });
+
+    it("answers 400 for a history over the aggregate prompt budget after the limiter", async () => {
+      // breaks when: only the per-message budget exists, so many messages force sanitizer work
+      const messages = Array.from({ length: 14 }, () => ({
+        parts: [{ text: "x".repeat(15_000), type: "text" }],
+        role: "user",
+      }));
+      const res = await requestWith({ messages });
+
+      expect(res.status).toBe(400);
+      await expect(res.json()).resolves.toMatchObject({
+        error: { code: "BAD_REQUEST", message: "Invalid messages" },
+      });
+      expect(mocks.docsChatLimit).toHaveBeenCalled();
+      expect(mocks.sanitizeMessages).not.toHaveBeenCalled();
+      expect(mocks.convertToModelMessages).not.toHaveBeenCalled();
     });
 
     it("answers 400 for a message over the per-message budget after the limiter", async () => {

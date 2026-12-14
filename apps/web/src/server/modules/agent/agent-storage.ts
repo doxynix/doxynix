@@ -2,10 +2,11 @@ import { randomUUID } from "node:crypto";
 
 import { put } from "@vercel/blob";
 
+import {
+  MAX_ATTACHMENT_BYTES,
+  MAX_ATTACHMENT_DATA_URL_CHARS,
+} from "@/server/core/ai/control-token-sanitizer";
 import { appLogger } from "@/server/core/app-logger";
-
-const MAX_BYTES = 10 * 1024 * 1024; // 10MB
-const MAX_BASE64_LENGTH = Math.ceil((MAX_BYTES * 4) / 3);
 
 const ALLOWED_MIME_TYPES = new Set([
   "application/json",
@@ -42,7 +43,7 @@ export async function processMessageParts(parts: MessagePart[]): Promise<Message
       return part;
     }
 
-    if (part.url.length > MAX_BASE64_LENGTH) {
+    if (part.url.length > MAX_ATTACHMENT_DATA_URL_CHARS) {
       appLogger.warn({
         filename: part.filename,
         length: part.url.length,
@@ -73,7 +74,7 @@ export async function processMessageParts(parts: MessagePart[]): Promise<Message
 
       const buffer = Buffer.from(base64Data, "base64");
 
-      if (buffer.byteLength > MAX_BYTES) {
+      if (buffer.byteLength > MAX_ATTACHMENT_BYTES) {
         appLogger.warn({
           byteLength: buffer.byteLength,
           filename: part.filename,

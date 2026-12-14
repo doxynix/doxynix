@@ -8,12 +8,15 @@ vi.mock("@/server/core/app-logger", () => ({
   appLogger: { debug: vi.fn(), error: vi.fn(), info: vi.fn(), warn: vi.fn() },
 }));
 
+import {
+  MAX_ATTACHMENT_BYTES,
+  MAX_ATTACHMENT_DATA_URL_CHARS,
+} from "@/server/core/ai/control-token-sanitizer";
 import { appLogger } from "@/server/core/app-logger";
 
 import { processMessageParts } from "./agent-storage";
 
 const BLOB_URL = "https://blob.example.com/abc";
-const MAX_BASE64_LENGTH = Math.ceil((10 * 1024 * 1024 * 4) / 3);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -40,8 +43,8 @@ describe("processMessageParts", () => {
     expect(result).toEqual([part]);
   });
 
-  it("filters out file with data: URL exceeding MAX_BASE64_LENGTH", async () => {
-    const oversized = "data:image/png;base64," + "A".repeat(MAX_BASE64_LENGTH);
+  it("filters out file with data: URL exceeding the aligned base64 cap", async () => {
+    const oversized = "data:image/png;base64," + "A".repeat(MAX_ATTACHMENT_DATA_URL_CHARS);
     const part = { filename: "huge.png", type: "file", url: oversized };
 
     const result = await processMessageParts([part]);
@@ -52,6 +55,21 @@ describe("processMessageParts", () => {
         msg: "Attachment rejected: Base64 payload string exceeds maximum allowed limit",
       }),
     );
+  });
+
+  it("accepts a valid 10 MB decoded data URL", async () => {
+    put.mockResolvedValue({ url: BLOB_URL });
+    const base64 = Buffer.alloc(MAX_ATTACHMENT_BYTES).toString("base64");
+    const part = {
+      filename: "max.png",
+      type: "file",
+      url: `data:image/png;base64,${base64}`,
+    };
+
+    const result = await processMessageParts([part]);
+
+    expect(result).toHaveLength(1);
+    expect(put).toHaveBeenCalledOnce();
   });
 
   it("uploads valid base64 file with allowed MIME type", async () => {

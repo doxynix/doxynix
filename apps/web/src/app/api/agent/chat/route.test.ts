@@ -863,6 +863,39 @@ describe("request body validation", () => {
     expect(mocks.convertToModelMessages).not.toHaveBeenCalled();
   });
 
+  // breaks when: malformed histories pass the post-auth guard and throw inside the converter.
+  it("answers 400 for an authenticated message whose parts field is not an array", async () => {
+    const response = await POST(
+      makeRequest({ messages: [{ id: "msg-1", parts: "x", role: "user" }] }),
+    );
+
+    expect(response.status).toBe(400);
+    expect(mocks.sanitizeMessages).not.toHaveBeenCalled();
+    expect(mocks.convertToModelMessages).not.toHaveBeenCalled();
+  });
+
+  it("answers 400 for an authenticated null message element", async () => {
+    const response = await POST(makeRequest({ messages: [null] }));
+
+    expect(response.status).toBe(400);
+    expect(mocks.sanitizeMessages).not.toHaveBeenCalled();
+    expect(mocks.convertToModelMessages).not.toHaveBeenCalled();
+  });
+
+  // breaks when: the aggregate cap is missing, so many near-limit messages force sanitizer work.
+  it("rejects an authenticated history over the aggregate prompt budget", async () => {
+    const history = Array.from({ length: 14 }, (_, index) => ({
+      id: `msg-${index}`,
+      parts: [{ text: "x".repeat(15_000), type: "text" }],
+      role: "user",
+    }));
+    const response = await POST(makeRequest({ messages: history }));
+
+    expect(response.status).toBe(400);
+    expect(mocks.sanitizeMessages).not.toHaveBeenCalled();
+    expect(mocks.convertToModelMessages).not.toHaveBeenCalled();
+  });
+
   // breaks when: the schema accepts an unbounded message count, so the sanitizer can be forced to
   // walk an array far larger than a chat turn ever needs.
   it("rejects more than 200 messages", async () => {
@@ -949,14 +982,14 @@ describe("request body validation", () => {
   });
 
   // breaks when: attachment payloads are only counted per file, not across the message.
-  it("rejects an attachment aggregate over 10 MB before uploading any part", async () => {
-    const sixMb = `data:image/png;base64,${"A".repeat(6 * 1024 * 1024)}`;
-    const fiveMb = `data:image/png;base64,${"A".repeat(5 * 1024 * 1024)}`;
+  it("rejects an attachment aggregate over the base64 budget before uploading any part", async () => {
+    const eightMb = `data:image/png;base64,${"A".repeat(8 * 1024 * 1024)}`;
+    const sevenMb = `data:image/png;base64,${"A".repeat(7 * 1024 * 1024)}`;
     const attachment = {
       id: "msg-1",
       parts: [
-        { filename: "a.png", mediaType: "image/png", type: "file", url: sixMb },
-        { filename: "b.png", mediaType: "image/png", type: "file", url: fiveMb },
+        { filename: "a.png", mediaType: "image/png", type: "file", url: eightMb },
+        { filename: "b.png", mediaType: "image/png", type: "file", url: sevenMb },
       ],
       role: "user",
     };
@@ -966,5 +999,28 @@ describe("request body validation", () => {
     expect(response.status).toBe(400);
     expect(mocks.sanitizeMessages).not.toHaveBeenCalled();
     expect(mocks.processMessageParts).not.toHaveBeenCalled();
+  });
+
+  // breaks when: the cap stays at 10 MB chars and rejects a valid 10 MB decoded attachment.
+  it("accepts a valid 10 MB decoded attachment data URL", async () => {
+    const base64 = Buffer.alloc(10 * 1024 * 1024).toString("base64");
+    const attachment = {
+      id: "msg-1",
+      parts: [
+        { text: "What is this file?", type: "text" },
+        {
+          filename: "max.png",
+          mediaType: "image/png",
+          type: "file",
+          url: `data:image/png;base64,${base64}`,
+        },
+      ],
+      role: "user",
+    };
+
+    const { response } = await runChat({ messages: [attachment], sessionId: SESSION_ID });
+
+    expect(response.status).toBe(200);
+    expect(mocks.processMessageParts).toHaveBeenCalledWith(attachment.parts);
   });
 });

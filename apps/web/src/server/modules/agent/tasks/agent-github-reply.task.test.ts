@@ -414,6 +414,30 @@ describe("review comment thread", () => {
     expect(mocks.octokit.rest.issues.createComment).not.toHaveBeenCalled();
   });
 
+  it("strips model control tokens from the target path and diff hunk", async () => {
+    // breaks when: target path or diff hunk reaches the prompt with a live control token
+    mocks.octokit.rest.pulls.getReviewComment.mockResolvedValue({
+      data: {
+        created_at: "2026-01-01T00:00:04Z",
+        diff_hunk: "@@ -1 +1 @@\n-const a <|think|>= 1;\n+const a = 2;",
+        id: 502,
+        in_reply_to_id: 500,
+        line: 12,
+        path: "src/<|THINK|>a.ts",
+        user: { login: "ivan" },
+      },
+    });
+
+    await TASK.run(payload({ commentType: "review" }));
+
+    const { prompt } = callArgs();
+
+    expect(prompt).toContain("Target File: [[src/a.ts]]");
+    expect(prompt).toContain("-const a = 1;");
+    expect(prompt).not.toContain("<|think|>");
+    expect(prompt).not.toContain("<|THINK|>");
+  });
+
   it("marks an unknown target line and replies to the thread root itself", async () => {
     mocks.octokit.rest.pulls.getReviewComment.mockResolvedValue({
       data: {

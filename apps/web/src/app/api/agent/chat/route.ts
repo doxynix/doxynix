@@ -18,6 +18,8 @@ import { REALTIME_CONFIG } from "@/shared/config/realtime";
 
 import { getActiveModels } from "@/server/core/ai/ai-constants";
 import {
+  isUiMessageHistoryOverBudget,
+  isUiMessageHistoryWellFormed,
   isUiMessageOverAttachmentBudget,
   isUiMessageOverBudget,
   sanitizeUiMessageTextParts,
@@ -124,6 +126,24 @@ async function handler(req: Request) {
 
   if (requestStore != null) {
     requestStore.workspaceId = workspace.id;
+  }
+
+  // Malformed histories must fail as a 400 after auth instead of throwing inside the SDK converter.
+  if (!isUiMessageHistoryWellFormed(messages)) {
+    throw new AppError({
+      code: "BAD_REQUEST",
+      messageCode: MessageCode.REQUEST_BODY_INVALID,
+      publicMessage: "Invalid request body",
+    });
+  }
+
+  // Bound the whole request before stripping so 200 messages cannot force the quadratic loop.
+  if (isUiMessageHistoryOverBudget(messages)) {
+    throw new AppError({
+      code: "BAD_REQUEST",
+      messageCode: MessageCode.REQUEST_BODY_INVALID,
+      publicMessage: "Invalid request body",
+    });
   }
 
   // Stripping is quadratic on crafted splice chains, so it waits until the caller is identified.

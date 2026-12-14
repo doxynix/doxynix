@@ -140,6 +140,10 @@ export const agentGithubReplyTask = task({
     }
 
     threadContext = stripModelControlTokens(threadContext);
+    filePathContext =
+      filePathContext == null ? undefined : stripModelControlTokens(filePathContext);
+    diffHunkContext =
+      diffHunkContext == null ? undefined : stripModelControlTokens(diffHunkContext);
 
     // No HTTP context here, and a synthetic NextRequest would fabricate a host, so an empty-header cast is the least-wrong option.
     const taskRequest = { headers: new Headers() } as unknown as NextRequest;
