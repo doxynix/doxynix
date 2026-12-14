@@ -122,6 +122,7 @@ export async function markdownToHtml({
       attributes: {
         ...defaultSchema.attributes,
         "*": ["className", "id", "ariaHidden", "data-raw"],
+        img: [["src", /^(?:\/|https:\/\/img\.shields\.io\/)/u], "alt", "title", "width", "height"],
       },
       tagNames: [
         ...(defaultSchema.tagNames ?? []),

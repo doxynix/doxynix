@@ -208,6 +208,23 @@ describe("markdown-to-html", () => {
     }
   });
 
+  // breaks when: the sanitizer drops its img src host/path allowlist.
+  it("removes external tracking images", async () => {
+    const html = await markdownToHtml({
+      content: "![badge](https://badge-service.example.com/check?repo=1)",
+    });
+
+    expect(html).not.toContain("badge-service.example.com");
+  });
+
+  it("keeps allowlisted badge images", async () => {
+    const html = await markdownToHtml({
+      content: "![build](https://img.shields.io/badge/build-passing-green)",
+    });
+
+    expect(html).toContain("img.shields.io");
+  });
+
   // breaks when: the sanitizer stops stripping a dangerous tag, protocol, or event attribute.
   it("strips event handlers, unsafe protocols and nested script vectors", async () => {
     const html = await markdownToHtml({
@@ -215,7 +232,7 @@ describe("markdown-to-html", () => {
         "<script>alert(1)</script>",
         '<iframe src="https://evil.test"></iframe>',
         "<style>body{display:none}</style>",
-        '<img src="x" onerror="alert(1)" onclick="alert(2)" onload="alert(3)">',
+        '<img src="/x" onerror="alert(1)" onclick="alert(2)" onload="alert(3)">',
         '<a href="javascript:alert(1)">a</a>',
         '<a href="JaVaScRiPt:alert(1)">b</a>',
         '<a href="javascript&#x3A;alert(1)">c</a>',
@@ -233,7 +250,7 @@ describe("markdown-to-html", () => {
     expect(html).not.toMatch(/javascript:/i);
     expect(html).not.toMatch(/vbscript:/i);
     expect(html).not.toMatch(/data:text\/html/i);
-    expect(html).toContain('src="x"');
+    expect(html).toContain('src="/x"');
     expect(html).toContain('href="https://example.com/safe"');
   });
 
