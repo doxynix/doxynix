@@ -38,6 +38,18 @@ describe("parsePromptFile", () => {
     expect(() => parsePromptFile("x.md", invalid)).toThrow("invalid frontmatter");
   });
 
+  it("rejects malformed YAML frontmatter", () => {
+    const invalid = VALID.replace("description: Docs assistant", 'description: "unterminated');
+    expect(() => parsePromptFile("x.md", invalid)).toThrow("x.md: invalid frontmatter");
+  });
+
+  it("rejects a missing closing delimiter", () => {
+    const invalid = VALID.slice(0, VALID.indexOf("---", 3));
+    expect(() => parsePromptFile("x.md", `${invalid}still frontmatter`)).toThrow(
+      "missing closing ---",
+    );
+  });
+
   it("rejects an empty body", () => {
     const invalid = VALID.slice(0, VALID.indexOf("# ROLE"));
     expect(() => parsePromptFile("x.md", invalid)).toThrow("empty body");

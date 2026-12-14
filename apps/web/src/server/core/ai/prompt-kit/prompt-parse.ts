@@ -24,7 +24,15 @@ export function parsePromptFile(path: string, source: string): ParsedPromptFile 
     throw new Error(`${path}: missing closing ---`);
   }
 
-  const parsed = PromptFrontmatterSchema.safeParse(parseYaml(lines.slice(1, closing).join("\n")));
+  let rawFrontmatter: unknown;
+  try {
+    rawFrontmatter = parseYaml(lines.slice(1, closing).join("\n"));
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    throw new Error(`${path}: invalid frontmatter\n${detail}`, { cause: error });
+  }
+
+  const parsed = PromptFrontmatterSchema.safeParse(rawFrontmatter);
   if (!parsed.success) {
     throw new Error(`${path}: invalid frontmatter\n${parsed.error.message}`);
   }

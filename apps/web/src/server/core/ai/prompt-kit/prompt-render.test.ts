@@ -12,6 +12,15 @@ describe("renderPromptTemplate", () => {
   it("throws on a missing variable", () => {
     expect(() => renderPromptTemplate("Hi {{name}}", {})).toThrow('Missing prompt variable "name"');
   });
+
+  it("does not resolve inherited object properties", () => {
+    expect(() => renderPromptTemplate("Use {{constructor}}", {})).toThrow(
+      'Missing prompt variable "constructor"',
+    );
+    expect(() => renderPromptTemplate("Use {{toString}}", {})).toThrow(
+      'Missing prompt variable "toString"',
+    );
+  });
 });
 
 describe("listPromptVariables", () => {
