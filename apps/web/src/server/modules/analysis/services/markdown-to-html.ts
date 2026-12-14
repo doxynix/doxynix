@@ -27,7 +27,7 @@ import { visit } from "unist-util-visit";
 import { AUTO_CODE_THEMES } from "@/shared/lib/appearance-preferences";
 
 const ALLOWED_MARKDOWN_IMAGE_SRC =
-  /^(?!.*(?:\\|%5c|%2f))(?:\/(?!\/)[^:]*|\.{1,2}\/[^:]*|[^/\\:][^:]*|https:\/\/img\.shields\.io\/[^:]*)$/iu;
+  /^(?![\s\p{Cc}])(?!.*(?:\\|%5c|%2f))(?:\/(?!\/)[^:]*|\.{1,2}\/[^:]*|[^/\\:][^:]*|https:\/\/img\.shields\.io\/[^:]*)$/iu;
 
 const trackRawCode = (node: HastElement) => {
   if (node.tagName === "pre") {

@@ -239,6 +239,19 @@ describe("markdown-to-html", () => {
     expect(html).not.toContain("evil.example");
   });
 
+  // breaks when: leading ASCII whitespace/control characters pass img src validation.
+  it("rejects whitespace-prefixed protocol-relative image sources", async () => {
+    const html = await markdownToHtml({
+      content: [
+        '<img src=" //evil.example/track.png">',
+        '<img src="\t//evil.example/track.png">',
+        '<img src="&#x09;//evil.example/track.png">',
+      ].join("\n\n"),
+    });
+
+    expect(html).not.toContain("evil.example");
+  });
+
   // breaks when: the allowlist stops rejecting non-allowlisted URL schemes.
   it("rejects unsafe image URL schemes", async () => {
     const html = await markdownToHtml({
