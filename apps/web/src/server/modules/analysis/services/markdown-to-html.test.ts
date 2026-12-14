@@ -225,6 +225,53 @@ describe("markdown-to-html", () => {
     expect(html).toContain("img.shields.io");
   });
 
+  // breaks when: the allowlist stops rejecting protocol-relative or backslash paths.
+  it("rejects protocol-relative and backslash image sources", async () => {
+    const html = await markdownToHtml({
+      content: [
+        "![protocol-relative](//evil.example/track.png)",
+        "![backslash](/\\evil.example/track.png)",
+        '<img src="//evil.example/track.png">',
+        '<img src="/\\evil.example/track.png">',
+      ].join("\n\n"),
+    });
+
+    expect(html).not.toContain("evil.example");
+  });
+
+  // breaks when: the allowlist stops rejecting non-allowlisted URL schemes.
+  it("rejects unsafe image URL schemes", async () => {
+    const html = await markdownToHtml({
+      content: [
+        "![http](http://evil.example/track.png)",
+        "![https](https://evil.example/track.png)",
+        "![javascript](javascript:alert(1))",
+        "![data](data:image/png;base64,AAAA)",
+        '<img src="http://evil.example/track.png">',
+        '<img src="javascript:alert(1)">',
+        '<img src="data:image/png;base64,AAAA">',
+      ].join("\n\n"),
+    });
+
+    expect(html).not.toContain("evil.example");
+    expect(html).not.toContain("javascript:");
+    expect(html).not.toContain("data:image");
+  });
+
+  it("keeps allowlisted relative image paths", async () => {
+    const html = await markdownToHtml({
+      content: [
+        "![current](./logo.png)",
+        "![parent](../logo.png)",
+        "![nested](images/logo.png)",
+      ].join("\n\n"),
+    });
+
+    expect(html).toContain('src="./logo.png"');
+    expect(html).toContain('src="../logo.png"');
+    expect(html).toContain('src="images/logo.png"');
+  });
+
   // breaks when: the sanitizer stops stripping a dangerous tag, protocol, or event attribute.
   it("strips event handlers, unsafe protocols and nested script vectors", async () => {
     const html = await markdownToHtml({

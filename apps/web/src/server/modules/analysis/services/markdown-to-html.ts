@@ -26,6 +26,9 @@ import { visit } from "unist-util-visit";
 
 import { AUTO_CODE_THEMES } from "@/shared/lib/appearance-preferences";
 
+const ALLOWED_MARKDOWN_IMAGE_SRC =
+  /^(?!.*(?:\\|%5c|%2f))(?:\/(?!\/)[^:]*|\.{1,2}\/[^:]*|[^/\\:][^:]*|https:\/\/img\.shields\.io\/[^:]*)$/iu;
+
 const trackRawCode = (node: HastElement) => {
   if (node.tagName === "pre") {
     const codeNode = node.children[0] as HastElement | undefined;
@@ -122,7 +125,7 @@ export async function markdownToHtml({
       attributes: {
         ...defaultSchema.attributes,
         "*": ["className", "id", "ariaHidden", "data-raw"],
-        img: [["src", /^(?:\/|https:\/\/img\.shields\.io\/)/u], "alt", "title", "width", "height"],
+        img: [["src", ALLOWED_MARKDOWN_IMAGE_SRC], "alt", "title", "width", "height"],
       },
       tagNames: [
         ...(defaultSchema.tagNames ?? []),
