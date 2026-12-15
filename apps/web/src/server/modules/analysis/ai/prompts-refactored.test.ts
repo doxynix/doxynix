@@ -35,10 +35,9 @@ describe("buildSentinelSystemPrompt", () => {
     expect(out).toContain("SAFE TRIGGERS");
   });
 
-  it("keeps the bypass, the detection scope, and both trigger lists", () => {
+  it("keeps the detection scope and both trigger lists", () => {
     const out = buildSentinelSystemPrompt();
     for (const fragment of [
-      "Thinking Mode: BYPASS",
       "Prompt Injection and Social Engineering",
       "\n# UNSAFE TRIGGERS\n",
       "\n# SAFE TRIGGERS\n",
@@ -79,7 +78,6 @@ describe("buildMapperSystemPrompt", () => {
   it("names every schema field the mapper must populate", () => {
     const out = buildMapperSystemPrompt();
     for (const fragment of [
-      "<|think|>",
       "'modules' array",
       "for 'overview' and 'key_decisions'",
       "'complexity_index' (scale 1-100)",
@@ -127,12 +125,7 @@ describe("buildAnalysisSystemPrompt", () => {
 
   it("pins the schema fields and evidence sources the analysis must use", () => {
     const out = buildAnalysisSystemPrompt();
-    for (const fragment of [
-      "<|think|>",
-      "repository_facts",
-      "hard_metrics.graphReliability",
-      "'UNKNOWN'",
-    ]) {
+    for (const fragment of ["repository_facts", "hard_metrics.graphReliability", "'UNKNOWN'"]) {
       expect(out, `missing analysis contract: ${fragment}`).toContain(fragment);
     }
   });
@@ -178,7 +171,6 @@ describe("buildApiWriterSystemPrompt", () => {
     const out = buildApiWriterSystemPrompt();
     for (const fragment of [
       "Output ALL text in **English**",
-      "<|think|>",
       "[[path/to/file.ts]]",
       "use ONLY paths from `allowed_repository_paths`",
       "# Public Interface & Contracts",
@@ -226,7 +218,6 @@ describe("buildReadmeWriterSystemPrompt", () => {
     const out = buildReadmeWriterSystemPrompt();
     for (const fragment of [
       "Output ALL text in **English**",
-      "<|think|>",
       "use ONLY paths from `allowed_repository_paths`",
       "documentationInput",
       "# System Identity & Onboarding Blueprint",
@@ -274,7 +265,6 @@ describe("buildContributingWriterSystemPrompt", () => {
     const out = buildContributingWriterSystemPrompt();
     for (const fragment of [
       "Output ALL text in **English**",
-      "<|think|>",
       "use ONLY paths from `allowed_repository_paths`",
       "# Development Guide & Quality Standards",
       "## Local Setup & Testing",
@@ -320,7 +310,6 @@ describe("buildChangelogWriterSystemPrompt", () => {
     const out = buildChangelogWriterSystemPrompt();
     for (const fragment of [
       "Output ALL text in **English**",
-      "<|think|>",
       "[[PR-XXX]]",
       "[[commit-hash]]",
       "<pull_requests>",
@@ -369,11 +358,7 @@ describe("buildCodeDocSystemPrompt", () => {
 
   it("keeps the code-preservation rule and the output instruction", () => {
     const out = buildCodeDocSystemPrompt();
-    for (const fragment of [
-      "Output ALL text in **English**",
-      "<|think|>",
-      "CRITICAL CODE PRESERVATION RULE",
-    ]) {
+    for (const fragment of ["Output ALL text in **English**", "CRITICAL CODE PRESERVATION RULE"]) {
       expect(out, `missing code doc contract: ${fragment}`).toContain(fragment);
     }
   });
@@ -414,7 +399,6 @@ describe("buildArchitectureWriterSystemPrompt", () => {
     const out = buildArchitectureWriterSystemPrompt();
     for (const fragment of [
       "Output ALL text in **English**",
-      "<|think|>",
       "use ONLY paths from `allowed_repository_paths`",
       "NodeID[",
       "engineering_dossier.documentationInput",
@@ -477,8 +461,8 @@ describe("buildSingleFileAnalysisPrompt", () => {
     expect(out.length).toBeGreaterThan(50);
   });
 
-  it("enables native reasoning for line-accurate review", () => {
-    expect(buildSingleFileAnalysisPrompt()).toContain("<|think|>");
+  it("does not inject model-specific thinking tokens", () => {
+    expect(buildSingleFileAnalysisPrompt()).not.toContain("<|");
   });
 });
 
@@ -494,7 +478,6 @@ describe("buildPrReviewSystemPrompt", () => {
     const out = buildPrReviewSystemPrompt();
     for (const fragment of [
       "Output ALL text in **English**",
-      "<|think|>",
       "populate the 'suggestion' property",
       "The 'summary' field",
     ]) {
@@ -533,11 +516,7 @@ describe("buildCodeFixerSystemPrompt", () => {
     const out = buildCodeFixerSystemPrompt();
     expect(out).toMatch(/\d+\. <<<<<<< SEARCH\n\d+\. \[exact lines from the original file/);
     expect(out).toMatch(/=======\n\d+\. \[the new replaced lines of code\]\n\d+\. >>>>>>> REPLACE/);
-    for (const fragment of [
-      "<|think|>",
-      '<file path="filepath">',
-      "Output ONLY the XML-wrapped files",
-    ]) {
+    for (const fragment of ['<file path="filepath">', "Output ONLY the XML-wrapped files"]) {
       expect(out, `missing fixer contract: ${fragment}`).toContain(fragment);
     }
   });

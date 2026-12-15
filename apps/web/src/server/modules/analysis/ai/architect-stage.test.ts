@@ -311,11 +311,10 @@ describe("executeArchitectPhase", () => {
       expect(prompt).toContain('<user_instructions status="SAFE">');
     });
 
-    it("localizes the system prompt and enables reasoning", async () => {
+    it("localizes the system prompt", async () => {
       await runArchitect({ language: "Russian" });
 
       const { system } = firstCall();
-      expect(system.startsWith("<|think|>")).toBe(true);
       expect(system).toContain("Output ALL text in **Russian**.");
       expect(system).toContain("Static Code Auditor");
     });

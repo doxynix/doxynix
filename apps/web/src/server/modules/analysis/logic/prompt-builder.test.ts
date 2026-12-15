@@ -20,10 +20,11 @@ describe("PromptFactory.forRole", () => {
     );
   });
 
-  it("buildSystem() by default starts with <|think|> and contains the role section", () => {
-    const system = PromptFactory.forRole("architect").buildSystem();
+  it("does not inject model-specific thinking tokens", () => {
+    const system = PromptFactory.forRole("architect").withTask("T").buildSystem();
 
-    expect(system.startsWith("<|think|>\n# ROLE\n")).toBe(true);
+    expect(system).not.toContain("<|");
+    expect(system.startsWith("# ROLE\n")).toBe(true);
   });
 
   it("default English language does not create a language section", () => {
@@ -85,12 +86,14 @@ describe("PromptBuilder (via PromptFactory)", () => {
     expect(system.indexOf("# TASK")).toBeGreaterThan(system.indexOf("# ROLE"));
   });
 
-  it("withThinking(false) adds an operational constraint and removes <|think|>", () => {
-    const system = PromptFactory.forRole("generic").withRole("R").withThinking(false).buildSystem();
+  it("places custom sections before the output contract", () => {
+    const system = PromptFactory.forRole("generic")
+      .withTask("T")
+      .addSection("MANDATORY SECTIONS", "M")
+      .withOutputFormat("O")
+      .buildSystem();
 
-    expect(system).toContain("# OPERATIONAL CONSTRAINT");
-    expect(system).toContain("Thinking Mode: BYPASS");
-    expect(system).not.toContain("<|think|>");
+    expect(system.indexOf("# MANDATORY SECTIONS")).toBeLessThan(system.indexOf("# OUTPUT"));
   });
 
   it("withConstraints numbers rules and skips falsy values", () => {
@@ -140,12 +143,12 @@ describe("PromptBuilder (via PromptFactory)", () => {
     expect(asObject).toContain("# MY FORMAT\nbody");
   });
 
-  it("reset() clears sections and restores thinking to its initial state", () => {
-    const builder = PromptFactory.forRole("generic").withRole("R").withThinking(false);
+  it("reset() clears sections", () => {
+    const builder = PromptFactory.forRole("generic").withRole("R").withTask("T");
 
     builder.reset();
 
-    expect(builder.buildSystem()).toBe("<|think|>\n");
+    expect(builder.buildSystem()).toBe("");
   });
 
   it("getSections() returns a copy without affecting the builder", () => {

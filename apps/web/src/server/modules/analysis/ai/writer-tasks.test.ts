@@ -180,7 +180,6 @@ describe("simple writers", () => {
     await execute(...SIMPLE_ARGS);
 
     const { system } = callAt(0);
-    expect(system.startsWith("<|think|>")).toBe(true);
     expect(system).toContain("Output ALL text in **Russian**.");
   });
 });

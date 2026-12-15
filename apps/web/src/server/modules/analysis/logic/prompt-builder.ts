@@ -19,7 +19,6 @@ class PromptBuilder {
   private language: string = "English";
   private sections: Map<string, string> = new Map();
   private role: PromptRole = "generic";
-  private thinkingEnabled: boolean = true;
 
   constructor(role: PromptRole = "generic") {
     this.role = role;
@@ -31,10 +30,7 @@ class PromptBuilder {
   }
 
   buildSystem(): string {
-    const sections: string[] = [];
-
-    // Order matters: role → task → constraints → grounding → strategy → quality → language → output
-    const order = [
+    const orderedKeys = [
       "role",
       "task",
       "constraints",
@@ -42,10 +38,10 @@ class PromptBuilder {
       "strategy",
       "anti_fluff",
       "language",
-      "output",
     ];
+    const sections: string[] = [];
 
-    for (const key of order) {
+    for (const key of orderedKeys) {
       const section = this.sections.get(key);
       if (section != null) {
         sections.push(section);
@@ -53,20 +49,17 @@ class PromptBuilder {
     }
 
     for (const [key, section] of this.sections.entries()) {
-      if (!order.includes(key)) {
+      if (key !== "output" && !orderedKeys.includes(key)) {
         sections.push(section);
       }
     }
 
-    let result = sections.join("\n\n");
-
-    if (this.thinkingEnabled) {
-      result = `<|think|>\n${result}`;
-    } else {
-      result = `${result}\n\n# OPERATIONAL CONSTRAINT\n- Thinking Mode: BYPASS. Do NOT activate your internal reasoning monologue (<|channel>thought). Generate final response directly and instantly.`;
+    const output = this.sections.get("output");
+    if (output != null) {
+      sections.push(output);
     }
 
-    return result;
+    return sections.join("\n\n");
   }
 
   getSections(): Map<string, string> {
@@ -75,7 +68,6 @@ class PromptBuilder {
 
   reset(): this {
     this.sections.clear();
-    this.thinkingEnabled = true;
     return this;
   }
 
@@ -153,12 +145,6 @@ class PromptBuilder {
 
   withTask(description: string): this {
     this.sections.set("task", `# TASK\n${description}`);
-    return this;
-  }
-
-  // false injects bypass directives to minimize latency on fast-path tasks
-  withThinking(enabled: boolean): this {
-    this.thinkingEnabled = enabled;
     return this;
   }
 }
