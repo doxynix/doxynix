@@ -30,7 +30,7 @@ describe("buildSentinelSystemPrompt", () => {
   it("returns non-empty string with security sentinel markers", () => {
     const out = buildSentinelSystemPrompt();
     expect(out.length).toBeGreaterThan(50);
-    expect(out).toContain("Offensive Security Engineer");
+    expect(out).toContain("Prompt-Injection");
     expect(out).toContain("UNSAFE TRIGGERS");
     expect(out).toContain("SAFE TRIGGERS");
   });
@@ -165,6 +165,15 @@ describe("buildApiWriterSystemPrompt", () => {
     const out = buildApiWriterSystemPrompt("Japanese");
     expect(out).toContain("Japanese");
     expect(out.length).toBeGreaterThan(50);
+  });
+
+  it("does not force YAML-only output in the API writer role", () => {
+    const out = buildApiWriterSystemPrompt();
+
+    expect(out).not.toContain(
+      "Output must strictly follow the OpenAPI 3.0+ specification in YAML format",
+    );
+    expect(out).toContain("Markdown reference");
   });
 
   it("pins the traceability, path source, and output headings", () => {

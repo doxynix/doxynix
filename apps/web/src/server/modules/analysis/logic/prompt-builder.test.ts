@@ -16,7 +16,7 @@ describe("PromptFactory.forRole", () => {
       "Expert Technical Writer",
     );
     expect(PromptFactory.forRole("security-sentinel").getSections().get("role")).toContain(
-      "Offensive Security Engineer",
+      "Prompt-Injection",
     );
   });
 
