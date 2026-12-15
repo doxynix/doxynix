@@ -340,7 +340,7 @@ describe("issue comment thread", () => {
     await TASK.run(payload());
 
     expect(loggedMessage("error")).toContain("Failed to assemble rich GitHub conversation context");
-    expect(callArgs().prompt).not.toContain("[CONVERSATION HISTORY OF THIS THREAD]");
+    expect(callArgs().prompt).not.toContain("<untrusted_github_thread");
     expect(mocks.octokit.rest.issues.createComment).toHaveBeenCalledTimes(1);
   });
 
@@ -376,7 +376,9 @@ describe("issue comment thread", () => {
     const { prompt } = callArgs();
 
     expect(prompt).toContain('ivan: "earlier context"');
-    expect(prompt).toContain('User\'s Latest Comment: "explain please"');
+    expect(prompt).toContain('<untrusted_github_thread trust="none">');
+    expect(prompt).toContain("explain please");
+    expect(prompt).toContain('<untrusted_github_comment trust="none">');
     expect(prompt).not.toContain("<|think|>");
   });
 });
@@ -399,8 +401,10 @@ describe("review comment thread", () => {
     const { prompt } = callArgs();
     expect(prompt).toContain("Target File: [[src/a.ts]]");
     expect(prompt).toContain("Target Line: 12");
-    expect(prompt).toContain("```diff\n@@ -1 +1 @@\n-const a = 1;\n+const a = 2;\n```");
+    expect(prompt).toContain('<untrusted_diff_hunk trust="none">');
+    expect(prompt).toContain("@@ -1 +1 @@\n-const a = 1;\n+const a = 2;");
     // Only the root comment and its replies, oldest first: the unrelated thread is dropped.
+    expect(prompt).toContain('<untrusted_github_thread trust="none">');
     expect(prompt).toContain('ivan: "root"\nivan: "answer"\nivan: "@doxynix why is this big?"');
     expect(prompt).not.toContain("unrelated thread");
 

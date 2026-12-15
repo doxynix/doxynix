@@ -1,6 +1,7 @@
 import type * as z from "zod";
 
 import { getActiveModels } from "@/server/core/ai/ai-constants";
+import { wrapUntrusted } from "@/server/core/ai/untrusted-content";
 import { buildRepositoryToolProfile } from "@/server/domain/ai/ai-tools";
 import { callWithFallback } from "@/server/utils/call";
 import { CodeOptimizer } from "@/server/utils/optimizers";
@@ -57,9 +58,7 @@ export async function runQuickFileAudit(
   ].join("\n");
 
   const userPrompt = [
-    `<target_file path="${input.path}">`,
-    cleanedCode,
-    "</target_file>",
+    wrapUntrusted("untrusted_target_file", cleanedCode, { path: input.path }),
     contextSection,
   ]
     .filter(Boolean)

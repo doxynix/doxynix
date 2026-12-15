@@ -5,6 +5,7 @@ import type * as z from "zod";
 
 import { getActiveModels } from "@/server/core/ai/ai-constants";
 import { AI_POLICY_CONSTANTS } from "@/server/core/ai/llm-temperature";
+import { wrapUntrusted } from "@/server/core/ai/untrusted-content";
 import { appLogger } from "@/server/core/app-logger";
 import { buildRepositoryToolProfile } from "@/server/domain/ai/ai-tools";
 import { extractAddedLinesFromPatch } from "@/server/modules/analysis/logic/git-diff-parser";
@@ -214,7 +215,7 @@ export class DifferentialAnalyzer {
           if (f.patch == null) {
             return null;
           }
-          return `\n<file_patch path="${f.filename}">\n${f.patch}\n</file_patch>`;
+          return wrapUntrusted("untrusted_file_patch", f.patch, { path: f.filename });
         })
         .filter(Boolean)
         .join("\n");

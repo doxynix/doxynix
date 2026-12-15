@@ -72,7 +72,7 @@ describe("runDocumentFilePreview", () => {
     await runDocumentFilePreview(USER_ID, FILE_ACTION);
 
     const { prompt } = firstCall();
-    expect(prompt).toContain('<target_file path="src/math/add.ts">');
+    expect(prompt).toContain('<untrusted_target_file path="src/math/add.ts" trust="none">');
     expect(prompt).toContain("export const add");
   });
 

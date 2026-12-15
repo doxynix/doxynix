@@ -898,8 +898,10 @@ ${"+a\n".repeat(301)}`;
     );
 
     const expectedPayload =
-      '\n<file_patch path="src/a.ts">\n@@ -1,0 +1,1 @@\n+const a = 1;\n</file_patch>\n' +
-      '\n<file_patch path="src/b.ts">\n@@ -1,0 +1,1 @@\n+const b = 2;\n</file_patch>';
+      '<untrusted_file_patch path="src/a.ts" trust="none">\n<![CDATA[\n' +
+      "@@ -1,0 +1,1 @@\n+const a = 1;\n]]>\n</untrusted_file_patch>\n" +
+      '<untrusted_file_patch path="src/b.ts" trust="none">\n<![CDATA[\n' +
+      "@@ -1,0 +1,1 @@\n+const b = 2;\n]]>\n</untrusted_file_patch>";
 
     expect(buildPrReviewUserPrompt).toHaveBeenCalledWith({
       diffPayload: expectedPayload,

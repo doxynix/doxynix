@@ -1,9 +1,10 @@
 import type { NextRequest } from "next/server";
 import { task } from "@trigger.dev/sdk";
-import { dedent } from "es-toolkit";
+import { dedent, escape } from "es-toolkit";
 
 import { getActiveModels } from "@/server/core/ai/ai-constants";
 import { stripModelControlTokens } from "@/server/core/ai/control-token-sanitizer";
+import { wrapUntrusted } from "@/server/core/ai/untrusted-content";
 import { appLogger } from "@/server/core/app-logger";
 import { prisma } from "@/server/core/db";
 import { getWorkspaceEntitlement } from "@/server/core/entitlements";
@@ -166,12 +167,13 @@ export const agentGithubReplyTask = task({
         An authenticated user has mentioned you in a GitHub Pull Request comment thread.
         PR Number: ${payload.prNumber}
 
-        ${filePathContext != null ? `[SPATIAL CONTEXT]\nTarget File: [[${filePathContext}]]\nTarget Line: ${lineContext ?? "unknown"}` : ""}
-        ${diffHunkContext != null ? `Target Code Diff Hunk:\n\`\`\`diff\n${diffHunkContext}\n\`\`\`` : ""}
+        ${filePathContext != null ? `[SPATIAL CONTEXT]\nTarget File: [[${escape(filePathContext)}]]\nTarget Line: ${lineContext ?? "unknown"}` : ""}
+        ${diffHunkContext != null ? wrapUntrusted("untrusted_diff_hunk", diffHunkContext) : ""}
 
-        ${threadContext ? `\n[CONVERSATION HISTORY OF THIS THREAD]:\n${threadContext}` : ""}
+        ${threadContext ? wrapUntrusted("untrusted_github_thread", threadContext) : ""}
 
-        User's Latest Comment: "${latestComment}"
+        User's Latest Comment:
+        ${wrapUntrusted("untrusted_github_comment", latestComment)}
 
         Analyze their request and the provided conversation history.
         Use your tools (like searchCode or readFile) to investigate the repository if needed.
