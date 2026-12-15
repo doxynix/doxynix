@@ -112,7 +112,7 @@ describe("buildAnalysisSystemPrompt", () => {
   it("defaults to English role", () => {
     const out = buildAnalysisSystemPrompt();
     expect(out).toContain("Static Code Auditor");
-    expect(out).toContain("aiSchema");
+    expect(out).toContain("provided JSON schema");
     expect(out).toContain("English");
     expect(out.length).toBeGreaterThan(50);
   });
@@ -128,6 +128,13 @@ describe("buildAnalysisSystemPrompt", () => {
     for (const fragment of ["repository_facts", "hard_metrics.graphReliability", "'UNKNOWN'"]) {
       expect(out, `missing analysis contract: ${fragment}`).toContain(fragment);
     }
+  });
+
+  it("uses the actual schema name in the architect prompt", () => {
+    const out = buildAnalysisSystemPrompt();
+
+    expect(out).toContain("provided JSON schema");
+    expect(out).not.toContain("aiSchema");
   });
 });
 
@@ -381,12 +388,17 @@ describe("buildCodeDocUserPrompt", () => {
     expect(out.length).toBeGreaterThan(20);
   });
 
-  it("keeps the replace-block output instruction and the file channel attribute", () => {
+  it("keeps the structured-edit instruction and the file channel attribute", () => {
     const out = buildCodeDocUserPrompt("src/index.ts", "code");
-    expect(out).toContain(
-      "Extract signatures and output only the required Search-and-Replace blocks",
-    );
+    expect(out).toContain("Return the structured edits required by the schema:");
     expect(out).toContain('<file path="src/index.ts">');
+  });
+
+  it("targets structured edits, not raw SEARCH/REPLACE text", () => {
+    const out = buildCodeDocUserPrompt("src/index.ts", "function foo() {}");
+
+    expect(out).toContain("structured edits");
+    expect(out).not.toContain("output only the required Search-and-Replace blocks");
   });
 });
 
@@ -459,7 +471,7 @@ describe("buildSingleFileAnalysisPrompt", () => {
   it("returns code-reviewer prompt with default language", () => {
     const out = buildSingleFileAnalysisPrompt();
     expect(out).toContain("Senior Peer Reviewer");
-    expect(out).toContain("Code Review Report");
+    expect(out).toContain("provided JSON schema");
     expect(out).toContain("English");
     expect(out.length).toBeGreaterThan(50);
   });
@@ -472,6 +484,13 @@ describe("buildSingleFileAnalysisPrompt", () => {
 
   it("does not inject model-specific thinking tokens", () => {
     expect(buildSingleFileAnalysisPrompt()).not.toContain("<|");
+  });
+
+  it("targets the structured audit schema, not Markdown", () => {
+    const out = buildSingleFileAnalysisPrompt();
+
+    expect(out).toContain("provided JSON schema");
+    expect(out).not.toContain("# Code Review Report");
   });
 });
 

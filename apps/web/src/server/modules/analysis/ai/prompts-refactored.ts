@@ -77,6 +77,12 @@ export function buildMapperSystemPrompt(): string {
       "3. Module Evaluation: Loop through each module to extract its 'type', 'publicExports', 'external_integrations', and calculate 'complexity_index'.",
       "4. Synthesis: Identify the overarching architectural paradigm, fill 'overview', and document pivotal design trade-offs in 'key_decisions'.",
     )
+    .withOutputFormat(
+      dedent`
+      Return the structured project map required by the provided JSON schema.
+      Do not wrap the response in Markdown or code fences.
+      `,
+    )
     .buildSystem();
 }
 
@@ -98,7 +104,7 @@ export function buildAnalysisSystemPrompt(targetLanguage: string = "English"): s
     .withTask(
       dedent`
       Generate a grounded, high-density repository intelligence report.
-      Your analysis will directly populate the strict technical fields of the 'aiSchema' JSON structure.
+      Your analysis will directly populate the strict technical fields of the provided JSON schema.
     `,
     )
     .withConstraints(
@@ -121,6 +127,12 @@ export function buildAnalysisSystemPrompt(targetLanguage: string = "English"): s
       3. No Hidden Assumptions: Do not invent fictional business metrics, infrastructure budgets, or unlisted environmental configurations.
       4. Evidence Mapping: Use code snippets inside the 'evidence' object purely to support technical claims. Keep snippets brief and highly relevant.
       5. No Duplication: Merge duplicate observations rather than repeating findings across different telemetry sections.`,
+    )
+    .withOutputFormat(
+      dedent`
+      Return the structured repository intelligence report required by the provided JSON schema.
+      Do not wrap the response in Markdown or code fences.
+      `,
     )
     .buildSystem();
 }
@@ -415,7 +427,7 @@ export function buildChangelogWriterUserPrompt(params: {
 export function buildCodeDocSystemPrompt(targetLanguage: string = "English"): string {
   return PromptFactory.forRole("code-documenter", targetLanguage)
     .withTask(
-      `Generate precise inline documentation comments (JSDoc, KDoc, GoDoc, Docstrings) for the provided source code using Search-and-Replace blocks.`,
+      `Generate precise inline documentation comments (JSDoc, KDoc, GoDoc, Docstrings) for the provided source code as structured Search-and-Replace edits.`,
     )
     .withConstraints(
       LanguageRules.targetLanguage(targetLanguage),
@@ -432,6 +444,13 @@ export function buildCodeDocSystemPrompt(targetLanguage: string = "English"): st
 - Returns: Document the return type and the semantic meaning of the returned data.
 - Exceptions/Errors: Explicitly list what exceptions, panics, or error types can be thrown or returned by the function.`,
     )
+    .withOutputFormat(
+      dedent`
+      Return the structured edits required by the provided JSON schema.
+      Each edit must contain the exact original block and the documented replacement block.
+      Do not wrap the response in Markdown or code fences.
+      `,
+    )
     .buildSystem();
 }
 
@@ -439,7 +458,7 @@ export function buildCodeDocUserPrompt(filePath: string, content: string): strin
   return new UserPromptBuilder()
     .addHeading(1, "TARGET FILE TO DOCUMENT")
     .addRaw(
-      "Analyze the original source code below. Extract signatures and output only the required Search-and-Replace blocks:",
+      "Analyze the original source code below. Return the structured edits required by the schema:",
     )
     .addXmlSection("file", content, { path: escape(filePath) })
     .build();
@@ -553,24 +572,8 @@ export function buildSingleFileAnalysisPrompt(language: string = "English"): str
     )
     .withOutputFormat(
       dedent`
-Return ONLY raw Markdown syntax. Do not wrap the response in top-level JSON or structural codeblocks. Do not write conversational introductions or summaries.
-
-Your output must use exactly these headers for categorization (omit a section completely if no findings are discovered for it):
-
-# Code Review Report
-## Code Quality & Bugs
-For each issue, use exactly this format:
-- **[Lines LXX-LXX]** Issue Description.
-  - *Fix*: Provide a brief 1-line idiomatic code correction.
-
-## Security Vulnerabilities
-For each vulnerability, use exactly this format:
-- **[Lines LXX-LXX]** Threat type and impact.
-  - *Fix*: Secure mitigation code snippet.
-
-## Refactoring & Clean Code
-For each suggestion, use exactly this format:
-- **[Lines LXX-LXX]** Current limitation and proposed optimization.
+Return the structured audit object required by the provided JSON schema. Do not wrap the response in Markdown or code fences.
+Keep every list item concise and evidence-based. Put identifiers and code tokens in English.
 `,
     )
     .buildSystem();
@@ -615,6 +618,12 @@ export function buildPrReviewSystemPrompt(targetLanguage: string = "English"): s
    - **🔍 Overview**: A concise, 2-3 sentence summary of the core objective of this pull request.
    - **🛠️ Key Changes**: A bulleted list or table describing the modified components, files, and their exact logical impact.
    - **⚠️ Security & Risk Assessment**: A summary of identified risks or a confirmation that the changes align with security standards.`,
+    )
+    .withOutputFormat(
+      dedent`
+      Return the structured PR review object required by the provided JSON schema.
+      Do not wrap the response in Markdown or code fences.
+      `,
     )
     .buildSystem();
 }
@@ -668,7 +677,6 @@ export function buildCodeFixerSystemPrompt(targetLanguage: string = "English"): 
       "Ensure that the SEARCH block matches the content in the original file exactly, line-for-line, including all spaces and indentation.",
       "You may provide multiple SEARCH/REPLACE blocks inside a single file if multiple locations need to be modified.",
       'Strictly wrap all SEARCH/REPLACE blocks for a file inside the standard XML tag: <file path="filepath"> [blocks] </file>.',
-      "Output ONLY the XML-wrapped files. Absolutely zero conversational text, explanations, markdown fences outside of XML, or notes.",
     )
     .addSection(
       "FEW-SHOT EXAMPLES (STUDY CAREFULLY AND COPY THE FORMAT EXACTLY)",
@@ -732,6 +740,12 @@ export function buildCodeFixerSystemPrompt(targetLanguage: string = "English"): 
           return True
       >>>>>>> REPLACE
       </file>
+      `,
+    )
+    .withOutputFormat(
+      dedent`
+      Output ONLY the XML-wrapped files containing SEARCH/REPLACE blocks.
+      Do not add conversational text, explanations, notes, or Markdown fences outside the XML.
       `,
     )
     .buildSystem();
