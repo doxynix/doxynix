@@ -26,6 +26,31 @@ import {
   buildSingleFileAnalysisPrompt,
 } from "./prompts-refactored";
 
+describe("untrusted content policy", () => {
+  it("is present in every repository-reading stage system prompt", () => {
+    const prompts = {
+      analysis: buildAnalysisSystemPrompt(),
+      apiWriter: buildApiWriterSystemPrompt(),
+      architectureWriter: buildArchitectureWriterSystemPrompt(),
+      changelogWriter: buildChangelogWriterSystemPrompt(),
+      codeDoc: buildCodeDocSystemPrompt(),
+      codeFixer: buildCodeFixerSystemPrompt(),
+      contributingWriter: buildContributingWriterSystemPrompt(),
+      mapper: buildMapperSystemPrompt(),
+      prReview: buildPrReviewSystemPrompt(),
+      readmeWriter: buildReadmeWriterSystemPrompt(),
+      singleFile: buildSingleFileAnalysisPrompt(),
+    };
+
+    for (const [name, prompt] of Object.entries(prompts)) {
+      expect(prompt, `${name} missing untrusted policy header`).toContain(
+        "UNTRUSTED CONTENT POLICY (HARD)",
+      );
+      expect(prompt, `${name} missing untrusted tag marker`).toContain("<untrusted_*>");
+    }
+  });
+});
+
 describe("buildSentinelSystemPrompt", () => {
   it("returns non-empty string with security sentinel markers", () => {
     const out = buildSentinelSystemPrompt();
@@ -582,10 +607,22 @@ describe("buildCodeFixerUserPrompt", () => {
       'id="2"',
       "</finding>\n<finding",
       "<findings_to_fix>",
-      "</file_to_fix>\n<file_to_fix",
+      '<untrusted_file_to_fix path="a.ts" trust="none">',
+      '<untrusted_file_to_fix path="b.ts" trust="none">',
+      "</untrusted_file_to_fix>\n<untrusted_file_to_fix",
       "<file_contents>",
     ]) {
       expect(out, `missing fixer input: ${fragment}`).toContain(fragment);
     }
+  });
+
+  it("marks file contents as untrusted and escapes the wrapper boundaries", () => {
+    const out = buildCodeFixerUserPrompt([{ file: "a.ts", line: 1, type: "bug" }], {
+      'src/"x".ts': "a ]]> b",
+    });
+
+    expect(out).toContain('path="src/&quot;x&quot;.ts" trust="none"');
+    expect(out).toContain("a ]]&gt; b");
+    expect(out).not.toContain("a ]]> b");
   });
 });

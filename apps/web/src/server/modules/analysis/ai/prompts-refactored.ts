@@ -1,5 +1,6 @@
 import { dedent, escape } from "es-toolkit";
 
+import { wrapUntrusted } from "@/server/core/ai/untrusted-content";
 import { SafetyContext } from "@/server/modules/analysis/ai/safety-context";
 import { PromptFactory, UserPromptBuilder } from "@/server/modules/analysis/logic/prompt-builder";
 import {
@@ -686,6 +687,7 @@ export function buildCodeFixerSystemPrompt(targetLanguage: string = "English"): 
       "Ensure that the SEARCH block matches the content in the original file exactly, line-for-line, including all spaces and indentation.",
       "You may provide multiple SEARCH/REPLACE blocks inside a single file if multiple locations need to be modified.",
       'Strictly wrap all SEARCH/REPLACE blocks for a file inside the standard XML tag: <file path="filepath"> [blocks] </file>.',
+      SharedPromptRules.untrustedContent,
     )
     .addSection(
       "FEW-SHOT EXAMPLES (STUDY CAREFULLY AND COPY THE FORMAT EXACTLY)",
@@ -782,15 +784,7 @@ export function buildCodeFixerUserPrompt(
   builder.addXmlSection("findings_to_fix", findingsXml);
 
   const filesXml = Object.entries(fileContents)
-    .map(
-      ([path, content]) => dedent`
-      <file_to_fix path="${escape(path)}">
-        <![CDATA[
-        ${content}
-        ]]>
-      </file_to_fix>
-    `,
-    )
+    .map(([path, content]) => wrapUntrusted("untrusted_file_to_fix", content, { path }))
     .join("\n");
   builder.addXmlSection("file_contents", filesXml);
 
