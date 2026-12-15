@@ -1,43 +1,71 @@
-import type { GoogleLanguageModelOptions, google } from "@ai-sdk/google";
+import type { GoogleLanguageModelOptions } from "@ai-sdk/google";
 import { get } from "@vercel/global-config";
 import * as z from "zod";
 
 import { appLogger } from "@/server/core/app-logger";
 
+import type { ModelRef } from "./model-profile";
 import { groq } from "./openai";
 
 export { groq };
 
-type GoogleModelId = Parameters<typeof google>[0];
-type GroqModelId = Parameters<typeof groq>[0];
-type AllAvailableModels = GoogleModelId | GroqModelId;
+const AI_MODEL_ROLES = [
+  "AGENT",
+  "ARCHITECT",
+  "CARTOGRAPHER",
+  "FALLBACK",
+  "POWERFUL",
+  "SENTINEL",
+  "WRITER",
+] as const;
 
-type AIModelRole =
-  | "AGENT"
-  | "ARCHITECT"
-  | "CARTOGRAPHER"
-  | "FALLBACK"
-  | "POWERFUL"
-  | "SENTINEL"
-  | "WRITER";
+type AIModelRole = (typeof AI_MODEL_ROLES)[number];
 
-export const DEFAULT_AI_MODELS: Record<AIModelRole, AllAvailableModels[]> = {
-  AGENT: ["gemini-3.5-flash-lite", "gemini-3.5-flash-lite"],
-  ARCHITECT: ["gemini-3.5-flash-lite", "gemini-3.5-flash-lite"],
-  CARTOGRAPHER: ["gemini-3.5-flash-lite", "gemini-3.5-flash-lite"],
-  FALLBACK: ["gemini-3.5-flash-lite", "gemini-3.5-flash-lite"],
-  POWERFUL: ["gemini-3.5-flash-lite", "gemini-3.5-flash-lite"],
-  SENTINEL: ["gemini-3.5-flash-lite", "gemini-3.5-flash-lite"],
-  WRITER: ["gemini-3.5-flash-lite", "gemini-3.5-flash-lite"],
+export const DEFAULT_AI_MODELS: Record<AIModelRole, ModelRef[]> = {
+  AGENT: [{ id: "gemini-3.5-flash-lite", provider: "google" }],
+  ARCHITECT: [{ id: "gemini-3.5-flash-lite", provider: "google" }],
+  CARTOGRAPHER: [{ id: "gemini-3.5-flash-lite", provider: "google" }],
+  FALLBACK: [{ id: "gemini-3.5-flash-lite", provider: "google" }],
+  POWERFUL: [{ id: "gemini-3.5-flash-lite", provider: "google" }],
+  SENTINEL: [{ id: "gemini-3.5-flash-lite", provider: "google" }],
+  WRITER: [{ id: "gemini-3.5-flash-lite", provider: "google" }],
 };
 
+const roleSchema = z.enum(AI_MODEL_ROLES);
+
 const aiModelsSchema = z.record(
-  z.enum(["AGENT", "ARCHITECT", "CARTOGRAPHER", "FALLBACK", "POWERFUL", "SENTINEL", "WRITER"]),
-  z.array(z.string()),
+  roleSchema,
+  z.array(
+    z.object({
+      id: z.string().min(1),
+      provider: z.enum(["anthropic", "google", "openai"]),
+    }),
+  ),
 );
 
+const legacyAiModelsSchema = z.record(roleSchema, z.array(z.string().min(1)));
+
+function normalizeModels(value: unknown): Record<AIModelRole, ModelRef[]> | null {
+  const parsed = aiModelsSchema.safeParse(value);
+  if (parsed.success) {
+    return parsed.data;
+  }
+
+  const legacy = legacyAiModelsSchema.safeParse(value);
+  if (!legacy.success) {
+    return null;
+  }
+
+  return Object.fromEntries(
+    Object.entries(legacy.data).map(([role, ids]) => [
+      role,
+      ids.map((id) => ({ id, provider: "google" as const })),
+    ]),
+  ) as Record<AIModelRole, ModelRef[]>;
+}
+
 // Falls back to the static map when Edge Config is missing or fails schema validation.
-export async function getActiveModels(): Promise<Record<AIModelRole, AllAvailableModels[]>> {
+export async function getActiveModels(): Promise<Record<AIModelRole, ModelRef[]>> {
   try {
     const remoteConfig = await get("AI_MODELS_CONFIG");
 
@@ -45,11 +73,12 @@ export async function getActiveModels(): Promise<Record<AIModelRole, AllAvailabl
       return DEFAULT_AI_MODELS;
     }
 
-    const parsed = aiModelsSchema.safeParse(remoteConfig);
-    if (parsed.success) {
-      return parsed.data;
+    const normalized = normalizeModels(remoteConfig);
+    if (normalized != null) {
+      return normalized;
     }
 
+    const parsed = aiModelsSchema.safeParse(remoteConfig);
     appLogger.error({
       error: parsed.error,
       msg: "Dynamic AI_MODELS config from Edge Config has invalid format. Falling back to static default.",

@@ -20,7 +20,7 @@ import {
 } from "@/server/core/ai/control-token-sanitizer";
 import { buildDocsChatSystemPrompt } from "@/server/core/ai/docs-chat.prompt";
 import { docsChatTools } from "@/server/core/ai/docs-chat.tool";
-import { google } from "@/server/core/ai/google";
+import { resolveLanguageModel } from "@/server/core/ai/resolve-language-model";
 import { AppError } from "@/server/core/api-error";
 import { appLogger } from "@/server/core/app-logger";
 import { docsChatGlobalLimiter, docsChatLimiter } from "@/server/core/ratelimit";
@@ -184,7 +184,7 @@ async function handler(req: Request) {
     instructions: buildDocsChatSystemPrompt(pages),
     maxOutputTokens: 900,
     messages: await convertToModelMessages(safeMessages as UIMessage[]),
-    model: google(modelId),
+    model: resolveLanguageModel(modelId),
     onError: ({ error }) => {
       appLogger.error({ error, msg: "docs_chat.stream_failed" });
     },

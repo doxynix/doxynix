@@ -15,6 +15,7 @@ import {
   collectArchitectPreferredPaths,
 } from "../logic/architect-digest";
 import { buildStageContextPack } from "../logic/context-manager";
+import { analysisArchitectSystem } from "./prompts/architect/generated";
 import { buildAnalysisSystemPrompt, buildAnalysisUserPrompt } from "./prompts-refactored";
 
 export async function executeArchitectPhase(
@@ -59,6 +60,11 @@ export async function executeArchitectPhase(
         instructions ?? "Focus on critical business logic and security.",
         sentinelStatus,
       ),
+      promptMetadata: {
+        hash: analysisArchitectSystem.hash,
+        id: analysisArchitectSystem.id,
+        version: analysisArchitectSystem.version,
+      },
       providerOptions: { google: { safetySettings: SAFETY_SETTINGS } },
       system: buildAnalysisSystemPrompt(language),
       taskType: "reasoning",

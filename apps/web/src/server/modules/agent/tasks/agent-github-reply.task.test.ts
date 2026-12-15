@@ -63,7 +63,7 @@ const USER_ID = "0195a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5d";
 const WORKSPACE_ID = "0195a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5e";
 const COMMENT_ID = 991;
 const PR_NUMBER = 7;
-const AGENT_MODELS = ["agent-model"];
+const AGENT_MODELS = [{ id: "agent-model", provider: "google" }];
 const TOOL_PROFILE = { searchCode: { description: "search" } };
 
 type Payload = {
@@ -106,7 +106,7 @@ const ENTITLED = { aiTokensPerMonth: null, hasAccess: true, usedTokens: 0 };
 
 type CallArgs = {
   attemptMetadata: Record<string, unknown>;
-  models: string[];
+  models: unknown[];
   outputSchema: null;
   prompt: string;
   stepCount: number;

@@ -11,6 +11,11 @@ import { callWithFallback } from "@/server/utils/call";
 import { unwrapAiText } from "@/server/utils/optimizers";
 
 import type { AIResult } from "../engine/core/analysis-result.schemas";
+import { analysisWriterApiSystem } from "./prompts/writers/api/generated";
+import { analysisWriterArchitectureSystem } from "./prompts/writers/architecture/generated";
+import { analysisWriterChangelogSystem } from "./prompts/writers/changelog/generated";
+import { analysisWriterContributingSystem } from "./prompts/writers/contributing/generated";
+import { analysisWriterReadmeSystem } from "./prompts/writers/readme/generated";
 import {
   buildApiWriterSystemPrompt,
   buildApiWriterUserPrompt,
@@ -70,6 +75,7 @@ type RunWriterPromptParams = {
   phase: WriterPhase;
   prompt: string;
   promptChars?: number;
+  promptMetadata: { hash: string; id: string; version: string };
   providerOptions?: { google: GoogleLanguageModelOptions };
   system: string;
   temperature?: number;
@@ -93,6 +99,7 @@ async function runWriterPrompt(params: RunWriterPromptParams) {
       models: activeModels.WRITER,
       outputSchema: null,
       prompt: params.prompt,
+      promptMetadata: params.promptMetadata,
       providerOptions: params.providerOptions ?? defaultProviderOptions,
       stream: false,
       system: params.system,
@@ -121,16 +128,19 @@ const SIMPLE_WRITERS = {
     buildSystemPrompt: buildApiWriterSystemPrompt,
     buildUserPrompt: buildApiWriterUserPrompt,
     phase: "writer_api",
+    prompt: analysisWriterApiSystem,
   },
   contributing: {
     buildSystemPrompt: buildContributingWriterSystemPrompt,
     buildUserPrompt: buildContributingWriterUserPrompt,
     phase: "writer_contributing",
+    prompt: analysisWriterContributingSystem,
   },
   readme: {
     buildSystemPrompt: buildReadmeWriterSystemPrompt,
     buildUserPrompt: buildReadmeWriterUserPrompt,
     phase: "writer_readme",
+    prompt: analysisWriterReadmeSystem,
   },
 } as const;
 
@@ -149,7 +159,12 @@ function runSimpleWriter(name: SimpleWriterName, args: SimpleWriterArgs): Promis
     workspaceId,
     branch,
   ] = args;
-  const { buildSystemPrompt, buildUserPrompt, phase } = SIMPLE_WRITERS[name];
+  const {
+    buildSystemPrompt,
+    buildUserPrompt,
+    phase,
+    prompt: promptDefinition,
+  } = SIMPLE_WRITERS[name];
 
   return runWriterPrompt({
     analysisId,
@@ -157,6 +172,11 @@ function runSimpleWriter(name: SimpleWriterName, args: SimpleWriterArgs): Promis
     phase,
     prompt: buildUserPrompt(payload, engineeringDossierPayload, context, allowedPaths),
     promptChars: payload.length + engineeringDossierPayload.length + context.length,
+    promptMetadata: {
+      hash: promptDefinition.hash,
+      id: promptDefinition.id,
+      version: promptDefinition.version,
+    },
     system: buildSystemPrompt(language),
     tools: buildRepositoryToolProfile(phase, userId, workspaceId, repoId, branch),
   });
@@ -205,6 +225,11 @@ export async function executeArchitectureWriter(
       moduleDependencyContextPayload.length +
       engineeringDossierPayload.length +
       context.length,
+    promptMetadata: {
+      hash: analysisWriterArchitectureSystem.hash,
+      id: analysisWriterArchitectureSystem.id,
+      version: analysisWriterArchitectureSystem.version,
+    },
     system: buildArchitectureWriterSystemPrompt(language),
     tools: buildRepositoryToolProfile("writer_architecture", userId, workspaceId, repoId, branch),
   });
@@ -395,6 +420,11 @@ export async function executeChangelogWriter(
       commitsJson: formatChangelogCommits(changelogContext.commits),
       pullRequestsJson: formatChangelogPullRequests(changelogContext.pullRequests),
     }),
+    promptMetadata: {
+      hash: analysisWriterChangelogSystem.hash,
+      id: analysisWriterChangelogSystem.id,
+      version: analysisWriterChangelogSystem.version,
+    },
     system: buildChangelogWriterSystemPrompt(language),
   });
 }

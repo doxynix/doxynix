@@ -42,8 +42,8 @@ const mocks = vi.hoisted(() => {
     docsChatTools,
     getActiveModels: vi.fn(),
     getPages: vi.fn(),
-    google: vi.fn(),
     modelStream,
+    resolveLanguageModel: vi.fn(),
     sanitizeMessages: vi.fn(),
     streamText: vi.fn(),
     toUIMessageStream: vi.fn(),
@@ -70,7 +70,9 @@ vi.mock("@/server/core/ai/control-token-sanitizer", async (importOriginal) => {
   };
 });
 vi.mock("@/server/core/ai/docs-chat.tool", () => ({ docsChatTools: mocks.docsChatTools }));
-vi.mock("@/server/core/ai/google", () => ({ google: mocks.google }));
+vi.mock("@/server/core/ai/resolve-language-model", () => ({
+  resolveLanguageModel: mocks.resolveLanguageModel,
+}));
 vi.mock("@/server/core/app-logger", () => ({ appLogger: mocks.appLogger }));
 vi.mock("@/server/core/ratelimit", () => ({
   docsChatGlobalLimiter: { limit: mocks.docsChatGlobalLimit },
@@ -131,9 +133,15 @@ beforeEach(() => {
   mocks.convertToModelMessages.mockResolvedValue(MODEL_MESSAGES);
   mocks.docsChatGlobalLimit.mockResolvedValue({ success: true });
   mocks.docsChatLimit.mockResolvedValue({ success: true });
-  mocks.getActiveModels.mockResolvedValue({ AGENT: ["gemini-docs"], SENTINEL: ["gemini-docs"] });
+  mocks.getActiveModels.mockResolvedValue({
+    AGENT: [{ id: "gemini-docs", provider: "google" }],
+    SENTINEL: [{ id: "gemini-docs", provider: "google" }],
+  });
   mocks.getPages.mockReturnValue(DOCS_PAGES);
-  mocks.google.mockImplementation((modelId: string) => ({ modelId, provider: "google" }));
+  mocks.resolveLanguageModel.mockImplementation((model: { id: string; provider: string }) => ({
+    modelId: model.id,
+    provider: model.provider,
+  }));
   mocks.streamText.mockReturnValue({ stream: mocks.modelStream });
   mocks.toUIMessageStream.mockImplementation(() => answerStream("Install with `dxnx setup`."));
 });
@@ -480,7 +488,10 @@ describe("POST /api/docs-chat", () => {
 
       const options = streamOptions();
 
-      expect(mocks.google).toHaveBeenCalledWith("gemini-docs");
+      expect(mocks.resolveLanguageModel).toHaveBeenCalledWith({
+        id: "gemini-docs",
+        provider: "google",
+      });
       expect(options.model).toEqual({ modelId: "gemini-docs", provider: "google" });
       expect(options.messages).toBe(MODEL_MESSAGES);
       expect(options.tools).toBe(mocks.docsChatTools);

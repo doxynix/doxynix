@@ -86,7 +86,7 @@ describe("executeSentinelPhase", () => {
       );
 
       const call = firstCall();
-      expect(call.models).toEqual(["gemini-2.0-flash-lite"]);
+      expect(call.models).toEqual([{ id: "gemini-2.0-flash-lite", provider: "google" }]);
       expect(call.outputSchema).toBe(sentinelSchema);
       expect(call.taskType).toBe("classification");
       expect(call.attemptMetadata).toEqual({ analysisId: "analysis-7", phase: "sentinel" });

@@ -12,6 +12,7 @@ import type { ProjectMap } from "../engine/core/analysis-result.schemas";
 import type { RepositoryEvidence } from "../engine/core/discovery.types";
 import type { RepoMetrics } from "../engine/core/metrics.types";
 import { buildMapperSkeleton } from "../logic/mapper-skeleton";
+import { analysisMapperSystem } from "./prompts/mapper/generated";
 import { buildMapperSystemPrompt, buildMapperUserPrompt } from "./prompts-refactored";
 
 export async function executeMapperPhase(
@@ -38,6 +39,11 @@ export async function executeMapperPhase(
       models: activeModels.CARTOGRAPHER,
       outputSchema: projectMapGenerationSchema,
       prompt: buildMapperUserPrompt(mapContext),
+      promptMetadata: {
+        hash: analysisMapperSystem.hash,
+        id: analysisMapperSystem.id,
+        version: analysisMapperSystem.version,
+      },
       providerOptions: {
         google: {
           safetySettings: SAFETY_SETTINGS,

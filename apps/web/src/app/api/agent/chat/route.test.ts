@@ -43,7 +43,6 @@ const mocks = vi.hoisted(() => ({
   getActiveModels: vi.fn(),
   getAgentTools: vi.fn(),
   getWorkspaceEntitlement: vi.fn(),
-  google: vi.fn(),
   isStepCount: vi.fn(),
   processMessageParts: vi.fn(),
   publish: vi.fn(),
@@ -51,6 +50,7 @@ const mocks = vi.hoisted(() => ({
   repoFindFirst: vi.fn(),
   repoFindUnique: vi.fn(),
   reserveUsage: vi.fn(),
+  resolveLanguageModel: vi.fn(),
   resolveRequestUserId: vi.fn(),
   resolveWorkspace: vi.fn(),
   sanitizeMessages: vi.fn(),
@@ -104,7 +104,9 @@ vi.mock("@/server/core/ai/control-token-sanitizer", async (importOriginal) => {
     },
   };
 });
-vi.mock("@/server/core/ai/google", () => ({ google: mocks.google }));
+vi.mock("@/server/core/ai/resolve-language-model", () => ({
+  resolveLanguageModel: mocks.resolveLanguageModel,
+}));
 vi.mock("@/server/core/app-logger", () => ({ appLogger: mocks.appLogger }));
 vi.mock("@/server/core/auth/resolve-session", () => ({
   resolveRequestUserId: mocks.resolveRequestUserId,
@@ -193,14 +195,19 @@ beforeEach(() => {
   vi.clearAllMocks();
   onEnd = undefined;
 
-  mocks.getActiveModels.mockResolvedValue({ AGENT: ["gemini-3-pro"], SENTINEL: ["gemini-flash"] });
+  mocks.getActiveModels.mockResolvedValue({
+    AGENT: [{ id: "gemini-3-pro", provider: "google" }],
+    SENTINEL: [{ id: "gemini-flash", provider: "google" }],
+  });
   mocks.getWorkspaceEntitlement.mockResolvedValue({ aiTokensPerMonth: null, hasAccess: true });
   mocks.processMessageParts.mockImplementation(async (parts: unknown) => parts);
   mocks.resolveRequestUserId.mockResolvedValue(USER_ID);
   mocks.resolveWorkspace.mockResolvedValue({ id: "ws-1", reset: false, role: "OWNER" });
   mocks.convertToModelMessages.mockImplementation(async (input: unknown) => ({ converted: input }));
   mocks.getAgentTools.mockReturnValue({ marker: "agent-tools" });
-  mocks.google.mockImplementation((modelId: string) => `google:${modelId}`);
+  mocks.resolveLanguageModel.mockImplementation(
+    (model: { id: string; provider: string }) => `${model.provider}:${model.id}`,
+  );
   mocks.isStepCount.mockImplementation((count: number) => ({ stopAfter: count }));
   mocks.repoFindFirst.mockResolvedValue(null);
   mocks.repoFindUnique.mockResolvedValue(null);
@@ -757,14 +764,20 @@ describe("POST /api/agent/chat session persistence and titles", () => {
   });
 
   it("falls back to the built-in title model when no SENTINEL model is configured", async () => {
-    mocks.getActiveModels.mockResolvedValue({ AGENT: ["gemini-3-pro"], SENTINEL: [] });
+    mocks.getActiveModels.mockResolvedValue({
+      AGENT: [{ id: "gemini-3-pro", provider: "google" }],
+      SENTINEL: [],
+    });
     mocks.chatSessionFindUnique.mockResolvedValue(null);
     mocks.generateText.mockResolvedValue({ text: "Fallback title" });
 
     await runChat();
     await onEnd?.({ messages, responseMessage: { parts: [] } });
 
-    expect(mocks.google).toHaveBeenCalledWith("gemini-3.5-flash-lite");
+    expect(mocks.resolveLanguageModel).toHaveBeenCalledWith({
+      id: "gemini-3.5-flash-lite",
+      provider: "google",
+    });
     expect(mocks.chatSessionUpdate).toHaveBeenCalledWith({
       data: { title: "Fallback title" },
       where: { id: SESSION_ID, userId: USER_ID },

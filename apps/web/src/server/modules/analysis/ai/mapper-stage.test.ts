@@ -130,7 +130,7 @@ describe("executeMapperPhase", () => {
       await runMapper();
 
       const call = firstCall();
-      expect(call.models).toEqual(["gemini-2.5-flash"]);
+      expect(call.models).toEqual([{ id: "gemini-2.5-flash", provider: "google" }]);
       expect(call.outputSchema).toBe(projectMapGenerationSchema);
       expect(call.taskType).toBe("reasoning");
       expect(call.attemptMetadata).toEqual({ analysisId: "analysis-1", phase: "mapper" });

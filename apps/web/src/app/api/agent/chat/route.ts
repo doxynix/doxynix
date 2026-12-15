@@ -24,7 +24,7 @@ import {
   isUiMessageOverBudget,
   sanitizeUiMessageTextParts,
 } from "@/server/core/ai/control-token-sanitizer";
-import { google } from "@/server/core/ai/google";
+import { resolveLanguageModel } from "@/server/core/ai/resolve-language-model";
 import { AppError } from "@/server/core/api-error";
 import { appLogger } from "@/server/core/app-logger";
 import { resolveRequestUserId } from "@/server/core/auth/resolve-session";
@@ -283,7 +283,7 @@ async function handler(req: Request) {
     experimental_toolApprovalSecret: TOOL_APPROVAL_SECRET,
     instructions: dynamicSystemPrompt,
     messages: modelMessages,
-    model: google(agentModelId),
+    model: resolveLanguageModel(agentModelId),
     onAbort: () => {
       void releaseUsage(prisma, {
         idempotencyKey: usageKey,
@@ -296,8 +296,8 @@ async function handler(req: Request) {
       try {
         await settleUsage(prisma, {
           idempotencyKey: usageKey,
-          model: agentModelId,
-          provider: "google",
+          model: agentModelId.id,
+          provider: agentModelId.provider,
           usage: mapUsageToTokenUsage(usage),
           workspaceId: workspace.id,
         });
@@ -354,10 +354,15 @@ async function handler(req: Request) {
             }
 
             if (rawUserText.trim().length > 0) {
-              const utilityModelId = activeModels.SENTINEL[0] ?? "gemini-3.5-flash-lite";
+              const utilityModel =
+                activeModels.SENTINEL[0] ??
+                ({
+                  id: "gemini-3.5-flash-lite",
+                  provider: "google",
+                } as const);
 
               const { text: generatedTitle } = await generateText({
-                model: google(utilityModelId),
+                model: resolveLanguageModel(utilityModel),
                 prompt: GENERATE_CHAT_TITLE_PROMPT(rawUserText),
                 temperature: 0.1,
               });

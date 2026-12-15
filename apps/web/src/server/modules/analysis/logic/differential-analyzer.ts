@@ -11,6 +11,7 @@ import { buildRepositoryToolProfile } from "@/server/domain/ai/ai-tools";
 import { extractAddedLinesFromPatch } from "@/server/modules/analysis/logic/git-diff-parser";
 import { callWithFallback } from "@/server/utils/call";
 
+import { analysisReviewPrSystem } from "../ai/prompts/review/pr/generated";
 import { buildPrReviewSystemPrompt, buildPrReviewUserPrompt } from "../ai/prompts-refactored";
 import { PrAiReviewOutputSchema } from "../analysis.schemas";
 import { PROJECT_POLICY_RULES } from "../engine/core/project-policy-rules";
@@ -231,6 +232,11 @@ export class DifferentialAnalyzer {
         models: activeModels.POWERFUL,
         outputSchema: PrAiReviewOutputSchema,
         prompt: buildPrReviewUserPrompt({ diffPayload, projectOverviewJson }),
+        promptMetadata: {
+          hash: analysisReviewPrSystem.hash,
+          id: analysisReviewPrSystem.id,
+          version: analysisReviewPrSystem.version,
+        },
         system: buildPrReviewSystemPrompt("English"),
         taskType: "classification",
         tools: buildRepositoryToolProfile(

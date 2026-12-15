@@ -9,7 +9,9 @@ vi.mock("@/server/core/app-logger", () => ({
 vi.mock("@/server/utils/call", () => ({ callWithFallback: vi.fn() }));
 
 vi.mock("@/server/core/ai/ai-constants", () => ({
-  getActiveModels: vi.fn(async () => ({ FAST: ["fast-model"], POWERFUL: ["powerful-model"] })),
+  getActiveModels: vi.fn(async () => ({
+    POWERFUL: [{ id: "powerful-model", provider: "google" }],
+  })),
 }));
 
 vi.mock("@/server/domain/ai/ai-tools", () => ({ buildRepositoryToolProfile: vi.fn(() => ({})) }));
@@ -918,7 +920,7 @@ ${"+a\n".repeat(301)}`;
     expect(callWithFallback).toHaveBeenCalledWith(
       expect.objectContaining({
         attemptMetadata: { operation: "pr-ai-diff-review", prNumber: 42, repoId: "repo-1" },
-        models: ["powerful-model"],
+        models: [{ id: "powerful-model", provider: "google" }],
         outputSchema: expect.anything(),
         taskType: "classification",
       }),

@@ -16,6 +16,7 @@ import { buildRequestStore, requestContext } from "@/server/utils/request-contex
 import { TASK_CONFIGS } from "@/server/utils/task-config";
 
 import { GITHUB_AGENT_SYSTEM_PROMPT } from "../agent.prompts";
+import { agentGithubSystem } from "../prompts/generated";
 
 export const agentGithubReplyTask = task({
   id: "agent-github-reply",
@@ -186,6 +187,11 @@ export const agentGithubReplyTask = task({
         models: activeModels.AGENT,
         outputSchema: null,
         prompt,
+        promptMetadata: {
+          hash: agentGithubSystem.hash,
+          id: agentGithubSystem.id,
+          version: agentGithubSystem.version,
+        },
         stepCount: 10,
         stream: false,
         system: GITHUB_AGENT_SYSTEM_PROMPT,

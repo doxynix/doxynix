@@ -6,6 +6,7 @@ import { buildRepositoryToolProfile } from "@/server/domain/ai/ai-tools";
 import { callWithFallback } from "@/server/utils/call";
 import { CodeOptimizer } from "@/server/utils/optimizers";
 
+import { analysisReviewSingleFileSystem } from "../ai/prompts/review/single-file/generated";
 import { buildSingleFileAnalysisPrompt } from "../ai/prompts-refactored";
 import {
   type FileActionInput,
@@ -75,6 +76,11 @@ export async function runQuickFileAudit(
     models: activeModels.POWERFUL,
     outputSchema: QuickFileAuditSchema,
     prompt: userPrompt,
+    promptMetadata: {
+      hash: analysisReviewSingleFileSystem.hash,
+      id: analysisReviewSingleFileSystem.id,
+      version: analysisReviewSingleFileSystem.version,
+    },
     system: systemPrompt,
     taskType: "classification",
     tools: buildRepositoryToolProfile(

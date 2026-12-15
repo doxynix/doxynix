@@ -274,7 +274,11 @@ describe("executeArchitectPhase", () => {
       await runArchitect();
 
       const call = firstCall();
-      expect(call.models).toEqual(["gemini-3.0-pro", "gemini-3.0-flash", "gemini-2.0-flash"]);
+      expect(call.models).toEqual([
+        { id: "gemini-3.0-pro", provider: "google" },
+        { id: "gemini-3.0-flash", provider: "google" },
+        { id: "gemini-2.0-flash", provider: "google" },
+      ]);
       expect(call.outputSchema).toBe(aiGenerationSchema);
       expect(call.taskType).toBe("reasoning");
       expect(call.providerOptions.google.safetySettings).toBe(SAFETY_SETTINGS);

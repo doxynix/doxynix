@@ -22,6 +22,7 @@ vi.mock("../ai/prompts-refactored", () => ({
 
 import type { OctokitInstance } from "@/server/core/github/github-client";
 
+import { analysisCodeFixerSystem } from "../ai/prompts/code-fixer/generated";
 import { FixService } from "./fix-generator";
 import type { FindingForFix } from "./pr.types";
 
@@ -144,8 +145,8 @@ describe("FixService.createFixFromAnalysis", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.getActiveModels.mockResolvedValue({
-      FALLBACK: ["fallback-model"],
-      POWERFUL: ["model-a"],
+      FALLBACK: [{ id: "fallback-model", provider: "google" }],
+      POWERFUL: [{ id: "model-a", provider: "google" }],
     });
     mocks.buildCodeFixerSystemPrompt.mockReturnValue("SYSTEM PROMPT");
     mocks.buildCodeFixerUserPrompt.mockReturnValue("USER PROMPT");
@@ -230,9 +231,14 @@ const token = process.env.TOKEN;
         prAnalysisId: "pr-analysis-1",
         repoId: "repo-1",
       },
-      models: ["model-a"],
+      models: [{ id: "model-a", provider: "google" }],
       outputSchema: null,
       prompt: "USER PROMPT",
+      promptMetadata: {
+        hash: analysisCodeFixerSystem.hash,
+        id: analysisCodeFixerSystem.id,
+        version: analysisCodeFixerSystem.version,
+      },
       providerOptions: { google: { safetySettings: mocks.SAFETY_SETTINGS } },
       stream: false,
       system: "SYSTEM PROMPT",
@@ -471,7 +477,10 @@ describe("FixService.createFixFromAnalysis patch shape", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.getActiveModels.mockResolvedValue({ FALLBACK: [], POWERFUL: ["model-a"] });
+    mocks.getActiveModels.mockResolvedValue({
+      FALLBACK: [],
+      POWERFUL: [{ id: "model-a", provider: "google" }],
+    });
     mocks.buildCodeFixerSystemPrompt.mockReturnValue("SYSTEM PROMPT");
     mocks.buildCodeFixerUserPrompt.mockReturnValue("USER PROMPT");
   });
@@ -594,7 +603,10 @@ describe("FixService.applySearchReplace logging", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.getActiveModels.mockResolvedValue({ FALLBACK: [], POWERFUL: ["model-a"] });
+    mocks.getActiveModels.mockResolvedValue({
+      FALLBACK: [],
+      POWERFUL: [{ id: "model-a", provider: "google" }],
+    });
     mocks.buildCodeFixerSystemPrompt.mockReturnValue("SYSTEM PROMPT");
     mocks.buildCodeFixerUserPrompt.mockReturnValue("USER PROMPT");
   });
@@ -692,7 +704,10 @@ const token = "safe";
 
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.getActiveModels.mockResolvedValue({ FALLBACK: [], POWERFUL: ["model-a"] });
+    mocks.getActiveModels.mockResolvedValue({
+      FALLBACK: [],
+      POWERFUL: [{ id: "model-a", provider: "google" }],
+    });
     mocks.buildCodeFixerSystemPrompt.mockReturnValue("SYSTEM PROMPT");
     mocks.buildCodeFixerUserPrompt.mockReturnValue("USER PROMPT");
   });

@@ -6,6 +6,7 @@ import { buildRepositoryToolProfile } from "@/server/domain/ai/ai-tools";
 import { callWithFallback } from "@/server/utils/call";
 import { CodeOptimizer } from "@/server/utils/optimizers";
 
+import { analysisCodeDocSystem } from "../ai/prompts/code-doc/generated";
 import { buildCodeDocSystemPrompt } from "../ai/prompts-refactored";
 import type { DocumentFilePreviewResult } from "../analysis.schemas";
 import { DocumentFilePreviewSchema } from "../analysis.schemas";
@@ -77,6 +78,11 @@ export async function runDocumentFilePreview(
     models: activeModels.WRITER,
     outputSchema: DocumentFilePreviewSchema,
     prompt: userPrompt,
+    promptMetadata: {
+      hash: analysisCodeDocSystem.hash,
+      id: analysisCodeDocSystem.id,
+      version: analysisCodeDocSystem.version,
+    },
     system: systemPrompt,
     taskType: "creative",
     tools: buildRepositoryToolProfile(

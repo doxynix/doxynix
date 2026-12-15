@@ -1,4 +1,3 @@
-import type { GoogleLanguageModelOptions } from "@ai-sdk/google";
 import { metadata } from "@trigger.dev/sdk";
 import * as ai from "ai";
 import { wrapAISDK } from "langsmith/experimental/vercel";
@@ -6,8 +5,14 @@ import type * as z from "zod";
 
 import { TRIGGER_CONFIG } from "@/shared/config/trigger";
 
-import { google } from "@/server/core/ai/google";
 import { LLM_TEMPERATURE_STRATEGY, type LLMTaskType } from "@/server/core/ai/llm-temperature";
+import {
+  getModelProfile,
+  type ModelRef,
+  type ProviderOptions,
+  type ReasoningLevel,
+} from "@/server/core/ai/model-profile";
+import { resolveLanguageModel } from "@/server/core/ai/resolve-language-model";
 import { isSchemaMismatchError } from "@/server/core/ai/schema-mismatch";
 import { appLogger } from "@/server/core/app-logger";
 import { upsertBillingIssue } from "@/server/core/billing/issue";
@@ -19,19 +24,17 @@ import { taskLogger } from "@/server/utils/task-logger";
 
 const tracedAi = wrapAISDK(ai);
 
-type GoogleModelId = Parameters<typeof google>[0];
-
 type CallWithFallbackProps<T> = {
   attemptMetadata?: Record<string, unknown>;
   frequencyPenalty?: number;
   maxOutputTokens?: number;
-  models: GoogleModelId[];
+  models: ModelRef[];
   outputSchema: null | z.ZodType<T>;
   presencePenalty?: number;
   prompt: string;
-  providerOptions?: {
-    google?: GoogleLanguageModelOptions;
-  };
+  promptMetadata?: { hash: string; id: string; version: string };
+  providerOptions?: ProviderOptions;
+  reasoning?: ReasoningLevel;
   stepCount?: number;
 
   stopSequences?: string[];
@@ -157,7 +160,7 @@ async function releaseAttempt(meter: null | UsageMeter, idempotencyKey: string):
 async function settleAttempt(
   meter: null | UsageMeter,
   idempotencyKey: string,
-  model: string,
+  model: ModelRef,
   usage: MeterUsage | null | undefined,
 ): Promise<void> {
   if (meter == null) {
@@ -168,8 +171,8 @@ async function settleAttempt(
     await settleUsage(prisma, {
       analysisId: meter.analysisId,
       idempotencyKey,
-      model,
-      provider: "google",
+      model: model.id,
+      provider: model.provider,
       usage: mapUsageToTokenUsage(usage),
       workspaceId: meter.workspaceId,
     });
@@ -177,8 +180,8 @@ async function settleAttempt(
     if (error instanceof UnknownModelPriceError) {
       try {
         await upsertBillingIssue(prisma, {
-          dedupeKey: `unknown_model_price:${model}`,
-          details: { model },
+          dedupeKey: `unknown_model_price:${model.id}`,
+          details: { model: model.id },
           kind: "UNKNOWN_MODEL_PRICE",
           severity: "CRITICAL",
           source: "usage_metering",
@@ -193,7 +196,7 @@ async function settleAttempt(
 
     appLogger.warn({
       error: error instanceof Error ? error.message : String(error),
-      model,
+      model: model.id,
       msg: "Usage settlement failed",
     });
 
@@ -209,7 +212,9 @@ export async function callWithFallback<T>({
   outputSchema,
   presencePenalty,
   prompt,
-  providerOptions,
+  promptMetadata,
+  providerOptions: providerOptionsFromCaller,
+  reasoning,
   stepCount = 10,
   stopSequences,
   stream = true,
@@ -225,9 +230,15 @@ export async function callWithFallback<T>({
   }
 
   const strategy = LLM_TEMPERATURE_STRATEGY[taskType];
-  const finalTemperature = temperature ?? strategy.temperature;
-  const finalTopK = topK ?? strategy.topK;
-  const finalTopP = topP ?? strategy.topP;
+  const finalReasoning = reasoning ?? strategy.reasoning;
+  const promptMeta =
+    promptMetadata == null
+      ? {}
+      : {
+          promptHash: promptMetadata.hash,
+          promptId: promptMetadata.id,
+          promptVersion: promptMetadata.version,
+        };
 
   // Metering never blocks the model call: a failure to resolve the workspace only means this call
   // is not attributed.
@@ -243,7 +254,24 @@ export async function callWithFallback<T>({
   let attemptIndex = 0;
   let lastError: unknown = null;
 
-  for (const modelName of models) {
+  for (const model of models) {
+    const profile = getModelProfile(model);
+    const profileOptions = profile.reasoningOptions(finalReasoning);
+    const providerOptions: ProviderOptions = { ...providerOptionsFromCaller };
+
+    for (const [provider, options] of Object.entries(profileOptions)) {
+      providerOptions[provider] = {
+        ...providerOptions[provider],
+        ...options,
+      };
+    }
+
+    const sampling = {
+      ...(profile.supportsTemperature ? { temperature } : {}),
+      ...(profile.supportsTopP ? { topK, topP } : {}),
+    };
+    const modelInstance = resolveLanguageModel(model);
+
     const attempts: Array<{ label: string; useTools: boolean }> =
       tools != null
         ? [
@@ -258,7 +286,7 @@ export async function callWithFallback<T>({
 
       try {
         attemptIndex += 1;
-        usageKey = `${meter?.workspaceId ?? "none"}:${meter?.analysisId ?? "none"}:${modelName}:${attempt.label}:${attemptIndex}`;
+        usageKey = `${meter?.workspaceId ?? "none"}:${meter?.analysisId ?? "none"}:${model.id}:${attempt.label}:${attemptIndex}`;
         reserved =
           meter == null
             ? false
@@ -270,10 +298,11 @@ export async function callWithFallback<T>({
 
         appLogger.info({
           attempt: attempt.label,
-          model: modelName,
+          model: model.id,
           msg: "Attempting model",
           taskType,
           ...attemptMetadata,
+          ...promptMeta,
         });
 
         if (outputSchema != null) {
@@ -282,7 +311,7 @@ export async function callWithFallback<T>({
             frequencyPenalty,
             instructions,
             maxOutputTokens,
-            model: google(modelName),
+            model: modelInstance,
             output: ai.Output.object({ schema: outputSchema }),
             presencePenalty,
             prompt,
@@ -292,17 +321,15 @@ export async function callWithFallback<T>({
             telemetry: {
               functionId: `gen-${taskType}`,
             },
-            temperature: finalTemperature,
+            ...sampling,
             timeout: { stepMs: LLM_API_TIMEOUT_MS },
             tools: activeTools,
-            topK: finalTopK,
-            topP: finalTopP,
           });
 
           taskLogger.success(
             `AI (${String(attemptMetadata.phase ?? taskType)}): responded successfully.`,
           );
-          await settleAttempt(meter, usageKey, modelName, result.usage);
+          await settleAttempt(meter, usageKey, model, result.usage);
           return result.output;
         }
 
@@ -312,7 +339,7 @@ export async function callWithFallback<T>({
             frequencyPenalty,
             instructions,
             maxOutputTokens,
-            model: google(modelName),
+            model: modelInstance,
             presencePenalty,
             prompt,
             providerOptions,
@@ -321,17 +348,15 @@ export async function callWithFallback<T>({
             telemetry: {
               functionId: `gen-text-${taskType}`,
             },
-            temperature: finalTemperature,
+            ...sampling,
             timeout: { stepMs: LLM_API_TIMEOUT_MS },
             tools: activeTools,
-            topK: finalTopK,
-            topP: finalTopP,
           });
 
           taskLogger.success(
             `AI Text (${String(attemptMetadata.phase ?? taskType)}): generated successfully.`,
           );
-          await settleAttempt(meter, usageKey, modelName, result.usage);
+          await settleAttempt(meter, usageKey, model, result.usage);
           // Irreducible: `T` is the same parameter the structured branch resolves via `outputSchema`, which the compiler cannot check when a caller passes null.
           return result.text as unknown as T;
         }
@@ -341,7 +366,7 @@ export async function callWithFallback<T>({
           frequencyPenalty,
           instructions,
           maxOutputTokens,
-          model: google(modelName),
+          model: modelInstance,
           presencePenalty,
           prompt,
           providerOptions,
@@ -350,11 +375,9 @@ export async function callWithFallback<T>({
           telemetry: {
             functionId: `stream-${taskType}`,
           },
-          temperature: finalTemperature,
+          ...sampling,
           timeout: { stepMs: LLM_API_TIMEOUT_MS },
           tools: activeTools,
-          topK: finalTopK,
-          topP: finalTopP,
         });
 
         let finalUsage: MeterUsage | null = null;
@@ -423,6 +446,7 @@ export async function callWithFallback<T>({
               taskType,
               totalUsage: part.totalUsage,
               ...attemptMetadata,
+              ...promptMeta,
             });
             break;
           }
@@ -439,7 +463,7 @@ export async function callWithFallback<T>({
         }
 
         taskLogger.success(`AI: finished generation.`);
-        await settleAttempt(meter, usageKey, modelName, finalUsage);
+        await settleAttempt(meter, usageKey, model, finalUsage);
         // Same caller's-assertion situation as the non-streaming text branch.
         return fullText as T;
       } catch (error) {
@@ -454,7 +478,7 @@ export async function callWithFallback<T>({
           attempt: attempt.label,
           error:
             error instanceof Error ? { message: error.message, name: error.name } : String(error),
-          model: modelName,
+          model: model.id,
           msg: schemaMismatch
             ? "Structured output schema mismatch, trying fallback attempt/model"
             : "Model call failed, trying next model",

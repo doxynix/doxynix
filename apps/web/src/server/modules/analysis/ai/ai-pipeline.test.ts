@@ -392,14 +392,18 @@ describe("runAiPipeline", () => {
         metrics: makeMetrics(SUPPLIED_DOCUMENTATION_INPUT),
       });
 
-      expect(onlyPhaseCall("sentinel").models).toEqual(["gemini-2.0-flash-lite"]);
+      expect(onlyPhaseCall("sentinel").models).toEqual([
+        { id: "gemini-2.0-flash-lite", provider: "google" },
+      ]);
       expect(onlyPhaseCall("sentinel").outputSchema).toBe(sentinelSchema);
-      expect(onlyPhaseCall("mapper").models).toEqual(["gemini-2.5-flash"]);
+      expect(onlyPhaseCall("mapper").models).toEqual([
+        { id: "gemini-2.5-flash", provider: "google" },
+      ]);
       expect(onlyPhaseCall("mapper").outputSchema).toBe(projectMapGenerationSchema);
       expect(onlyPhaseCall("architect").models).toEqual([
-        "gemini-3.0-pro",
-        "gemini-3.0-flash",
-        "gemini-2.0-flash",
+        { id: "gemini-3.0-pro", provider: "google" },
+        { id: "gemini-3.0-flash", provider: "google" },
+        { id: "gemini-2.0-flash", provider: "google" },
       ]);
       expect(onlyPhaseCall("architect").outputSchema).toBe(aiGenerationSchema);
 
