@@ -10,6 +10,7 @@
     "**/*.test.ts",
     "**/*.spec.ts",
     "**/prisma/migrations/**",
+    "**/prompts/**/generated.ts",
     "**/src/shared/ui/icons/**",
     "**/src/shared/ui/visuals/**",
     "**/src/shared/ui/core/**",

@@ -29,6 +29,7 @@
     "**/test-results/**",
     "**/prisma/generated/**",
     "**/prisma/migrations/**",
+    "**/prompts/**/generated.ts",
     "**/src/core/db/migrations/**",
     "**/drizzle/**",
     "**/disposable-domains.gen.ts",

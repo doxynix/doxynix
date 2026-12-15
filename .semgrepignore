@@ -14,6 +14,7 @@ patches/
 apps/web/prisma/schema.prisma
 apps/web/prisma/generated/
 apps/web/src/server/core/field-encryption/config.generated.ts
+apps/web/src/server/**/prompts/**/generated.ts
 apps/web/messages/en.d.json.ts
 packages/shared/src/enums/index.ts
 apps/siem-server/dist/
