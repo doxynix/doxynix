@@ -1,16 +1,12 @@
 import type { GoogleLanguageModelOptions, google } from "@ai-sdk/google";
-import { createOpenAI } from "@ai-sdk/openai";
 import { get } from "@vercel/global-config";
 import * as z from "zod";
 
-import { GROQ_API_KEY } from "@/shared/config/env.server";
-
 import { appLogger } from "@/server/core/app-logger";
 
-export const groq = createOpenAI({
-  apiKey: GROQ_API_KEY,
-  baseURL: "https://api.groq.com/openai/v1",
-});
+import { groq } from "./openai";
+
+export { groq };
 
 type GoogleModelId = Parameters<typeof google>[0];
 type GroqModelId = Parameters<typeof groq>[0];
