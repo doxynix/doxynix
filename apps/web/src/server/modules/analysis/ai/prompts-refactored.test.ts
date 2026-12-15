@@ -26,6 +26,29 @@ import {
   buildSingleFileAnalysisPrompt,
 } from "./prompts-refactored";
 
+describe("generated analysis prompts", () => {
+  it("has no model-specific control tokens", () => {
+    const outputs = [
+      buildSentinelSystemPrompt(),
+      buildMapperSystemPrompt(),
+      buildAnalysisSystemPrompt(),
+      buildApiWriterSystemPrompt(),
+      buildReadmeWriterSystemPrompt(),
+      buildContributingWriterSystemPrompt(),
+      buildChangelogWriterSystemPrompt(),
+      buildArchitectureWriterSystemPrompt(),
+      buildSingleFileAnalysisPrompt(),
+      buildPrReviewSystemPrompt(),
+      buildCodeDocSystemPrompt(),
+      buildCodeFixerSystemPrompt(),
+    ];
+
+    for (const output of outputs) {
+      expect(output).not.toContain("<|");
+    }
+  });
+});
+
 describe("untrusted content policy", () => {
   it("is present in every repository-reading stage system prompt", () => {
     const prompts = {
@@ -393,7 +416,7 @@ describe("buildCodeDocSystemPrompt", () => {
   it("includes code-documenter role", () => {
     const out = buildCodeDocSystemPrompt();
     expect(out).toContain("Technical Documentation Engineer");
-    expect(out).toContain("Search-and-Replace");
+    expect(out).toContain("structured Search-and-Replace edits");
     expect(out.length).toBeGreaterThan(50);
   });
 
