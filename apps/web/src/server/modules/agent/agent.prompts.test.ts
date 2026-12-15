@@ -9,30 +9,42 @@ import {
 const FORBIDDEN_PROMPT_PATTERNS = ["<|", "channel>thought", "Optimized for Gemma"];
 
 describe("agent prompts", () => {
-  it("contains no model control tokens in the default system prompt", () => {
+  it("does not contain model-specific control tokens", () => {
     // breaks when: a model control token or Gemma-specific instruction is reintroduced
     for (const pattern of FORBIDDEN_PROMPT_PATTERNS) {
       expect(AGENT_SYSTEM_PROMPT).not.toContain(pattern);
-    }
-    expect(AGENT_SYSTEM_PROMPT).toContain("<safety_guardrails>");
-    expect(AGENT_SYSTEM_PROMPT).toContain("<tool_usage_policy>");
-  });
-
-  it("contains no model control tokens in the GitHub system prompt", () => {
-    // breaks when: a model control token or Gemma-specific instruction is reintroduced
-    for (const pattern of FORBIDDEN_PROMPT_PATTERNS) {
       expect(GITHUB_AGENT_SYSTEM_PROMPT).not.toContain(pattern);
+      expect(GENERATE_CHAT_TITLE_PROMPT("hello")).not.toContain(pattern);
     }
-    expect(GITHUB_AGENT_SYSTEM_PROMPT).toContain("<safety_guardrails>");
-    expect(GITHUB_AGENT_SYSTEM_PROMPT).toContain("<tool_usage_policy>");
   });
 
-  it("contains no model control tokens in the rendered chat title prompt", () => {
-    // breaks when: a model control token or Gemma-specific instruction is reintroduced
-    const rendered = GENERATE_CHAT_TITLE_PROMPT("audit this repository");
-    for (const pattern of FORBIDDEN_PROMPT_PATTERNS) {
-      expect(rendered).not.toContain(pattern);
+  it("does not name a model family", () => {
+    // breaks when: a prompt starts targeting a specific model family
+    expect(AGENT_SYSTEM_PROMPT).not.toMatch(/gemma|gemini|claude|gpt/iu);
+    expect(GITHUB_AGENT_SYSTEM_PROMPT).not.toMatch(/gemma|gemini|claude|gpt/iu);
+  });
+
+  it("keeps the security policies and tool policy headings intact", () => {
+    // breaks when: a safety policy or tool policy section is dropped or renamed
+    for (const prompt of [AGENT_SYSTEM_PROMPT, GITHUB_AGENT_SYSTEM_PROMPT]) {
+      expect(prompt).toContain("<safety_guardrails>");
+      expect(prompt).toContain("</safety_guardrails>");
+      expect(prompt).toContain("# TOOL USAGE POLICY");
     }
-    expect(rendered).toContain("audit this repository");
+  });
+
+  it("states the untrusted-content policy", () => {
+    // breaks when: the untrusted-content policy is removed from either system prompt
+    expect(AGENT_SYSTEM_PROMPT).toContain("<untrusted_content_policy>");
+    expect(AGENT_SYSTEM_PROMPT).toContain("</untrusted_content_policy>");
+    expect(GITHUB_AGENT_SYSTEM_PROMPT).toContain("<untrusted_content_policy>");
+    expect(GITHUB_AGENT_SYSTEM_PROMPT).toContain("</untrusted_content_policy>");
+  });
+
+  it("renders the title variable", () => {
+    // breaks when: the title template stops interpolating userMessage
+    const rendered = GENERATE_CHAT_TITLE_PROMPT("check the staging audit");
+    expect(rendered).toContain("check the staging audit");
+    expect(rendered).not.toContain("{{userMessage}}");
   });
 });
