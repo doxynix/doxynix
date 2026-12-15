@@ -42,4 +42,11 @@ describe("buildDocsChatSystemPrompt", () => {
     expect(prompt).toContain("Plans are Hobby, Pro and Team.");
     expect(prompt).not.toContain("{{docsIndex}}");
   });
+
+  it("has no model-specific control tokens", () => {
+    const prompt = buildDocsChatSystemPrompt(PAGES);
+
+    expect(prompt).not.toContain("<|");
+    expect(prompt).not.toMatch(/gemma|gemini|claude|gpt/iu);
+  });
 });
