@@ -1,5 +1,13 @@
 import { dedent } from "es-toolkit";
 
+import {
+  analysisSharedAntiFluff,
+  analysisSharedOutputJson,
+  analysisSharedOutputMarkdown,
+  analysisSharedTraceability,
+  analysisSharedUntrustedContent,
+} from "../ai/prompts/_shared/generated";
+
 export const GroundingRules = {
   authoritative: (dataType: string = "metrics") =>
     `Treat the supplied \`${dataType}\` as authoritative. Do not contradict or override it with inferences.`,
@@ -33,12 +41,7 @@ export const OutputFormatRules = {
 };
 
 export const LanguageRules = {
-  antiFluff: dedent`
-    ANTI-FLUFF POLICY (CRITICAL):
-    - DO NOT use generic filler phrases (e.g., "This file is responsible for", "Overall, the system", "It is important to note").
-    - DO NOT use subjective adjectives (e.g., "simple", "easy", "good", "bad"). Use objective metrics ("high cyclomatic complexity", "tightly coupled").
-    - Maximize information density. Every sentence must contain a technical fact, a metric, or a specific architectural observation.
-    - Focus heavily on precise, expert-level technical vocabulary to ensure accurate activation of specialized MoE experts.`,
+  antiFluff: analysisSharedAntiFluff.template,
 
   codeBlockTitles: dedent`
     MANDATORY CODE BLOCK TITLES:
@@ -83,6 +86,13 @@ export const LanguageRules = {
 
   technicalTone: `Tone: Staff Engineer / Principal Architect. Highly analytical, objective, and data-driven.`,
 };
+
+export const SharedPromptRules = {
+  outputJson: analysisSharedOutputJson.template,
+  outputMarkdown: analysisSharedOutputMarkdown.template,
+  traceability: analysisSharedTraceability.template,
+  untrustedContent: analysisSharedUntrustedContent.template,
+} as const;
 
 export const BehavioralRules = {
   frameworkAware: (frameworks: string[] = []) =>

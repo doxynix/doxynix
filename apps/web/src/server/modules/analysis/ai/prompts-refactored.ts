@@ -7,16 +7,15 @@ import {
   GroundingRules,
   LanguageRules,
   OutputFormatRules,
+  SharedPromptRules,
 } from "@/server/modules/analysis/logic/prompt-rules";
+
+import { analysisSharedNoTheory } from "./prompts/_shared/generated";
 
 const safety = new SafetyContext("strict");
 
-const WRITER_TRACEABILITY_RULE = dedent`
-  Traceability is mandatory: every file, directory, module, route module, class, and function mention with a known repository location MUST be linked as [[path/to/file.ts]] using a path from \`allowed_repository_paths\`.
-  For functions/classes/modules, link to the containing file path. If no allowed path is known, write "unknown" instead of inventing a path.`;
-
-const NO_THEORY_CONSTRAINT = dedent`
-  CRITICAL NO-THEORY CONSTRAINT: Never explain baseline technologies, languages, libraries, or protocols (e.g., do NOT explain what Java, Spring, Express, Prisma, or JWT are). Assume the reader is a Senior/Staff Developer who understands the tech stack. Focus exclusively on the unique architecture, custom code patterns, explicit telemetry, and dependencies of THIS repository.`;
+const WRITER_TRACEABILITY_RULE = SharedPromptRules.traceability;
+const NO_THEORY_CONSTRAINT = analysisSharedNoTheory.template;
 
 export function buildSentinelSystemPrompt(): string {
   return PromptFactory.forRole("security-sentinel")
@@ -65,6 +64,7 @@ export function buildMapperSystemPrompt(): string {
       "Populate 'publicExports' with an explicit array of named exports, core classes, or primary interfaces exposed by each module.",
       "Generate a valid, syntax-clean 'mermaid_graph' representing the top-level dependency flow between the main modules.",
       NO_THEORY_CONSTRAINT,
+      SharedPromptRules.untrustedContent,
     )
     .withGrounding(
       GroundingRules.citeOnlyCanonical("file paths"),
@@ -118,6 +118,7 @@ export function buildAnalysisSystemPrompt(targetLanguage: string = "English"): s
       `**Paths**: In \`repository_facts\` and \`findings\`, every \`path\` within the \`evidence\` objects MUST appear exactly as listed in the <codebase> skeleton or \`hard_metrics\`.`,
       `**Metrics**: Treat \`hard_metrics.graphReliability\` as authoritative; do not contradict or override baseline measurements.`,
       "If critical evidence for a schema field is completely missing, omit that optional object or leave the array empty. Do not inject 'UNKNOWN' string tokens into strict enum fields.",
+      SharedPromptRules.untrustedContent,
     )
     .addSection(
       "THINKING PROTOCOL",
@@ -165,6 +166,7 @@ export function buildApiWriterSystemPrompt(targetLanguage: string = "English"): 
       WRITER_TRACEABILITY_RULE,
       BehavioralRules.primaryArtifact,
       NO_THEORY_CONSTRAINT,
+      SharedPromptRules.untrustedContent,
     )
     .addSection(
       "CONTRACT ANALYSIS",
@@ -242,6 +244,7 @@ export function buildReadmeWriterSystemPrompt(targetLanguage: string = "English"
       "Tone: Executive but highly technical. Explain what the system is, why it exists, and where a senior engineer should start.",
       "CRITICAL: Do not translate programmatic configurations, environment variable names, package coordinates, or CLI command tokens. Keep technical identifiers in English.",
       NO_THEORY_CONSTRAINT,
+      SharedPromptRules.untrustedContent,
     )
     .addSection(
       "INTERPRETATION RULES",
@@ -316,6 +319,7 @@ export function buildContributingWriterSystemPrompt(targetLanguage: string = "En
       WRITER_TRACEABILITY_RULE,
       "CRITICAL: Do not translate programmatic commands, CLI flags, technical vulnerability types (e.g., SQL Injection, XSS, CSRF), or file paths. Keep these identifiers in English.",
       NO_THEORY_CONSTRAINT,
+      SharedPromptRules.untrustedContent,
     )
     .addSection(
       "MANDATORY SECTIONS",
@@ -381,6 +385,7 @@ export function buildChangelogWriterSystemPrompt(targetLanguage: string = "Engli
       "Prefer high-density, values-based bullet points over chronological lists.",
       "CRITICAL: Do not translate Git hashes, version numbers, release dates, or library/package coordinates. Keep technical identifiers in English.",
       "Traceability: If pull requests or commits are mentioned, format them strictly as links using [[PR-XXX]] or [[commit-hash]] notation to tie entries back to the VCS system.",
+      SharedPromptRules.untrustedContent,
     )
     .withAntiFluff()
     .addSection(
@@ -436,6 +441,7 @@ export function buildCodeDocSystemPrompt(targetLanguage: string = "English"): st
       "Use exact language-specific idiomatic standards (KDoc for Kotlin, JSDoc/TSDoc for TypeScript).",
       "Do not translate technical code identifiers, programming language keywords, variable names, or syntax types inside comments (e.g., maintain {Context}, {SecretKey}, etc.). Only translate the human-readable description text.",
       NO_THEORY_CONSTRAINT,
+      SharedPromptRules.untrustedContent,
     )
     .addSection(
       "DOCUMENTATION STYLE GUIDE",
@@ -480,6 +486,7 @@ export function buildArchitectureWriterSystemPrompt(targetLanguage: string = "En
       "Tone: Staff Architect to Senior Developer. Analytical, specific, focused on data flow, structural integrity, trade-offs, and design rationale.",
       "CRITICAL: Do not translate programmatic identifiers, component aliases, or node IDs inside Mermaid diagrams. All graph syntax structure must use clean English tokens. Only translate the human-readable labels inside text brackets, e.g., NodeID[Текст на целевом языке].",
       NO_THEORY_CONSTRAINT,
+      SharedPromptRules.untrustedContent,
     )
     .addSection(
       "ARCHITECTURAL ANALYSIS",
@@ -569,6 +576,7 @@ export function buildSingleFileAnalysisPrompt(language: string = "English"): str
       LanguageRules.conciseness(5),
       LanguageRules.technicalTone,
       "GROUNDING: Do not flag unverified issues regarding external module imports, global types, or third-party libraries unless a strict logical contradiction is explicitly visible inside this single file.",
+      SharedPromptRules.untrustedContent,
     )
     .withOutputFormat(
       dedent`
@@ -593,6 +601,7 @@ export function buildPrReviewSystemPrompt(targetLanguage: string = "English"): s
       BehavioralRules.noHiddenAssumptions,
       "Do NOT flag missing imports or missing global definitions unless they constitute a direct logical contradiction in the changed lines.",
       NO_THEORY_CONSTRAINT,
+      SharedPromptRules.untrustedContent,
     )
     .withGrounding(
       "Analyze ONLY the changes in the provided diff. Do not assume or hallucinate files outside the context.",
