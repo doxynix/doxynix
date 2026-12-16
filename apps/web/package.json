@@ -56,6 +56,7 @@
     "lint:i18n-usage": "bun run scripts/check-i18n-usage.ts",
     "lint:locales": "bun run scripts/check-locales.ts",
     "lint:message-codes": "bun run scripts/check-message-codes.ts",
+    "prompt:eval": "bun scripts/prompt-eval.ts",
     "prompts:check": "bun scripts/prompts-gen.ts --check",
     "prompts:gen": "bun scripts/prompts-gen.ts",
     "repair:seed-drift": "bun scripts/benchmarks/repair-seed-drift.ts",
