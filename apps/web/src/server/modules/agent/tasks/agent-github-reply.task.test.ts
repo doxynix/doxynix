@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => ({
         deleteForIssueComment: vi.fn(),
         deleteForPullRequestComment: vi.fn(),
       },
+      repos: { getCollaboratorPermissionLevel: vi.fn() },
     },
   },
 }));
@@ -64,7 +65,11 @@ const WORKSPACE_ID = "0195a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5e";
 const COMMENT_ID = 991;
 const PR_NUMBER = 7;
 const AGENT_MODELS = [{ id: "agent-model", provider: "google" }];
-const TOOL_PROFILE = { searchCode: { description: "search" } };
+const TOOL_PROFILE = {
+  searchCode: { description: "search" },
+  triggerRepositoryAnalysis: { description: "analyze" },
+};
+const READ_ONLY_RULE = "The comment author does not have write access.";
 
 type Payload = {
   branch: string;
@@ -76,6 +81,7 @@ type Payload = {
   repoId: string;
   repoName: string;
   userId: string;
+  userLogin: string;
   workspaceId: string;
 };
 
@@ -98,6 +104,7 @@ const payload = (overrides: Partial<Payload> = {}): Payload => ({
   repoId: REPO_ID,
   repoName: "doxynix",
   userId: USER_ID,
+  userLogin: "ivan",
   workspaceId: WORKSPACE_ID,
   ...overrides,
 });
@@ -133,8 +140,11 @@ beforeEach(() => {
   mocks.getWorkspaceEntitlement.mockResolvedValue(ENTITLED);
   mocks.findInstallation.mockResolvedValue({ id: "654321" });
   mocks.getInstallationClient.mockReturnValue(mocks.octokit);
-  mocks.buildToolProfile.mockReturnValue(TOOL_PROFILE);
+  mocks.buildToolProfile.mockImplementation(() => ({ ...TOOL_PROFILE }));
   mocks.callWithFallback.mockResolvedValue("Use a Map for the lookup.");
+  mocks.octokit.rest.repos.getCollaboratorPermissionLevel.mockResolvedValue({
+    data: { permission: "write" },
+  });
 
   mocks.octokit.rest.reactions.createForIssueComment.mockResolvedValue({ data: { id: 42 } });
   mocks.octokit.rest.reactions.createForPullRequestReviewComment.mockResolvedValue({
@@ -275,6 +285,69 @@ describe("installation lookup", () => {
   });
 });
 
+describe("comment author permission", () => {
+  it("removes analysis triggering for a read-only commenter", async () => {
+    // breaks when: a read-only commenter can still reach triggerRepositoryAnalysis
+    mocks.octokit.rest.repos.getCollaboratorPermissionLevel.mockResolvedValue({
+      data: { permission: "read" },
+    });
+
+    await TASK.run(payload());
+
+    expect(mocks.octokit.rest.repos.getCollaboratorPermissionLevel).toHaveBeenCalledWith({
+      owner: "ivan",
+      repo: "doxynix",
+      username: "ivan",
+    });
+
+    const args = callArgs();
+    expect(args.tools).toEqual({ searchCode: { description: "search" } });
+    expect(args.prompt).toContain(READ_ONLY_RULE);
+  });
+
+  it("keeps analysis triggering for a write collaborator", async () => {
+    mocks.octokit.rest.repos.getCollaboratorPermissionLevel.mockResolvedValue({
+      data: { permission: "write" },
+    });
+
+    await TASK.run(payload());
+
+    const args = callArgs();
+    expect(args.tools).toEqual(TOOL_PROFILE);
+    expect(args.prompt).not.toContain(READ_ONLY_RULE);
+  });
+
+  it("keeps analysis triggering for an admin collaborator", async () => {
+    mocks.octokit.rest.repos.getCollaboratorPermissionLevel.mockResolvedValue({
+      data: { permission: "admin" },
+    });
+
+    await TASK.run(payload());
+
+    expect(callArgs().tools).toEqual(TOOL_PROFILE);
+  });
+
+  it("falls back to read-only when the permission lookup fails", async () => {
+    mocks.octokit.rest.repos.getCollaboratorPermissionLevel.mockRejectedValue(new Error("403"));
+
+    await TASK.run(payload());
+
+    const args = callArgs();
+    expect(args.tools).not.toHaveProperty("triggerRepositoryAnalysis");
+    expect(args.prompt).toContain(READ_ONLY_RULE);
+    expect(loggedMessage("warn")).toContain("github_agent_permission_lookup_failed");
+  });
+
+  it("skips the lookup and stays read-only when the author login is missing", async () => {
+    await TASK.run(payload({ userLogin: "" }));
+
+    const args = callArgs();
+    expect(mocks.octokit.rest.repos.getCollaboratorPermissionLevel).not.toHaveBeenCalled();
+    expect(args.tools).not.toHaveProperty("triggerRepositoryAnalysis");
+    expect(args.prompt).toContain(READ_ONLY_RULE);
+  });
+});
+
 describe("issue comment thread", () => {
   it("answers in the thread under the mention author's identity", async () => {
     const result = await TASK.run(payload());
@@ -298,7 +371,8 @@ describe("issue comment thread", () => {
       system: GITHUB_AGENT_SYSTEM_PROMPT,
       taskType: "creative",
     });
-    expect(args.tools).toBe(TOOL_PROFILE);
+    expect(args.tools).toEqual(TOOL_PROFILE);
+    expect(args.prompt).not.toContain(READ_ONLY_RULE);
     expect(args.prompt).toContain(`PR Number: ${PR_NUMBER}`);
     expect(args.prompt).toContain("why is this big?");
     expect(args.prompt).not.toContain("@doxynix");

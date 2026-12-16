@@ -70,6 +70,21 @@ export const agentGithubReplyTask = task({
 
     const botOctokit = getInstallationClient(Number(installation.id));
 
+    let canTriggerAnalysis = false;
+
+    if (payload.userLogin !== "") {
+      try {
+        const { data: permission } = await botOctokit.rest.repos.getCollaboratorPermissionLevel({
+          owner: payload.owner,
+          repo: payload.repoName,
+          username: payload.userLogin,
+        });
+        canTriggerAnalysis = permission.permission === "admin" || permission.permission === "write";
+      } catch (error) {
+        appLogger.warn({ error, msg: "github_agent_permission_lookup_failed" });
+      }
+    }
+
     let reactionId: number | undefined;
 
     try {
@@ -180,7 +195,20 @@ export const agentGithubReplyTask = task({
         Use your tools (like searchCode or readFile) to investigate the repository if needed.
         Write a high-density, professional technical response in Markdown.
         Always preserve a helpful, objective, and action-oriented tone.
+        ${canTriggerAnalysis ? "" : "The comment author does not have write access. Do not start analyses or imply that you changed anything. Answer from read-only tools."}
       `;
+
+      const tools = buildRepositoryToolProfile(
+        "github_agent",
+        payload.userId,
+        payload.workspaceId,
+        payload.repoId,
+        payload.branch,
+      );
+
+      if (!canTriggerAnalysis) {
+        delete tools.triggerRepositoryAnalysis;
+      }
 
       const result = await callWithFallback<unknown>({
         attemptMetadata: { operation: "agent-github-reply", workspaceId: payload.workspaceId },
@@ -196,13 +224,7 @@ export const agentGithubReplyTask = task({
         stream: false,
         system: GITHUB_AGENT_SYSTEM_PROMPT,
         taskType: "creative",
-        tools: buildRepositoryToolProfile(
-          "github_agent",
-          payload.userId,
-          payload.workspaceId,
-          payload.repoId,
-          payload.branch,
-        ),
+        tools,
       });
 
       const replyBody = typeof result === "string" ? result : JSON.stringify(result, null, 2);

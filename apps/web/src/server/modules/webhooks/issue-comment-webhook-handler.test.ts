@@ -41,7 +41,7 @@ const UNKNOWN_ANALYSIS_ID = "018f0000-0000-7000-8000-0000000000ff";
 function makePayload(body = "please take a look"): IssueCommentCreatedPayload {
   return {
     action: "created",
-    comment: { body, id: 991 },
+    comment: { body, id: 991, user: { login: "ivan" } },
     issue: { number: 7, title: "Bound the payload" },
     repository: {
       id: 4242,
@@ -146,6 +146,7 @@ describe("handleIssueCommentEvent", () => {
       prNumber: 7,
       repoId: REPO_ID,
       repoName: "doxynix",
+      userLogin: "ivan",
       workspaceId: "018f0000-0000-7000-8000-0000000000ee",
     });
   });

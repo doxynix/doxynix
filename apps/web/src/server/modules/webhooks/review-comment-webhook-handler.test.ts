@@ -13,7 +13,7 @@ const REPO_ID = "018f0000-0000-7000-8000-0000000000cc";
 function makePayload(body = "@doxynix why is this big?"): PullRequestReviewCommentPayload {
   return {
     action: "created",
-    comment: { body, id: 991 },
+    comment: { body, id: 991, user: { login: "ivan" } },
     pull_request: { number: 7, title: "Bound the payload" },
     repository: { id: 4242, name: "doxynix", owner: { login: "ivan" } },
     sender: { avatar_url: "https://avatars.ivan", login: "ivan", type: "User" },
@@ -45,6 +45,7 @@ describe("handleReviewCommentEvent", () => {
         repoId: REPO_ID,
         repoName: "doxynix",
         userId: "018f0000-0000-7000-8000-0000000000dd",
+        userLogin: "ivan",
         workspaceId: "018f0000-0000-7000-8000-0000000000ee",
       },
     ]);

@@ -37,6 +37,7 @@ export async function handleReviewCommentEvent(
     repoId: repo.id,
     repoName: payload.repository.name,
     userId: repo.createdByUserId,
+    userLogin: payload.comment.user?.login ?? "",
     workspaceId: repo.workspaceId,
   }));
 }
