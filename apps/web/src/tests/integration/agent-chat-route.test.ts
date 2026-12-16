@@ -52,8 +52,10 @@ vi.mock("@/server/core/workspaces/resolve-workspace", () => ({
   resolveWorkspace: async () => ({ id: mocks.currentWorkspaceId, reset: false, role: "OWNER" }),
 }));
 vi.mock("@/server/modules/agent/agent.tools", () => ({
-  APPROVAL_TOOLS: [],
   getAgentTools: () => ({}),
+}));
+vi.mock("@/server/modules/agent/tool-metadata", () => ({
+  APPROVAL_TOOLS: [],
 }));
 
 import { POST } from "@/app/api/agent/chat/route";

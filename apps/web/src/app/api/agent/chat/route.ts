@@ -39,9 +39,10 @@ import {
   AGENT_SYSTEM_PROMPT,
   GENERATE_CHAT_TITLE_PROMPT,
 } from "@/server/modules/agent/agent.prompts";
-import { APPROVAL_TOOLS, getAgentTools } from "@/server/modules/agent/agent.tools";
+import { getAgentTools } from "@/server/modules/agent/agent.tools";
 import { processMessageParts } from "@/server/modules/agent/agent-storage";
 import { ToolBudget } from "@/server/modules/agent/tool-budget";
+import { APPROVAL_TOOLS } from "@/server/modules/agent/tool-metadata";
 import { requestContext } from "@/server/utils/request-context";
 import { withApiHandler } from "@/server/utils/with-api-handler";
 

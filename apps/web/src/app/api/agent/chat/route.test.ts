@@ -129,8 +129,10 @@ vi.mock("@/server/modules/agent/agent-storage", () => ({
   processMessageParts: mocks.processMessageParts,
 }));
 vi.mock("@/server/modules/agent/agent.tools", () => ({
-  APPROVAL_TOOLS: ["applyFix", "openPullRequest"],
   getAgentTools: mocks.getAgentTools,
+}));
+vi.mock("@/server/modules/agent/tool-metadata", () => ({
+  APPROVAL_TOOLS: ["applyFix", "openPullRequest"],
 }));
 
 import { POST } from "./route";

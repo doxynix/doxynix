@@ -18,42 +18,7 @@ export const AgentFixFindingSchema: z.ZodType<CreateFixFindings[number]> = z.obj
   type: z.string(),
 });
 
-// Every non-read tool is withheld from MCP: without an interactive chat nothing can confirm a write.
-// Key management is not listed here; it lives in admin.tools.ts and never enters this registry.
-export const MUTATION_TOOLS = [
-  "applyFix",
-  "clearReadNotifications",
-  "clearStaging",
-  "createFix",
-  "deleteRepository",
-  "documentFile",
-  "markAllNotificationsAsRead",
-  "markNotificationAsRead",
-  "openPullRequest",
-  "pinAuditToDocuments",
-  "quickFileAudit",
-  "registerRepository",
-  "stageFile",
-  "stageGeneratedFix",
-  "triggerRepositoryAnalysis",
-  "unstageFile",
-  "updateUserProfile",
-] as const;
-
-// The high-risk subset the chat UI asks the user to confirm: destructive, publishing or
-// token-costing writes. Reversible staging, notification and profile writes stay out of the modal.
-export const APPROVAL_TOOLS = [
-  "applyFix",
-  "createFix",
-  "deleteRepository",
-  "documentFile",
-  "openPullRequest",
-  "quickFileAudit",
-  "registerRepository",
-  "stageFile",
-  "stageGeneratedFix",
-  "triggerRepositoryAnalysis",
-] as const;
+export { APPROVAL_TOOLS, MCP_TOOLS, MUTATION_TOOLS } from "./tool-metadata";
 
 const buildAgentTools = (currentRepoId?: string) => ({
   applyFix: tool({
