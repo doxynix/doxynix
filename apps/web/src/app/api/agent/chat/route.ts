@@ -24,6 +24,7 @@ import {
   isUiMessageOverBudget,
   sanitizeUiMessageTextParts,
 } from "@/server/core/ai/control-token-sanitizer";
+import { getModelProfile } from "@/server/core/ai/model-profile";
 import { resolveLanguageModel } from "@/server/core/ai/resolve-language-model";
 import { AppError } from "@/server/core/api-error";
 import { appLogger } from "@/server/core/app-logger";
@@ -364,7 +365,7 @@ async function handler(req: Request) {
               const { text: generatedTitle } = await generateText({
                 model: resolveLanguageModel(utilityModel),
                 prompt: GENERATE_CHAT_TITLE_PROMPT(rawUserText),
-                temperature: 0.1,
+                ...(getModelProfile(utilityModel).supportsTemperature ? { temperature: 0.1 } : {}),
               });
 
               const cleanedTitle = generatedTitle.trim().replace(/^["']/, "").replace(/["']$/, "");

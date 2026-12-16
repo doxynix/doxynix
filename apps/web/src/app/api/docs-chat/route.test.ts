@@ -9,7 +9,7 @@ type StreamTextOptions = {
   messages: unknown[];
   model: unknown;
   stopWhen: (args: { steps: unknown[] }) => boolean;
-  temperature: number;
+  temperature?: number;
   timeout: { chunkMs: number; stepMs: number; toolMs: number };
   tools: unknown;
 };
@@ -495,7 +495,7 @@ describe("POST /api/docs-chat", () => {
       expect(options.model).toEqual({ modelId: "gemini-docs", provider: "google" });
       expect(options.messages).toBe(MODEL_MESSAGES);
       expect(options.tools).toBe(mocks.docsChatTools);
-      expect(options.temperature).toBe(0.2);
+      expect(options).not.toHaveProperty("temperature");
       expect(options.maxOutputTokens).toBe(900);
       expect(options.timeout).toEqual({ chunkMs: 15_000, stepMs: 30_000, toolMs: 10_000 });
       expect(options.abortSignal).toBe(request.signal);
@@ -504,6 +504,17 @@ describe("POST /api/docs-chat", () => {
       );
       expect(options.instructions).toContain("- /docs/billing — Billing");
       expect(mocks.getPages).toHaveBeenCalledTimes(1);
+    });
+
+    it("passes temperature only for providers whose profile supports it", async () => {
+      mocks.getActiveModels.mockResolvedValueOnce({
+        AGENT: [{ id: "claude-docs", provider: "anthropic" }],
+        SENTINEL: [],
+      });
+
+      await requestWith({ messages: userSaid("How do I install the CLI?") });
+
+      expect(streamOptions().temperature).toBe(0.2);
     });
 
     it("stops the tool loop after four steps", async () => {

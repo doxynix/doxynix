@@ -719,6 +719,12 @@ describe("POST /api/agent/chat session persistence and titles", () => {
       data: { id: SESSION_ID, repoId: null, title: "New Chat", userId: USER_ID },
     });
     expect(mocks.generateText).toHaveBeenCalledTimes(1);
+    const titleCall = mocks.generateText.mock.calls.at(-1)?.[0] as {
+      model: unknown;
+      temperature?: number;
+    };
+    expect(titleCall.model).toBe("google:gemini-flash");
+    expect(titleCall).not.toHaveProperty("temperature");
     expect(mocks.chatSessionUpdate).toHaveBeenCalledWith({
       data: { title: "Broken login button" },
       where: { id: SESSION_ID, userId: USER_ID },
@@ -781,6 +787,27 @@ describe("POST /api/agent/chat session persistence and titles", () => {
     expect(mocks.chatSessionUpdate).toHaveBeenCalledWith({
       data: { title: "Fallback title" },
       where: { id: SESSION_ID, userId: USER_ID },
+    });
+  });
+
+  it("passes temperature only for title models whose profile supports it", async () => {
+    mocks.getActiveModels.mockResolvedValue({
+      AGENT: [{ id: "gemini-3-pro", provider: "google" }],
+      SENTINEL: [{ id: "claude-3-5-haiku", provider: "anthropic" }],
+    });
+    mocks.chatSessionFindUnique.mockResolvedValue(null);
+    mocks.generateText.mockResolvedValue({ text: "Anthropic title" });
+
+    await runChat();
+    await onEnd?.({ messages, responseMessage: { parts: [] } });
+
+    expect(mocks.resolveLanguageModel).toHaveBeenCalledWith({
+      id: "claude-3-5-haiku",
+      provider: "anthropic",
+    });
+    expect(mocks.generateText.mock.calls.at(-1)?.[0]).toMatchObject({
+      model: "anthropic:claude-3-5-haiku",
+      temperature: 0.1,
     });
   });
 

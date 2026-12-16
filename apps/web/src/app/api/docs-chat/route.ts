@@ -20,6 +20,7 @@ import {
 } from "@/server/core/ai/control-token-sanitizer";
 import { buildDocsChatSystemPrompt } from "@/server/core/ai/docs-chat.prompt";
 import { docsChatTools } from "@/server/core/ai/docs-chat.tool";
+import { getModelProfile } from "@/server/core/ai/model-profile";
 import { resolveLanguageModel } from "@/server/core/ai/resolve-language-model";
 import { AppError } from "@/server/core/api-error";
 import { appLogger } from "@/server/core/app-logger";
@@ -189,7 +190,7 @@ async function handler(req: Request) {
       appLogger.error({ error, msg: "docs_chat.stream_failed" });
     },
     stopWhen: isStepCount(4),
-    temperature: 0.2,
+    ...(getModelProfile(modelId).supportsTemperature ? { temperature: 0.2 } : {}),
     timeout: { chunkMs: 15_000, stepMs: 30_000, toolMs: 10_000 },
     tools: docsChatTools,
   });
