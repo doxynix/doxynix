@@ -49,7 +49,12 @@ import type { FileNode } from "@/entities/repo/model/repo-setup.types";
 import { useRepoBranch } from "@/entities/repo/model/use-repo-branch";
 import { RepoStatusBar } from "@/entities/repo/ui/repo-status-bar";
 
-import { isBusy, type PendingAction, shouldShowAuditPanel } from "../model/repo-code-view";
+import {
+  getFileActionSkipReason,
+  isBusy,
+  type PendingAction,
+  shouldShowAuditPanel,
+} from "../model/repo-code-view";
 import { RepoCodeActionButton } from "./repo-code-action-button";
 import { RepoSearchPanel } from "./repo-code-search-panel";
 import { CodeSkeleton } from "./repo-code-skeleton";
@@ -173,7 +178,15 @@ export function RepoCodeBrowser({
       onMutate: () => {
         setActionError(null);
       },
-      onSuccess: () => toast.info(t("repo_code_audit_started")),
+      onSuccess: (result) => {
+        const skipReason = getFileActionSkipReason(result);
+        if (skipReason != null) {
+          setPending(null);
+          toast.warning(skipReason);
+          return;
+        }
+        toast.info(t("repo_code_audit_started"));
+      },
     }),
   );
 
@@ -186,7 +199,15 @@ export function RepoCodeBrowser({
       onMutate: () => {
         setActionError(null);
       },
-      onSuccess: () => toast.info(t("repo_code_docgen_started")),
+      onSuccess: (result) => {
+        const skipReason = getFileActionSkipReason(result);
+        if (skipReason != null) {
+          setPending(null);
+          toast.warning(skipReason);
+          return;
+        }
+        toast.info(t("repo_code_docgen_started"));
+      },
     }),
   );
 

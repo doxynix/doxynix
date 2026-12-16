@@ -35,7 +35,12 @@ export const analysisPrFixesRouter = {
   clearStaging: workspaceProcedure
     .input(z.object({ repoId: z.uuid() }))
     .mutation(async ({ ctx, input }) => {
-      return stagingService.clearStaging(ctx.session.user.id, input.repoId);
+      return stagingService.clearStaging(
+        ctx.db,
+        ctx.workspace.id,
+        ctx.session.user.id,
+        input.repoId,
+      );
     }),
   configureRepository: workspaceProcedure
     .input(UpdatePRConfigInput)
@@ -117,7 +122,12 @@ export const analysisPrFixesRouter = {
   getStagedFiles: workspaceProcedure
     .input(z.object({ repoId: z.uuid() }))
     .query(async ({ ctx, input }) => {
-      return stagingService.getStagedFiles(ctx.session.user.id, input.repoId);
+      return stagingService.getStagedFiles(
+        ctx.db,
+        ctx.workspace.id,
+        ctx.session.user.id,
+        input.repoId,
+      );
     }),
   listFixes: workspaceProcedure
     .input(z.object({ prAnalysisId: z.uuid() }).extend(cursorPageSchema(50).shape))
@@ -152,6 +162,8 @@ export const analysisPrFixesRouter = {
     )
     .mutation(async ({ ctx, input }) => {
       return stagingService.stageFile(
+        ctx.db,
+        ctx.workspace.id,
         ctx.session.user.id,
         input.repoId,
         input.filePath,
@@ -177,6 +189,12 @@ export const analysisPrFixesRouter = {
   unstageFile: workspaceProcedure
     .input(z.object({ filePath: z.string(), repoId: z.uuid() }))
     .mutation(async ({ ctx, input }) => {
-      return stagingService.unstageFile(ctx.session.user.id, input.repoId, input.filePath);
+      return stagingService.unstageFile(
+        ctx.db,
+        ctx.workspace.id,
+        ctx.session.user.id,
+        input.repoId,
+        input.filePath,
+      );
     }),
 };

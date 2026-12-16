@@ -1948,17 +1948,6 @@
     ]
   },
   {
-    "author": "zhzluke96",
-    "authorLink": "https://github.com/lenML",
-    "avatar": "https://github.com/lenml.png?size=96",
-    "packages": [
-      {
-        "license": "Apache-2.0",
-        "name": "@lenml/tokenizer-gemma2"
-      }
-    ]
-  },
-  {
     "author": "Zihua Li",
     "authorLink": "https://github.com/redis",
     "avatar": "https://github.com/redis.png?size=96",

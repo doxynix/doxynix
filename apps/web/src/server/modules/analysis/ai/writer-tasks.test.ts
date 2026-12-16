@@ -154,7 +154,10 @@ describe("simple writers", () => {
       await execute(...SIMPLE_ARGS);
 
       const call = callAt(0);
-      expect(call.models).toEqual(WRITER_MODELS);
+      expect(call.models).toEqual([
+        { id: "gemini-3.0-flash", provider: "google" },
+        { id: "gemini-2.0-flash", provider: "google" },
+      ]);
       expect(call.outputSchema).toBeNull();
       expect(call.stream).toBe(false);
       expect(call.taskType).toBe("creative");
@@ -180,7 +183,6 @@ describe("simple writers", () => {
     await execute(...SIMPLE_ARGS);
 
     const { system } = callAt(0);
-    expect(system.startsWith("<|think|>")).toBe(true);
     expect(system).toContain("Output ALL text in **Russian**.");
   });
 });

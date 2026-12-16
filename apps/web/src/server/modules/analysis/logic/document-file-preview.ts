@@ -1,10 +1,12 @@
 import type * as z from "zod";
 
 import { getActiveModels } from "@/server/core/ai/ai-constants";
+import { wrapUntrusted } from "@/server/core/ai/untrusted-content";
 import { buildRepositoryToolProfile } from "@/server/domain/ai/ai-tools";
 import { callWithFallback } from "@/server/utils/call";
 import { CodeOptimizer } from "@/server/utils/optimizers";
 
+import { analysisCodeDocSystem } from "../ai/prompts/code-doc/generated";
 import { buildCodeDocSystemPrompt } from "../ai/prompts-refactored";
 import type { DocumentFilePreviewResult } from "../analysis.schemas";
 import { DocumentFilePreviewSchema } from "../analysis.schemas";
@@ -59,9 +61,7 @@ export async function runDocumentFilePreview(
   ].join("\n");
 
   const userPrompt = [
-    `<target_file path="${input.path}">`,
-    cleanedCode,
-    "</target_file>",
+    wrapUntrusted("untrusted_target_file", cleanedCode, { path: input.path }),
     contextSection,
   ]
     .filter(Boolean)
@@ -78,6 +78,11 @@ export async function runDocumentFilePreview(
     models: activeModels.WRITER,
     outputSchema: DocumentFilePreviewSchema,
     prompt: userPrompt,
+    promptMetadata: {
+      hash: analysisCodeDocSystem.hash,
+      id: analysisCodeDocSystem.id,
+      version: analysisCodeDocSystem.version,
+    },
     system: systemPrompt,
     taskType: "creative",
     tools: buildRepositoryToolProfile(

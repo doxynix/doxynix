@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import type * as ControlTokenSanitizer from "@/server/core/ai/control-token-sanitizer";
+
 type StreamTextOptions = {
   abortSignal: AbortSignal;
   instructions: string;
@@ -7,7 +9,7 @@ type StreamTextOptions = {
   messages: unknown[];
   model: unknown;
   stopWhen: (args: { steps: unknown[] }) => boolean;
-  temperature: number;
+  temperature?: number;
   timeout: { chunkMs: number; stepMs: number; toolMs: number };
   tools: unknown;
 };
@@ -40,8 +42,9 @@ const mocks = vi.hoisted(() => {
     docsChatTools,
     getActiveModels: vi.fn(),
     getPages: vi.fn(),
-    google: vi.fn(),
     modelStream,
+    resolveLanguageModel: vi.fn(),
+    sanitizeMessages: vi.fn(),
     streamText: vi.fn(),
     toUIMessageStream: vi.fn(),
   };
@@ -55,8 +58,21 @@ vi.mock("ai", async (importOriginal) => ({
 }));
 
 vi.mock("@/server/core/ai/ai-constants", () => ({ getActiveModels: mocks.getActiveModels }));
+vi.mock("@/server/core/ai/control-token-sanitizer", async (importOriginal) => {
+  const actual = await importOriginal<typeof ControlTokenSanitizer>();
+
+  return {
+    ...actual,
+    sanitizeUiMessageTextParts: <T extends { parts?: unknown }>(messages: T[]) => {
+      mocks.sanitizeMessages(messages);
+      return actual.sanitizeUiMessageTextParts(messages);
+    },
+  };
+});
 vi.mock("@/server/core/ai/docs-chat.tool", () => ({ docsChatTools: mocks.docsChatTools }));
-vi.mock("@/server/core/ai/google", () => ({ google: mocks.google }));
+vi.mock("@/server/core/ai/resolve-language-model", () => ({
+  resolveLanguageModel: mocks.resolveLanguageModel,
+}));
 vi.mock("@/server/core/app-logger", () => ({ appLogger: mocks.appLogger }));
 vi.mock("@/server/core/ratelimit", () => ({
   docsChatGlobalLimiter: { limit: mocks.docsChatGlobalLimit },
@@ -117,9 +133,15 @@ beforeEach(() => {
   mocks.convertToModelMessages.mockResolvedValue(MODEL_MESSAGES);
   mocks.docsChatGlobalLimit.mockResolvedValue({ success: true });
   mocks.docsChatLimit.mockResolvedValue({ success: true });
-  mocks.getActiveModels.mockResolvedValue({ AGENT: ["gemini-docs"], SENTINEL: ["gemini-docs"] });
+  mocks.getActiveModels.mockResolvedValue({
+    AGENT: [{ id: "gemini-docs", provider: "google" }],
+    SENTINEL: [{ id: "gemini-docs", provider: "google" }],
+  });
   mocks.getPages.mockReturnValue(DOCS_PAGES);
-  mocks.google.mockImplementation((modelId: string) => ({ modelId, provider: "google" }));
+  mocks.resolveLanguageModel.mockImplementation((model: { id: string; provider: string }) => ({
+    modelId: model.id,
+    provider: model.provider,
+  }));
   mocks.streamText.mockReturnValue({ stream: mocks.modelStream });
   mocks.toUIMessageStream.mockImplementation(() => answerStream("Install with `dxnx setup`."));
 });
@@ -231,6 +253,187 @@ describe("POST /api/docs-chat", () => {
       expect(res.status).toBe(200);
       expect(mocks.convertToModelMessages).toHaveBeenCalledWith(messages);
     });
+
+    it("strips model control tokens from the question and the history", async () => {
+      // breaks when: the raw client history is forwarded to the model converter
+      const messages = [
+        {
+          id: "msg-1",
+          parts: [{ text: "<|think|>How do I install<|THINK|> the CLI?", type: "text" }],
+          role: "user",
+        },
+        {
+          id: "msg-2",
+          parts: [{ text: "<|channel>thought", type: "reasoning" }],
+          role: "assistant",
+        },
+      ];
+
+      const res = await requestWith({ messages });
+
+      expect(res.status).toBe(200);
+      expect(mocks.convertToModelMessages).toHaveBeenCalledWith([
+        { id: "msg-1", parts: [{ text: "How do I install the CLI?", type: "text" }], role: "user" },
+        { id: "msg-2", parts: [{ text: "", type: "reasoning" }], role: "assistant" },
+      ]);
+    });
+
+    it("rejects a question that only exists as control tokens", async () => {
+      const res = await requestWith({ messages: userSaid("<|think|>") });
+
+      expect(res.status).toBe(400);
+      await expect(res.json()).resolves.toMatchObject({
+        error: { code: "BAD_REQUEST", message: "Invalid question" },
+      });
+      // The limiter spends its token on the raw request before any sanitizing work happens.
+      expect(mocks.docsChatLimit).toHaveBeenCalled();
+      expect(mocks.sanitizeMessages).toHaveBeenCalledTimes(1);
+      expect(mocks.convertToModelMessages).not.toHaveBeenCalled();
+    });
+
+    it("answers 400 instead of 500 when a message's parts field is not an array", async () => {
+      const res = await requestWith({
+        messages: [{ id: "msg-1", parts: "nope", role: "user" }],
+      });
+
+      expect(res.status).toBe(400);
+      await expect(res.json()).resolves.toMatchObject({
+        error: { code: "BAD_REQUEST", message: "Invalid messages" },
+      });
+      expect(mocks.sanitizeMessages).not.toHaveBeenCalled();
+      expect(mocks.streamText).not.toHaveBeenCalled();
+    });
+
+    it("answers 400 instead of 500 when a message element is null", async () => {
+      const res = await requestWith({ messages: [null] });
+
+      expect(res.status).toBe(400);
+      await expect(res.json()).resolves.toMatchObject({
+        error: { code: "BAD_REQUEST", message: "Invalid messages" },
+      });
+      expect(mocks.sanitizeMessages).not.toHaveBeenCalled();
+      expect(mocks.streamText).not.toHaveBeenCalled();
+    });
+
+    it("answers 400 instead of 500 when a part element is null", async () => {
+      const res = await requestWith({
+        messages: [{ id: "msg-1", parts: [null], role: "user" }],
+      });
+
+      expect(res.status).toBe(400);
+      await expect(res.json()).resolves.toMatchObject({
+        error: { code: "BAD_REQUEST", message: "Invalid messages" },
+      });
+      expect(mocks.sanitizeMessages).not.toHaveBeenCalled();
+      expect(mocks.streamText).not.toHaveBeenCalled();
+    });
+
+    it("answers 400 when sanitization neutralizes a trailing part past the node cap", async () => {
+      // breaks when: a nulled trailing part reaches the SDK converter.
+      const messages = [
+        {
+          id: "msg-1",
+          parts: [
+            {
+              extra: Array.from({ length: 50_000 }, () => 0),
+              text: "How do I install the CLI?",
+              type: "text",
+            },
+            { text: "trailing", type: "text" },
+          ],
+          role: "user",
+        },
+      ];
+
+      const res = await requestWith({ messages });
+
+      expect(res.status).toBe(400);
+      await expect(res.json()).resolves.toMatchObject({
+        error: { code: "BAD_REQUEST", message: "Invalid messages" },
+      });
+      expect(mocks.docsChatLimit).toHaveBeenCalled();
+      expect(mocks.sanitizeMessages).toHaveBeenCalledTimes(1);
+      expect(mocks.convertToModelMessages).not.toHaveBeenCalled();
+      expect(mocks.streamText).not.toHaveBeenCalled();
+    });
+
+    it("answers 400 for a history over the aggregate prompt budget after the limiter", async () => {
+      // breaks when: only the per-message budget exists, so many messages force sanitizer work
+      const messages = Array.from({ length: 14 }, () => ({
+        parts: [{ text: "x".repeat(15_000), type: "text" }],
+        role: "user",
+      }));
+      const res = await requestWith({ messages });
+
+      expect(res.status).toBe(400);
+      await expect(res.json()).resolves.toMatchObject({
+        error: { code: "BAD_REQUEST", message: "Invalid messages" },
+      });
+      expect(mocks.docsChatLimit).toHaveBeenCalled();
+      expect(mocks.sanitizeMessages).not.toHaveBeenCalled();
+      expect(mocks.convertToModelMessages).not.toHaveBeenCalled();
+    });
+
+    it("answers 400 for a message over the per-message budget after the limiter", async () => {
+      // breaks when: an oversized message reaches the quadratic strip loop
+      const res = await requestWith({ messages: userSaid("x".repeat(16_001)) });
+
+      expect(res.status).toBe(400);
+      await expect(res.json()).resolves.toMatchObject({
+        error: { code: "BAD_REQUEST", message: "Invalid messages" },
+      });
+      expect(mocks.docsChatLimit).toHaveBeenCalled();
+      expect(mocks.sanitizeMessages).not.toHaveBeenCalled();
+      expect(mocks.convertToModelMessages).not.toHaveBeenCalled();
+    });
+
+    it("accepts a file attachment whose data URL is over the prompt budget", async () => {
+      // breaks when: the budget serializes the whole message, so a legitimate attachment gets a 400
+      const messages = [
+        {
+          id: "msg-1",
+          parts: [
+            { text: "What is in this screenshot?", type: "text" },
+            {
+              filename: "shot.png",
+              mediaType: "image/png",
+              type: "file",
+              url: `data:image/png;base64,${"A".repeat(20_000)}`,
+            },
+          ],
+          role: "user",
+        },
+      ];
+
+      const res = await requestWith({ messages });
+
+      expect(res.status).toBe(200);
+      expect(mocks.sanitizeMessages).toHaveBeenCalledTimes(1);
+    });
+
+    it("rejects more than five attachments after the limiter", async () => {
+      // breaks when: an unbounded concurrent upload runs before the attachment count is checked
+      const messages = [
+        {
+          parts: Array.from({ length: 6 }, () => ({
+            filename: "shot.png",
+            mediaType: "image/png",
+            type: "file",
+            url: "data:image/png;base64,AAAA",
+          })),
+          role: "user",
+        },
+      ];
+
+      const res = await requestWith({ messages });
+
+      expect(res.status).toBe(400);
+      await expect(res.json()).resolves.toMatchObject({
+        error: { code: "BAD_REQUEST", message: "Invalid messages" },
+      });
+      expect(mocks.docsChatLimit).toHaveBeenCalled();
+      expect(mocks.sanitizeMessages).not.toHaveBeenCalled();
+    });
   });
 
   describe("rate limit", () => {
@@ -259,6 +462,9 @@ describe("POST /api/docs-chat", () => {
         },
       });
       expect(mocks.streamText).not.toHaveBeenCalled();
+      // The limiter decides before the history is sanitized or converted.
+      expect(mocks.sanitizeMessages).not.toHaveBeenCalled();
+      expect(mocks.convertToModelMessages).not.toHaveBeenCalled();
       expect(mocks.getActiveModels).not.toHaveBeenCalled();
     });
 
@@ -311,11 +517,14 @@ describe("POST /api/docs-chat", () => {
 
       const options = streamOptions();
 
-      expect(mocks.google).toHaveBeenCalledWith("gemini-docs");
+      expect(mocks.resolveLanguageModel).toHaveBeenCalledWith({
+        id: "gemini-docs",
+        provider: "google",
+      });
       expect(options.model).toEqual({ modelId: "gemini-docs", provider: "google" });
       expect(options.messages).toBe(MODEL_MESSAGES);
       expect(options.tools).toBe(mocks.docsChatTools);
-      expect(options.temperature).toBe(0.2);
+      expect(options).not.toHaveProperty("temperature");
       expect(options.maxOutputTokens).toBe(900);
       expect(options.timeout).toEqual({ chunkMs: 15_000, stepMs: 30_000, toolMs: 10_000 });
       expect(options.abortSignal).toBe(request.signal);
@@ -324,6 +533,17 @@ describe("POST /api/docs-chat", () => {
       );
       expect(options.instructions).toContain("- /docs/billing — Billing");
       expect(mocks.getPages).toHaveBeenCalledTimes(1);
+    });
+
+    it("passes temperature only for providers whose profile supports it", async () => {
+      mocks.getActiveModels.mockResolvedValueOnce({
+        AGENT: [{ id: "claude-docs", provider: "anthropic" }],
+        SENTINEL: [],
+      });
+
+      await requestWith({ messages: userSaid("How do I install the CLI?") });
+
+      expect(streamOptions().temperature).toBe(0.2);
     });
 
     it("stops the tool loop after four steps", async () => {

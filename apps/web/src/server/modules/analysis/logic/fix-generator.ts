@@ -7,6 +7,7 @@ import { appLogger } from "@/server/core/app-logger";
 import type { OctokitInstance } from "@/server/core/github/github-client";
 import { callWithFallback } from "@/server/utils/call";
 
+import { analysisCodeFixerSystem } from "../ai/prompts/code-fixer/generated";
 import { buildCodeFixerSystemPrompt, buildCodeFixerUserPrompt } from "../ai/prompts-refactored";
 import type { FindingForFix, GeneratedDiff } from "./pr.types";
 import { applySurgicalEditBlock } from "./surgical-edit";
@@ -345,6 +346,11 @@ export class FixService {
         models: activeModels.POWERFUL,
         outputSchema: null,
         prompt: userPrompt,
+        promptMetadata: {
+          hash: analysisCodeFixerSystem.hash,
+          id: analysisCodeFixerSystem.id,
+          version: analysisCodeFixerSystem.version,
+        },
         providerOptions: {
           google: { safetySettings: SAFETY_SETTINGS },
         },

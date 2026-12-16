@@ -1,7 +1,6 @@
-import { MAX_PAGE_SIZE } from "@doxynix/shared";
 import type { Mock } from "vitest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type * as z from "zod";
+import * as z from "zod";
 
 const { apiMock } = vi.hoisted(() => ({
   apiMock: vi.fn(),
@@ -9,7 +8,8 @@ const { apiMock } = vi.hoisted(() => ({
 
 vi.mock("@/server/core/trpc/server", () => ({ api: apiMock }));
 
-import { getAgentTools, MUTATION_TOOLS } from "./agent.tools";
+import { APPROVAL_TOOLS, getAgentTools, MUTATION_TOOLS } from "./agent.tools";
+import { MAX_SEARCH_CALLS, MAX_TOOL_CALLS, TOOL_BUDGET_EXCEEDED, ToolBudget } from "./tool-budget";
 
 const KEY_ID = "0195a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b";
 const FIX_ID = "0195a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5c";
@@ -40,13 +40,6 @@ function createTrpcMock() {
       unstageFile: vi.fn(),
     },
     analytics: { getDashboardStats: vi.fn() },
-    apikey: {
-      create: vi.fn(),
-      list: vi.fn(),
-      listArchived: vi.fn(),
-      revoke: vi.fn(),
-      update: vi.fn(),
-    },
     githubApp: { getMyGithubRepos: vi.fn() },
     githubBrowse: { getBranches: vi.fn(), getFileContent: vi.fn(), getRepoFiles: vi.fn() },
     notification: {
@@ -65,19 +58,18 @@ type TrpcMock = ReturnType<typeof createTrpcMock>;
 type Spy = Mock<(...args: any[]) => any>;
 
 const trpcMock = createTrpcMock();
-const keysMock = trpcMock.apikey;
 
 type AgentTool = {
-  execute: (input: Record<string, unknown>, options: unknown) => Promise<unknown>;
+  description?: unknown;
+  execute: (input: Record<string, unknown>, options: unknown) => unknown;
   inputSchema: z.ZodType;
 };
 
-const tools = (currentRepoId?: string): Record<string, AgentTool> =>
-  getAgentTools(currentRepoId) as unknown as Record<string, AgentTool>;
-
-function page<TItem>(items: TItem[], nextCursor?: string) {
-  return { items, meta: { hasNextPage: nextCursor != null, nextCursor } };
-}
+const tools = (
+  currentRepoId?: string,
+  options?: { budget?: ToolBudget },
+): Record<string, AgentTool> =>
+  getAgentTools(currentRepoId, options) as unknown as Record<string, AgentTool>;
 
 function issuesOf(schema: z.ZodType, value: unknown): string[] {
   const result = schema.safeParse(value);
@@ -90,110 +82,46 @@ beforeEach(() => {
   apiMock.mockResolvedValue(trpcMock);
 });
 
-describe("listApiKeys", () => {
-  beforeEach(() => {
-    apiMock.mockResolvedValue({ apikey: keysMock });
-    keysMock.list.mockResolvedValue(page([{ id: KEY_ID, name: "ci" }]));
-    keysMock.listArchived.mockResolvedValue(page([{ id: "dead", name: "old" }]));
-  });
-
-  it("reads both lists and follows their cursors", async () => {
-    keysMock.list
-      .mockResolvedValueOnce(page([{ id: KEY_ID, name: "ci" }], "cursor-1"))
-      .mockResolvedValueOnce(page([{ id: "key-2", name: "ci-2" }]));
-    keysMock.listArchived
-      .mockResolvedValueOnce(page([{ id: "dead", name: "old" }], "cursor-2"))
-      .mockResolvedValueOnce(page([{ id: "dead-2", name: "older" }]));
-
-    const result = await getAgentTools().listApiKeys.execute({}, {} as never);
-
-    expect(keysMock.list).toHaveBeenNthCalledWith(1, {
-      cursor: undefined,
-      limit: MAX_PAGE_SIZE,
-    });
-    expect(keysMock.list).toHaveBeenNthCalledWith(2, {
-      cursor: "cursor-1",
-      limit: MAX_PAGE_SIZE,
-    });
-    expect(keysMock.listArchived).toHaveBeenNthCalledWith(2, {
-      cursor: "cursor-2",
-      limit: MAX_PAGE_SIZE,
-    });
-    expect(result).toStrictEqual({
-      active: [
-        { id: KEY_ID, name: "ci" },
-        { id: "key-2", name: "ci-2" },
-      ],
-      archived: [
-        { id: "dead", name: "old" },
-        { id: "dead-2", name: "older" },
-      ],
-    });
-  });
-});
-
-describe("revokeApiKey", () => {
-  beforeEach(() => {
-    apiMock.mockResolvedValue({ apikey: keysMock });
-    keysMock.list.mockResolvedValue(page([{ id: KEY_ID, name: "CI deploy" }]));
-    keysMock.revoke.mockResolvedValue({ success: true });
-    keysMock.listArchived.mockClear();
-  });
-
-  it("revokes by name from the active keys only", async () => {
-    const result = await getAgentTools().revokeApiKey.execute(
-      { keyIdentifier: "ci deploy" },
-      {} as never,
-    );
-
-    expect(keysMock.list).toHaveBeenCalledWith({ cursor: undefined, limit: MAX_PAGE_SIZE });
-    expect(keysMock.listArchived).not.toHaveBeenCalled();
-    expect(keysMock.revoke).toHaveBeenCalledWith({ id: KEY_ID });
-    expect(result).toStrictEqual({ success: true });
-  });
-
-  it("finds a match on a later active page", async () => {
-    keysMock.list
-      .mockResolvedValueOnce(page([{ id: "other", name: "other" }], "cursor-1"))
-      .mockResolvedValueOnce(page([{ id: KEY_ID, name: "CI deploy" }]));
-
-    const result = await getAgentTools().revokeApiKey.execute(
-      { keyIdentifier: "ci deploy" },
-      {} as never,
-    );
-
-    expect(keysMock.revoke).toHaveBeenCalledWith({ id: KEY_ID });
-    expect(result).toStrictEqual({ success: true });
-  });
-
-  it("reports an active-key miss instead of revoking an archived key", async () => {
-    keysMock.list.mockResolvedValue(page([]));
-
-    const result = await getAgentTools().revokeApiKey.execute(
-      { keyIdentifier: "old" },
-      {} as never,
-    );
-
-    expect(result).toStrictEqual({
-      error: 'No active API key found with name "old".',
-      success: false,
-    });
-    expect(keysMock.revoke).not.toHaveBeenCalled();
-  });
-
-  it("revokes a UUID directly without paging through the key list", async () => {
-    await getAgentTools().revokeApiKey.execute({ keyIdentifier: KEY_ID }, {} as never);
-
-    expect(keysMock.revoke).toHaveBeenCalledWith({ id: KEY_ID });
-    expect(keysMock.list).not.toHaveBeenCalled();
+describe("default agent tool registry", () => {
+  it("does not expose key management to the default agent", () => {
+    for (const name of ["createApiKey", "listApiKeys", "revokeApiKey", "updateApiKey"]) {
+      expect(name in getAgentTools()).toBe(false);
+    }
   });
 });
 
 describe("MUTATION_TOOLS", () => {
-  it("names only tools that exist in the registry", () => {
+  it("names only tools that exist in the default registry", () => {
     const registry = new Set(Object.keys(getAgentTools()));
 
     expect(MUTATION_TOOLS.filter((name) => !registry.has(name))).toEqual([]);
+  });
+
+  it("withholds every non-read tool and leaves only the read tools exposed", () => {
+    // breaks when: a write tool is added to getAgentTools() without being withheld from MCP.
+    const exposed = Object.keys(getAgentTools())
+      .filter((name) => !(MUTATION_TOOLS as readonly string[]).includes(name))
+      .sort();
+
+    expect(exposed).toEqual(
+      [
+        "getAnalysisComments",
+        "getBranches",
+        "getFileActionResult",
+        "getFileContent",
+        "getGeneratedFixDetails",
+        "getLatestAnalysis",
+        "getNotificationStats",
+        "getRepoAnalytics",
+        "getRepoFiles",
+        "getStagedFiles",
+        "listNotifications",
+        "listRepositories",
+        "listUnimportedGithubRepos",
+        "readRepositoryDoc",
+        "searchWorkspace",
+      ].sort(),
+    );
   });
 
   it("keeps read-only tools callable in MCP", () => {
@@ -205,6 +133,46 @@ describe("MUTATION_TOOLS", () => {
       "readRepositoryDoc",
     ]) {
       expect(MUTATION_TOOLS).not.toContain(name);
+    }
+  });
+});
+
+describe("APPROVAL_TOOLS", () => {
+  it("covers every high-risk tool with approval", () => {
+    // breaks when: a high-risk name is dropped from APPROVAL_TOOLS, so the chat stops confirming it.
+    expect(new Set(APPROVAL_TOOLS)).toEqual(
+      new Set([
+        "applyFix",
+        "createFix",
+        "deleteRepository",
+        "documentFile",
+        "openPullRequest",
+        "quickFileAudit",
+        "registerRepository",
+        "stageFile",
+        "stageGeneratedFix",
+        "triggerRepositoryAnalysis",
+      ]),
+    );
+  });
+
+  it("does not require a modal for low-risk writes", () => {
+    for (const name of [
+      "clearStaging",
+      "unstageFile",
+      "markNotificationAsRead",
+      "markAllNotificationsAsRead",
+      "updateUserProfile",
+    ]) {
+      expect(APPROVAL_TOOLS).not.toContain(name);
+      expect(MUTATION_TOOLS).toContain(name);
+    }
+  });
+
+  it("never names a tool outside the mutation set", () => {
+    // breaks when: approval is requested for a tool that does not mutate anything.
+    for (const name of APPROVAL_TOOLS) {
+      expect(MUTATION_TOOLS).toContain(name);
     }
   });
 });
@@ -433,12 +401,6 @@ const GLOBAL_TOOLS = [
     wants: {},
   },
   {
-    args: { description: "CI key", name: "ci", scopes: ["CLI"] },
-    name: "createApiKey",
-    spy: (trpc: TrpcMock) => trpc.apikey.create,
-    wants: { description: "CI key", name: "ci", scopes: ["CLI"] },
-  },
-  {
     args: { repoId: REPO_ID },
     name: "deleteRepository",
     spy: (trpc: TrpcMock) => trpc.repo.delete,
@@ -515,12 +477,6 @@ const GLOBAL_TOOLS = [
     name: "registerRepository",
     spy: (trpc: TrpcMock) => trpc.repo.create,
     wants: { url: "https://github.com/ivan/doxynix" },
-  },
-  {
-    args: { description: "renamed", id: KEY_ID, name: "ci-2" },
-    name: "updateApiKey",
-    spy: (trpc: TrpcMock) => trpc.apikey.update,
-    wants: { description: "renamed", id: KEY_ID, name: "ci-2" },
   },
   {
     args: { name: "Ivan" },
@@ -608,15 +564,6 @@ describe("input schemas", () => {
     expect(issues).toContain("findings.0.line");
   });
 
-  it("requires at least one known scope for a new API key", () => {
-    expect(issuesOf(tools().createApiKey!.inputSchema, { name: "ci", scopes: [] })).toContain(
-      "scopes",
-    );
-    expect(
-      issuesOf(tools().createApiKey!.inputSchema, { name: "ci", scopes: ["ADMIN"] }),
-    ).toContain("scopes.0");
-  });
-
   it("rejects a repository URL that is not absolute", () => {
     expect(issuesOf(tools().registerRepository!.inputSchema, { url: "ivan/doxynix" })).toContain(
       "url",
@@ -680,5 +627,75 @@ describe("failure handling", () => {
     await expect(tools(REPO_ID).unstageFile!.execute({ filePath: "src/a.ts" }, {})).rejects.toThrow(
       "NOT_FOUND",
     );
+  });
+});
+
+describe("tool budget enforcement", () => {
+  // breaks when: the wrapper counts calls after awaiting, so a fan-out in one message all passes.
+  it("denies the sixth call before the inner procedure runs", async () => {
+    const registry = tools(REPO_ID, { budget: new ToolBudget() });
+
+    for (let call = 0; call < MAX_TOOL_CALLS; call += 1) {
+      await registry.getStagedFiles!.execute({}, {});
+    }
+
+    const denied = await registry.getStagedFiles!.execute({}, {});
+
+    expect(denied).toBe(TOOL_BUDGET_EXCEEDED);
+    expect(trpcMock.analysis.getStagedFiles).toHaveBeenCalledTimes(MAX_TOOL_CALLS);
+  });
+
+  it("runs only three of twenty-five parallel searches", async () => {
+    const registry = tools(REPO_ID, { budget: new ToolBudget() });
+
+    const results = await Promise.all(
+      Array.from({ length: 25 }, () =>
+        registry.searchWorkspace!.execute({ search: "fan-out" }, {}),
+      ),
+    );
+
+    expect(trpcMock.analysis.searchWorkspace).toHaveBeenCalledTimes(MAX_SEARCH_CALLS);
+    expect(results.filter((result) => result === TOOL_BUDGET_EXCEEDED)).toHaveLength(
+      25 - MAX_SEARCH_CALLS,
+    );
+  });
+
+  it("returns the budget message instead of throwing, so the stream survives", async () => {
+    const registry = tools(REPO_ID, { budget: new ToolBudget() });
+
+    for (let call = 0; call < MAX_TOOL_CALLS; call += 1) {
+      await registry.getStagedFiles!.execute({}, {});
+    }
+
+    trpcMock.analysis.getStagedFiles.mockRejectedValueOnce(new Error("inner exploded"));
+
+    expect(registry.getStagedFiles!.execute({}, {})).toBe(TOOL_BUDGET_EXCEEDED);
+    expect(trpcMock.analysis.getStagedFiles).toHaveBeenCalledTimes(MAX_TOOL_CALLS);
+    // The queued rejection must not leak into the next test, since clearAllMocks keeps once
+    // implementations.
+    trpcMock.analysis.getStagedFiles.mockReset();
+  });
+
+  it("preserves the description and input schema of every wrapped tool", () => {
+    const plain = tools(REPO_ID);
+    const guarded = tools(REPO_ID, { budget: new ToolBudget() });
+
+    for (const name of Object.keys(plain)) {
+      expect(guarded[name]!.description).toBe(plain[name]!.description);
+      expect(z.toJSONSchema(guarded[name]!.inputSchema)).toEqual(
+        z.toJSONSchema(plain[name]!.inputSchema),
+      );
+    }
+  });
+
+  it("leaves MCP callers without a budget uncapped", async () => {
+    // breaks when: a default budget is attached inside getAgentTools, capping MCP too.
+    const registry = tools(REPO_ID);
+
+    for (let call = 0; call < MAX_TOOL_CALLS + 1; call += 1) {
+      await registry.getStagedFiles!.execute({}, {});
+    }
+
+    expect(trpcMock.analysis.getStagedFiles).toHaveBeenCalledTimes(MAX_TOOL_CALLS + 1);
   });
 });

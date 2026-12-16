@@ -1,38 +1,8 @@
-// Tuned for Gemini Pro/Flash, including Flash Thinking and Gemini 3.
 export const LLM_TEMPERATURE_STRATEGY = {
-  // Strict extraction: low temperature minimizes key/value hallucination against the
-  // response JSON schema.
-  classification: {
-    description: "Strict extraction for repo analysis (File parsing, Imports)",
-    temperature: 0.2,
-    topK: 20,
-    topP: 0.9,
-  },
-
-  // 0.7 keeps prose fluid without tripping Gemini's automatic RECITATION safety filter on
-  // boilerplate code.
-  creative: {
-    description: "Professional technical writing (No hallucinations, but fluid)",
-    temperature: 0.7,
-    topK: 64,
-    topP: 0.95,
-  },
-
-  default: {
-    description: "Balanced standard",
-    temperature: 0.5,
-    topK: 40,
-    topP: 0.9,
-  },
-
-  // Google recommends 1.0 for reasoning models; lowering it causes degraded performance,
-  // looping, or infinite silent reasoning cycles.
-  reasoning: {
-    description: "Complex synthesis for Architecture Maps, S&R blocks, and logic planning",
-    temperature: 1.0, // BUG FIXED: set to 1.0 per requirements for Reasoning models
-    topK: 64, // Gemini Pro/Flash default
-    topP: 0.95,
-  },
+  classification: { description: "Strict extraction", reasoning: "low" as const },
+  creative: { description: "Professional technical writing", reasoning: "medium" as const },
+  default: { description: "Balanced standard", reasoning: "medium" as const },
+  reasoning: { description: "Complex synthesis", reasoning: "high" as const },
 } as const;
 
 export const AI_POLICY_CONSTANTS = {

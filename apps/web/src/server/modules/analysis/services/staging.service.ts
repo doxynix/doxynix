@@ -11,6 +11,7 @@ import { redisService } from "@/server/core/redis";
 import { REDIS_CONFIG } from "@/server/utils/redis";
 
 import { StagedFixedFileSchema } from "../analysis.schemas";
+import { analysisLifecycleService } from "./analysis-lifecycle.service";
 
 const StagedFixResultSchema = z.object({
   fixedFiles: z.array(StagedFixedFileSchema).min(1),
@@ -18,7 +19,8 @@ const StagedFixResultSchema = z.object({
 
 // Per-user staging area, backed by a single Redis hash `pr-stage:{userId}:{repoId}`.
 export const stagingService = {
-  async clearStaging(userId: string, repoId: string) {
+  async clearStaging(db: DbClient, workspaceId: string, userId: string, repoId: string) {
+    await analysisLifecycleService.assertRepoAccess(db, workspaceId, repoId);
     await redisService.staging.clear(userId, repoId);
 
     void realtimeService.user(userId).publish(REALTIME_CONFIG.events.user.stagingUpdated, {});
@@ -26,11 +28,22 @@ export const stagingService = {
     return { success: true };
   },
 
-  async getStagedFiles(userId: string, repoId: string) {
+  async getStagedFiles(db: DbClient, workspaceId: string, userId: string, repoId: string) {
+    await analysisLifecycleService.assertRepoAccess(db, workspaceId, repoId);
+
     return redisService.staging.getAll(userId, repoId);
   },
 
-  async stageFile(userId: string, repoId: string, filePath: string, content: string) {
+  async stageFile(
+    db: DbClient,
+    workspaceId: string,
+    userId: string,
+    repoId: string,
+    filePath: string,
+    content: string,
+  ) {
+    await analysisLifecycleService.assertRepoAccess(db, workspaceId, repoId);
+
     const stagedCount = await redisService.staging.addFiles(userId, repoId, {
       [filePath]: content,
     });
@@ -102,7 +115,15 @@ export const stagingService = {
     };
   },
 
-  async unstageFile(userId: string, repoId: string, filePath: string) {
+  async unstageFile(
+    db: DbClient,
+    workspaceId: string,
+    userId: string,
+    repoId: string,
+    filePath: string,
+  ) {
+    await analysisLifecycleService.assertRepoAccess(db, workspaceId, repoId);
+
     const stagedCount = await redisService.staging.removeFile(userId, repoId, filePath);
 
     void realtimeService.user(userId).publish(REALTIME_CONFIG.events.user.stagingUpdated, {});

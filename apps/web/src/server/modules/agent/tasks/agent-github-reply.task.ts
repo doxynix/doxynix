@@ -1,8 +1,10 @@
 import type { NextRequest } from "next/server";
 import { task } from "@trigger.dev/sdk";
-import { dedent } from "es-toolkit";
+import { dedent, escape } from "es-toolkit";
 
 import { getActiveModels } from "@/server/core/ai/ai-constants";
+import { stripModelControlTokens } from "@/server/core/ai/control-token-sanitizer";
+import { wrapUntrusted } from "@/server/core/ai/untrusted-content";
 import { appLogger } from "@/server/core/app-logger";
 import { prisma } from "@/server/core/db";
 import { getWorkspaceEntitlement } from "@/server/core/entitlements";
@@ -14,6 +16,7 @@ import { buildRequestStore, requestContext } from "@/server/utils/request-contex
 import { TASK_CONFIGS } from "@/server/utils/task-config";
 
 import { GITHUB_AGENT_SYSTEM_PROMPT } from "../agent.prompts";
+import { agentGithubSystem } from "../prompts/generated";
 
 export const agentGithubReplyTask = task({
   id: "agent-github-reply",
@@ -66,6 +69,21 @@ export const agentGithubReplyTask = task({
     }
 
     const botOctokit = getInstallationClient(Number(installation.id));
+
+    let canTriggerAnalysis = false;
+
+    if (typeof payload.userLogin === "string" && payload.userLogin.length > 0) {
+      try {
+        const { data: permission } = await botOctokit.rest.repos.getCollaboratorPermissionLevel({
+          owner: payload.owner,
+          repo: payload.repoName,
+          username: payload.userLogin,
+        });
+        canTriggerAnalysis = permission.permission === "admin" || permission.permission === "write";
+      } catch (error) {
+        appLogger.warn({ error, msg: "github_agent_permission_lookup_failed" });
+      }
+    }
 
     let reactionId: number | undefined;
 
@@ -138,6 +156,12 @@ export const agentGithubReplyTask = task({
       appLogger.error({ err: error, msg: "Failed to assemble rich GitHub conversation context" });
     }
 
+    threadContext = stripModelControlTokens(threadContext);
+    filePathContext =
+      filePathContext == null ? undefined : stripModelControlTokens(filePathContext);
+    diffHunkContext =
+      diffHunkContext == null ? undefined : stripModelControlTokens(diffHunkContext);
+
     // No HTTP context here, and a synthetic NextRequest would fabricate a host, so an empty-header cast is the least-wrong option.
     const taskRequest = { headers: new Headers() } as unknown as NextRequest;
 
@@ -150,40 +174,57 @@ export const agentGithubReplyTask = task({
       workspaceId: payload.workspaceId,
     });
 
+    const latestComment = stripModelControlTokens(
+      payload.commentBody.replaceAll(/@doxynix/gi, "").trim(),
+    );
+
     return requestContext.run(store, async () => {
       const prompt = dedent`
         An authenticated user has mentioned you in a GitHub Pull Request comment thread.
         PR Number: ${payload.prNumber}
 
-        ${filePathContext != null ? `[SPATIAL CONTEXT]\nTarget File: [[${filePathContext}]]\nTarget Line: ${lineContext ?? "unknown"}` : ""}
-        ${diffHunkContext != null ? `Target Code Diff Hunk:\n\`\`\`diff\n${diffHunkContext}\n\`\`\`` : ""}
+        ${filePathContext != null ? `[SPATIAL CONTEXT]\nTarget File: [[${escape(filePathContext)}]]\nTarget Line: ${lineContext ?? "unknown"}` : ""}
+        ${diffHunkContext != null ? wrapUntrusted("untrusted_diff_hunk", diffHunkContext) : ""}
 
-        ${threadContext ? `\n[CONVERSATION HISTORY OF THIS THREAD]:\n${threadContext}` : ""}
+        ${threadContext ? wrapUntrusted("untrusted_github_thread", threadContext) : ""}
 
-        User's Latest Comment: "${payload.commentBody.replaceAll(/@doxynix/gi, "").trim()}"
+        User's Latest Comment:
+        ${wrapUntrusted("untrusted_github_comment", latestComment)}
 
         Analyze their request and the provided conversation history.
-        Use your tools (like searchCode or readFile) to investigate the repository if needed.
+        Use the available repository tools to investigate the repository if needed.
         Write a high-density, professional technical response in Markdown.
         Always preserve a helpful, objective, and action-oriented tone.
+        ${canTriggerAnalysis ? "" : "The comment author does not have write access. Do not start analyses or imply that you changed anything. Answer from read-only tools."}
       `;
+
+      const tools = buildRepositoryToolProfile(
+        "github_agent",
+        payload.userId,
+        payload.workspaceId,
+        payload.repoId,
+        payload.branch,
+      );
+
+      if (!canTriggerAnalysis) {
+        delete tools.triggerRepositoryAnalysis;
+      }
 
       const result = await callWithFallback<unknown>({
         attemptMetadata: { operation: "agent-github-reply", workspaceId: payload.workspaceId },
         models: activeModels.AGENT,
         outputSchema: null,
         prompt,
+        promptMetadata: {
+          hash: agentGithubSystem.hash,
+          id: agentGithubSystem.id,
+          version: agentGithubSystem.version,
+        },
         stepCount: 10,
         stream: false,
         system: GITHUB_AGENT_SYSTEM_PROMPT,
         taskType: "creative",
-        tools: buildRepositoryToolProfile(
-          "github_agent",
-          payload.userId,
-          payload.workspaceId,
-          payload.repoId,
-          payload.branch,
-        ),
+        tools,
       });
 
       const replyBody = typeof result === "string" ? result : JSON.stringify(result, null, 2);

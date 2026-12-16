@@ -7,8 +7,8 @@ import { APP_VERSION } from "@/shared/config/env.server";
 import { appLogger } from "@/server/core/app-logger";
 import { hasApiKeyScope } from "@/server/core/auth/api-key-scopes";
 import { verifyAndUseApiKey } from "@/server/core/auth/verify-api-key";
-import { AGENT_SYSTEM_PROMPT } from "@/server/modules/agent/agent.prompts";
 import { getAgentTools } from "@/server/modules/agent/agent.tools";
+import { buildMcpServerInstructions } from "@/server/modules/agent/mcp-instructions";
 
 import { filterAndPrepareTools } from "./mcp-utils";
 
@@ -66,7 +66,7 @@ const handler = createMcpHandler(
     }
   },
   {
-    instructions: AGENT_SYSTEM_PROMPT,
+    instructions: buildMcpServerInstructions(),
     serverInfo: { name: "Doxynix", version: APP_VERSION },
     verboseLogs: true,
   },

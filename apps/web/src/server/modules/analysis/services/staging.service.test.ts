@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   addFiles: vi.fn(),
+  assertRepoAccess: vi.fn(),
   clear: vi.fn(),
   expire: vi.fn(),
   get: vi.fn(),
@@ -29,6 +30,10 @@ vi.mock("@/server/core/realtime", () => ({
   realtimeService: { user: () => ({ publish: mocks.publish }) },
 }));
 
+vi.mock("./analysis-lifecycle.service", () => ({
+  analysisLifecycleService: { assertRepoAccess: mocks.assertRepoAccess },
+}));
+
 import type { DbClient } from "@/server/core/db";
 
 import { stagingService } from "./staging.service";
@@ -40,6 +45,7 @@ const FIX_ID = "018f0000-0000-7000-8000-0000000000bb";
 const WORKSPACE_ID = "018f0000-0000-7000-8000-0000000000ee";
 const STAGING_KEY = `pr-stage:${USER_ID}:${REPO_ID}`;
 const STAGING_EVENT = "staging-updated";
+const DB = {} as DbClient;
 
 const FIXED_FILES = [
   { filePath: "src/a.ts", newContent: "export const a = 1;" },
@@ -64,6 +70,7 @@ function fakeDb(fix: unknown) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.assertRepoAccess.mockResolvedValue({});
   mocks.publish.mockResolvedValue(undefined);
 });
 
@@ -72,8 +79,11 @@ describe("stagingService cache delegation", () => {
     const staged = [{ content: "x", filePath: "src/a.ts" }];
     mocks.getAll.mockResolvedValue(staged);
 
-    await expect(stagingService.getStagedFiles(USER_ID, REPO_ID)).resolves.toBe(staged);
+    await expect(stagingService.getStagedFiles(DB, WORKSPACE_ID, USER_ID, REPO_ID)).resolves.toBe(
+      staged,
+    );
 
+    expect(mocks.assertRepoAccess).toHaveBeenCalledWith(DB, WORKSPACE_ID, REPO_ID);
     expect(mocks.getAll).toHaveBeenCalledWith(USER_ID, REPO_ID);
   });
 
@@ -81,7 +91,7 @@ describe("stagingService cache delegation", () => {
     // breaks when: a read starts publishing the stagingUpdated event.
     mocks.getAll.mockResolvedValue([]);
 
-    await stagingService.getStagedFiles(USER_ID, REPO_ID);
+    await stagingService.getStagedFiles(DB, WORKSPACE_ID, USER_ID, REPO_ID);
 
     expect(mocks.publish).not.toHaveBeenCalled();
   });
@@ -89,10 +99,13 @@ describe("stagingService cache delegation", () => {
   it("clears the hash and returns success", async () => {
     mocks.clear.mockResolvedValue(undefined);
 
-    await expect(stagingService.clearStaging(USER_ID, REPO_ID)).resolves.toStrictEqual({
+    await expect(
+      stagingService.clearStaging(DB, WORKSPACE_ID, USER_ID, REPO_ID),
+    ).resolves.toStrictEqual({
       success: true,
     });
 
+    expect(mocks.assertRepoAccess).toHaveBeenCalledWith(DB, WORKSPACE_ID, REPO_ID);
     expect(mocks.clear).toHaveBeenCalledWith(USER_ID, REPO_ID);
   });
 
@@ -101,9 +114,17 @@ describe("stagingService cache delegation", () => {
     mocks.addFiles.mockResolvedValue(4);
 
     await expect(
-      stagingService.stageFile(USER_ID, REPO_ID, "src/a.ts", "export const a = 1;"),
+      stagingService.stageFile(
+        DB,
+        WORKSPACE_ID,
+        USER_ID,
+        REPO_ID,
+        "src/a.ts",
+        "export const a = 1;",
+      ),
     ).resolves.toStrictEqual({ stagedCount: 4, success: true });
 
+    expect(mocks.assertRepoAccess).toHaveBeenCalledWith(DB, WORKSPACE_ID, REPO_ID);
     expect(mocks.addFiles).toHaveBeenCalledWith(USER_ID, REPO_ID, {
       "src/a.ts": "export const a = 1;",
     });
@@ -112,18 +133,27 @@ describe("stagingService cache delegation", () => {
   it("removes one path and reports the resulting hash size", async () => {
     mocks.removeFile.mockResolvedValue(2);
 
-    await expect(stagingService.unstageFile(USER_ID, REPO_ID, "src/a.ts")).resolves.toStrictEqual({
+    await expect(
+      stagingService.unstageFile(DB, WORKSPACE_ID, USER_ID, REPO_ID, "src/a.ts"),
+    ).resolves.toStrictEqual({
       stagedCount: 2,
       success: true,
     });
 
+    expect(mocks.assertRepoAccess).toHaveBeenCalledWith(DB, WORKSPACE_ID, REPO_ID);
     expect(mocks.removeFile).toHaveBeenCalledWith(USER_ID, REPO_ID, "src/a.ts");
   });
 
   it.each([
-    ["stageFile", () => stagingService.stageFile(USER_ID, REPO_ID, "src/a.ts", "x")],
-    ["unstageFile", () => stagingService.unstageFile(USER_ID, REPO_ID, "src/a.ts")],
-    ["clearStaging", () => stagingService.clearStaging(USER_ID, REPO_ID)],
+    [
+      "stageFile",
+      () => stagingService.stageFile(DB, WORKSPACE_ID, USER_ID, REPO_ID, "src/a.ts", "x"),
+    ],
+    [
+      "unstageFile",
+      () => stagingService.unstageFile(DB, WORKSPACE_ID, USER_ID, REPO_ID, "src/a.ts"),
+    ],
+    ["clearStaging", () => stagingService.clearStaging(DB, WORKSPACE_ID, USER_ID, REPO_ID)],
   ])("publishes stagingUpdated exactly once for %s", async (_name, run) => {
     // breaks when: a mutating method stops announcing the change, or announces it twice.
     mocks.addFiles.mockResolvedValue(1);
@@ -134,6 +164,33 @@ describe("stagingService cache delegation", () => {
 
     expect(mocks.publish).toHaveBeenCalledTimes(1);
     expect(mocks.publish).toHaveBeenCalledWith(STAGING_EVENT, {});
+  });
+
+  it.each([
+    [
+      "stageFile",
+      () => stagingService.stageFile(DB, WORKSPACE_ID, USER_ID, REPO_ID, "src/a.ts", "x"),
+    ],
+    [
+      "unstageFile",
+      () => stagingService.unstageFile(DB, WORKSPACE_ID, USER_ID, REPO_ID, "src/a.ts"),
+    ],
+    ["clearStaging", () => stagingService.clearStaging(DB, WORKSPACE_ID, USER_ID, REPO_ID)],
+    ["getStagedFiles", () => stagingService.getStagedFiles(DB, WORKSPACE_ID, USER_ID, REPO_ID)],
+  ])("rejects a repo outside the workspace for %s", async (_name, run) => {
+    // breaks when: the assertRepoAccess gate leaves any staging entry point, letting another
+    // workspace's repo id reach the cache.
+    mocks.assertRepoAccess.mockRejectedValueOnce(
+      new Error("Repository not found or access denied"),
+    );
+
+    await expect(run()).rejects.toThrow("Repository not found or access denied");
+
+    expect(mocks.addFiles).not.toHaveBeenCalled();
+    expect(mocks.removeFile).not.toHaveBeenCalled();
+    expect(mocks.clear).not.toHaveBeenCalled();
+    expect(mocks.getAll).not.toHaveBeenCalled();
+    expect(mocks.publish).not.toHaveBeenCalled();
   });
 });
 

@@ -58,6 +58,7 @@ const CONTRACT_KEYS = [
   "repoId",
   "repoName",
   "userId",
+  "userLogin",
   "workspaceId",
 ];
 
@@ -71,7 +72,7 @@ const repo = (id: string, userId: string, workspaceId: string, defaultBranch = "
 function issuePayload(body = "@doxynix why is this big?"): IssueCommentCreatedPayload {
   return {
     action: "created",
-    comment: { body, id: COMMENT_ID },
+    comment: { body, id: COMMENT_ID, user: { login: "ivan" } },
     issue: { number: PR_NUMBER, title: "Bound the payload" },
     repository: { id: 4242, name: "doxynix", owner: { login: "ivan" } },
     sender: { avatar_url: "https://avatars.ivan", login: "ivan", type: "User" },
@@ -81,7 +82,7 @@ function issuePayload(body = "@doxynix why is this big?"): IssueCommentCreatedPa
 function reviewPayload(body = "@doxynix why is this big?"): PullRequestReviewCommentPayload {
   return {
     action: "created",
-    comment: { body, id: COMMENT_ID },
+    comment: { body, id: COMMENT_ID, user: { login: "ivan" } },
     pull_request: { number: PR_NUMBER, title: "Bound the payload" },
     repository: { id: 4242, name: "doxynix", owner: { login: "ivan" } },
     sender: { avatar_url: "https://avatars.ivan", login: "ivan", type: "User" },
@@ -146,6 +147,7 @@ describe("review comment producer", () => {
         repoId: REPO_A,
         repoName: "doxynix",
         userId: USER_A,
+        userLogin: "ivan",
         workspaceId: WORKSPACE_A,
       },
       {
@@ -158,6 +160,7 @@ describe("review comment producer", () => {
         repoId: REPO_B,
         repoName: "doxynix",
         userId: USER_B,
+        userLogin: "ivan",
         workspaceId: WORKSPACE_B,
       },
     ]);
@@ -217,6 +220,7 @@ describe("issue comment producer", () => {
       repoId: REPO_A,
       repoName: "doxynix",
       userId: USER_A,
+      userLogin: "ivan",
       workspaceId: WORKSPACE_A,
     });
   });

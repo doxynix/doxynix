@@ -13,3 +13,4 @@ export type GetDetailedMetricsInput = RouterInput["analysis"]["getDetailedMetric
 export type GetStructureMapInput = RouterInput["analysis"]["getStructureMap"];
 export type SearchWorkspaceInput = RouterInput["analysis"]["searchWorkspace"];
 export type QuickFileAuditInput = RouterInput["analysis"]["quickFileAudit"];
+export type QuickFileAuditResult = RouterOutput["analysis"]["quickFileAudit"];

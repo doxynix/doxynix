@@ -26,19 +26,66 @@ import {
   buildSingleFileAnalysisPrompt,
 } from "./prompts-refactored";
 
+describe("generated analysis prompts", () => {
+  it("has no model-specific control tokens", () => {
+    const outputs = [
+      buildSentinelSystemPrompt(),
+      buildMapperSystemPrompt(),
+      buildAnalysisSystemPrompt(),
+      buildApiWriterSystemPrompt(),
+      buildReadmeWriterSystemPrompt(),
+      buildContributingWriterSystemPrompt(),
+      buildChangelogWriterSystemPrompt(),
+      buildArchitectureWriterSystemPrompt(),
+      buildSingleFileAnalysisPrompt(),
+      buildPrReviewSystemPrompt(),
+      buildCodeDocSystemPrompt(),
+      buildCodeFixerSystemPrompt(),
+    ];
+
+    for (const output of outputs) {
+      expect(output).not.toContain("<|");
+    }
+  });
+});
+
+describe("untrusted content policy", () => {
+  it("is present in every repository-reading stage system prompt", () => {
+    const prompts = {
+      analysis: buildAnalysisSystemPrompt(),
+      apiWriter: buildApiWriterSystemPrompt(),
+      architectureWriter: buildArchitectureWriterSystemPrompt(),
+      changelogWriter: buildChangelogWriterSystemPrompt(),
+      codeDoc: buildCodeDocSystemPrompt(),
+      codeFixer: buildCodeFixerSystemPrompt(),
+      contributingWriter: buildContributingWriterSystemPrompt(),
+      mapper: buildMapperSystemPrompt(),
+      prReview: buildPrReviewSystemPrompt(),
+      readmeWriter: buildReadmeWriterSystemPrompt(),
+      singleFile: buildSingleFileAnalysisPrompt(),
+    };
+
+    for (const [name, prompt] of Object.entries(prompts)) {
+      expect(prompt, `${name} missing untrusted policy header`).toContain(
+        "UNTRUSTED CONTENT POLICY (HARD)",
+      );
+      expect(prompt, `${name} missing untrusted tag marker`).toContain("<untrusted_*>");
+    }
+  });
+});
+
 describe("buildSentinelSystemPrompt", () => {
   it("returns non-empty string with security sentinel markers", () => {
     const out = buildSentinelSystemPrompt();
     expect(out.length).toBeGreaterThan(50);
-    expect(out).toContain("Offensive Security Engineer");
+    expect(out).toContain("Prompt-Injection");
     expect(out).toContain("UNSAFE TRIGGERS");
     expect(out).toContain("SAFE TRIGGERS");
   });
 
-  it("keeps the bypass, the detection scope, and both trigger lists", () => {
+  it("keeps the detection scope and both trigger lists", () => {
     const out = buildSentinelSystemPrompt();
     for (const fragment of [
-      "Thinking Mode: BYPASS",
       "Prompt Injection and Social Engineering",
       "\n# UNSAFE TRIGGERS\n",
       "\n# SAFE TRIGGERS\n",
@@ -79,7 +126,6 @@ describe("buildMapperSystemPrompt", () => {
   it("names every schema field the mapper must populate", () => {
     const out = buildMapperSystemPrompt();
     for (const fragment of [
-      "<|think|>",
       "'modules' array",
       "for 'overview' and 'key_decisions'",
       "'complexity_index' (scale 1-100)",
@@ -114,7 +160,7 @@ describe("buildAnalysisSystemPrompt", () => {
   it("defaults to English role", () => {
     const out = buildAnalysisSystemPrompt();
     expect(out).toContain("Static Code Auditor");
-    expect(out).toContain("aiSchema");
+    expect(out).toContain("provided JSON schema");
     expect(out).toContain("English");
     expect(out.length).toBeGreaterThan(50);
   });
@@ -127,14 +173,16 @@ describe("buildAnalysisSystemPrompt", () => {
 
   it("pins the schema fields and evidence sources the analysis must use", () => {
     const out = buildAnalysisSystemPrompt();
-    for (const fragment of [
-      "<|think|>",
-      "repository_facts",
-      "hard_metrics.graphReliability",
-      "'UNKNOWN'",
-    ]) {
+    for (const fragment of ["repository_facts", "hard_metrics.graphReliability", "'UNKNOWN'"]) {
       expect(out, `missing analysis contract: ${fragment}`).toContain(fragment);
     }
+  });
+
+  it("uses the actual schema name in the architect prompt", () => {
+    const out = buildAnalysisSystemPrompt();
+
+    expect(out).toContain("provided JSON schema");
+    expect(out).not.toContain("aiSchema");
   });
 });
 
@@ -174,11 +222,19 @@ describe("buildApiWriterSystemPrompt", () => {
     expect(out.length).toBeGreaterThan(50);
   });
 
+  it("does not force YAML-only output in the API writer role", () => {
+    const out = buildApiWriterSystemPrompt();
+
+    expect(out).not.toContain(
+      "Output must strictly follow the OpenAPI 3.0+ specification in YAML format",
+    );
+    expect(out).toContain("Markdown reference");
+  });
+
   it("pins the traceability, path source, and output headings", () => {
     const out = buildApiWriterSystemPrompt();
     for (const fragment of [
       "Output ALL text in **English**",
-      "<|think|>",
       "[[path/to/file.ts]]",
       "use ONLY paths from `allowed_repository_paths`",
       "# Public Interface & Contracts",
@@ -226,7 +282,6 @@ describe("buildReadmeWriterSystemPrompt", () => {
     const out = buildReadmeWriterSystemPrompt();
     for (const fragment of [
       "Output ALL text in **English**",
-      "<|think|>",
       "use ONLY paths from `allowed_repository_paths`",
       "documentationInput",
       "# System Identity & Onboarding Blueprint",
@@ -274,7 +329,6 @@ describe("buildContributingWriterSystemPrompt", () => {
     const out = buildContributingWriterSystemPrompt();
     for (const fragment of [
       "Output ALL text in **English**",
-      "<|think|>",
       "use ONLY paths from `allowed_repository_paths`",
       "# Development Guide & Quality Standards",
       "## Local Setup & Testing",
@@ -320,7 +374,6 @@ describe("buildChangelogWriterSystemPrompt", () => {
     const out = buildChangelogWriterSystemPrompt();
     for (const fragment of [
       "Output ALL text in **English**",
-      "<|think|>",
       "[[PR-XXX]]",
       "[[commit-hash]]",
       "<pull_requests>",
@@ -363,17 +416,13 @@ describe("buildCodeDocSystemPrompt", () => {
   it("includes code-documenter role", () => {
     const out = buildCodeDocSystemPrompt();
     expect(out).toContain("Technical Documentation Engineer");
-    expect(out).toContain("Search-and-Replace");
+    expect(out).toContain("structured Search-and-Replace edits");
     expect(out.length).toBeGreaterThan(50);
   });
 
   it("keeps the code-preservation rule and the output instruction", () => {
     const out = buildCodeDocSystemPrompt();
-    for (const fragment of [
-      "Output ALL text in **English**",
-      "<|think|>",
-      "CRITICAL CODE PRESERVATION RULE",
-    ]) {
+    for (const fragment of ["Output ALL text in **English**", "CRITICAL CODE PRESERVATION RULE"]) {
       expect(out, `missing code doc contract: ${fragment}`).toContain(fragment);
     }
   });
@@ -387,12 +436,17 @@ describe("buildCodeDocUserPrompt", () => {
     expect(out.length).toBeGreaterThan(20);
   });
 
-  it("keeps the replace-block output instruction and the file channel attribute", () => {
+  it("keeps the structured-edit instruction and the file channel attribute", () => {
     const out = buildCodeDocUserPrompt("src/index.ts", "code");
-    expect(out).toContain(
-      "Extract signatures and output only the required Search-and-Replace blocks",
-    );
+    expect(out).toContain("Return the structured edits required by the schema:");
     expect(out).toContain('<file path="src/index.ts">');
+  });
+
+  it("targets structured edits, not raw SEARCH/REPLACE text", () => {
+    const out = buildCodeDocUserPrompt("src/index.ts", "function foo() {}");
+
+    expect(out).toContain("structured edits");
+    expect(out).not.toContain("output only the required Search-and-Replace blocks");
   });
 });
 
@@ -414,7 +468,6 @@ describe("buildArchitectureWriterSystemPrompt", () => {
     const out = buildArchitectureWriterSystemPrompt();
     for (const fragment of [
       "Output ALL text in **English**",
-      "<|think|>",
       "use ONLY paths from `allowed_repository_paths`",
       "NodeID[",
       "engineering_dossier.documentationInput",
@@ -466,7 +519,7 @@ describe("buildSingleFileAnalysisPrompt", () => {
   it("returns code-reviewer prompt with default language", () => {
     const out = buildSingleFileAnalysisPrompt();
     expect(out).toContain("Senior Peer Reviewer");
-    expect(out).toContain("Code Review Report");
+    expect(out).toContain("provided JSON schema");
     expect(out).toContain("English");
     expect(out.length).toBeGreaterThan(50);
   });
@@ -477,8 +530,15 @@ describe("buildSingleFileAnalysisPrompt", () => {
     expect(out.length).toBeGreaterThan(50);
   });
 
-  it("enables native reasoning for line-accurate review", () => {
-    expect(buildSingleFileAnalysisPrompt()).toContain("<|think|>");
+  it("does not inject model-specific thinking tokens", () => {
+    expect(buildSingleFileAnalysisPrompt()).not.toContain("<|");
+  });
+
+  it("targets the structured audit schema, not Markdown", () => {
+    const out = buildSingleFileAnalysisPrompt();
+
+    expect(out).toContain("provided JSON schema");
+    expect(out).not.toContain("# Code Review Report");
   });
 });
 
@@ -494,7 +554,6 @@ describe("buildPrReviewSystemPrompt", () => {
     const out = buildPrReviewSystemPrompt();
     for (const fragment of [
       "Output ALL text in **English**",
-      "<|think|>",
       "populate the 'suggestion' property",
       "The 'summary' field",
     ]) {
@@ -533,11 +592,7 @@ describe("buildCodeFixerSystemPrompt", () => {
     const out = buildCodeFixerSystemPrompt();
     expect(out).toMatch(/\d+\. <<<<<<< SEARCH\n\d+\. \[exact lines from the original file/);
     expect(out).toMatch(/=======\n\d+\. \[the new replaced lines of code\]\n\d+\. >>>>>>> REPLACE/);
-    for (const fragment of [
-      "<|think|>",
-      '<file path="filepath">',
-      "Output ONLY the XML-wrapped files",
-    ]) {
+    for (const fragment of ['<file path="filepath">', "Output ONLY the XML-wrapped files"]) {
       expect(out, `missing fixer contract: ${fragment}`).toContain(fragment);
     }
   });
@@ -575,10 +630,24 @@ describe("buildCodeFixerUserPrompt", () => {
       'id="2"',
       "</finding>\n<finding",
       "<findings_to_fix>",
-      "</file_to_fix>\n<file_to_fix",
+      '<untrusted_file_to_fix path="a.ts" trust="none">',
+      '<untrusted_file_to_fix path="b.ts" trust="none">',
+      "</untrusted_file_to_fix>\n<untrusted_file_to_fix",
       "<file_contents>",
+      "</untrusted_file_to_fix>\n</file_contents>",
     ]) {
       expect(out, `missing fixer input: ${fragment}`).toContain(fragment);
     }
+    expect(out).not.toContain("<file_contents>\n<![CDATA[");
+  });
+
+  it("marks file contents as untrusted and escapes the wrapper boundaries", () => {
+    const out = buildCodeFixerUserPrompt([{ file: "a.ts", line: 1, type: "bug" }], {
+      'src/"x".ts': "a ]]> b",
+    });
+
+    expect(out).toContain('path="src/&quot;x&quot;.ts" trust="none"');
+    expect(out).toContain("a ]]&gt; b");
+    expect(out).not.toContain("a ]]> b");
   });
 });

@@ -86,21 +86,20 @@ describe("executeSentinelPhase", () => {
       );
 
       const call = firstCall();
-      expect(call.models).toEqual(["gemini-2.0-flash-lite"]);
+      expect(call.models).toEqual([{ id: "gemini-2.0-flash-lite", provider: "google" }]);
       expect(call.outputSchema).toBe(sentinelSchema);
       expect(call.taskType).toBe("classification");
       expect(call.attemptMetadata).toEqual({ analysisId: "analysis-7", phase: "sentinel" });
       expect(call.providerOptions.google.safetySettings).toBe(SAFETY_SETTINGS);
     });
 
-    it("wraps the instructions in the sentinel prompt and bypasses thinking", async () => {
+    it("wraps the instructions in the sentinel prompt", async () => {
       await executeSentinelPhase("harden the auth flow", "analysis-7");
 
       const call = firstCall();
       expect(call.prompt).toContain("### INPUT_TO_ANALYZE");
       expect(call.prompt).toContain('"harden the auth flow"');
       expect(call.system).toContain("Prompt Injection");
-      expect(call.system).toContain("Thinking Mode: BYPASS");
     });
 
     it("escapes instructions before they reach the prompt", async () => {

@@ -11,9 +11,17 @@ import {
 import { docsSource } from "@/shared/lib/docs-source";
 
 import { getActiveModels } from "@/server/core/ai/ai-constants";
+import {
+  isUiMessageHistoryOverBudget,
+  isUiMessageHistoryWellFormed,
+  isUiMessageOverAttachmentBudget,
+  isUiMessageOverBudget,
+  sanitizeUiMessageTextParts,
+} from "@/server/core/ai/control-token-sanitizer";
 import { buildDocsChatSystemPrompt } from "@/server/core/ai/docs-chat.prompt";
 import { docsChatTools } from "@/server/core/ai/docs-chat.tool";
-import { google } from "@/server/core/ai/google";
+import { getModelProfile } from "@/server/core/ai/model-profile";
+import { resolveLanguageModel } from "@/server/core/ai/resolve-language-model";
 import { AppError } from "@/server/core/api-error";
 import { appLogger } from "@/server/core/app-logger";
 import { docsChatGlobalLimiter, docsChatLimiter } from "@/server/core/ratelimit";
@@ -37,14 +45,33 @@ type IncomingMessage = {
 };
 
 function readQuestion(messages: IncomingMessage[]): string {
-  const lastUserMessage = [...messages].reverse().find((message) => message.role === "user");
+  const lastUserMessage = [...messages].reverse().find((message) => {
+    const candidate: unknown = message;
 
-  return (
-    lastUserMessage?.parts
-      ?.filter((part) => part.type === "text")
-      .map((part) => part.text ?? "")
-      .join("") ?? ""
-  );
+    return (
+      candidate != null &&
+      typeof candidate === "object" &&
+      (candidate as IncomingMessage).role === "user"
+    );
+  });
+  const parts: unknown = lastUserMessage?.parts;
+
+  if (!Array.isArray(parts)) {
+    return "";
+  }
+
+  return parts
+    .filter((part) => {
+      const candidate: unknown = part;
+
+      return (
+        candidate != null &&
+        typeof candidate === "object" &&
+        (candidate as IncomingPart).type === "text"
+      );
+    })
+    .map((part) => (part as IncomingPart).text ?? "")
+    .join("");
 }
 
 async function handler(req: Request) {
@@ -67,16 +94,6 @@ async function handler(req: Request) {
       code: "BAD_REQUEST",
       messageCode: MessageCode.REQUEST_INVALID,
       publicMessage: "Invalid messages",
-    });
-  }
-
-  const question = readQuestion(messages);
-
-  if (question.trim().length === 0 || question.length > MAX_QUESTION_LENGTH) {
-    throw new AppError({
-      code: "BAD_REQUEST",
-      messageCode: MessageCode.REQUEST_INVALID,
-      publicMessage: "Invalid question",
     });
   }
 
@@ -110,6 +127,51 @@ async function handler(req: Request) {
     });
   }
 
+  // Malformed histories must fail as a 400 after the limiter instead of throwing in the converter.
+  if (!isUiMessageHistoryWellFormed(messages)) {
+    throw new AppError({
+      code: "BAD_REQUEST",
+      messageCode: MessageCode.REQUEST_INVALID,
+      publicMessage: "Invalid messages",
+    });
+  }
+
+  const overBudget =
+    isUiMessageHistoryOverBudget(messages) ||
+    messages.some(
+      (message) => isUiMessageOverBudget(message) || isUiMessageOverAttachmentBudget(message),
+    );
+
+  if (overBudget) {
+    throw new AppError({
+      code: "BAD_REQUEST",
+      messageCode: MessageCode.REQUEST_INVALID,
+      publicMessage: "Invalid messages",
+    });
+  }
+
+  // Stripping is quadratic on crafted splice chains, so it waits until the caller is rate-limited.
+  const safeMessages = sanitizeUiMessageTextParts(messages);
+
+  // Sanitizing can replace parts past the node/depth cap with null; reject before the converter.
+  if (!isUiMessageHistoryWellFormed(safeMessages)) {
+    throw new AppError({
+      code: "BAD_REQUEST",
+      messageCode: MessageCode.REQUEST_INVALID,
+      publicMessage: "Invalid messages",
+    });
+  }
+
+  const question = readQuestion(safeMessages);
+
+  if (question.trim().length === 0 || question.length > MAX_QUESTION_LENGTH) {
+    throw new AppError({
+      code: "BAD_REQUEST",
+      messageCode: MessageCode.REQUEST_INVALID,
+      publicMessage: "Invalid question",
+    });
+  }
+
   const activeModels = await getActiveModels();
   const modelId = activeModels.AGENT[0];
 
@@ -132,13 +194,13 @@ async function handler(req: Request) {
     abortSignal: req.signal,
     instructions: buildDocsChatSystemPrompt(pages),
     maxOutputTokens: 900,
-    messages: await convertToModelMessages(messages as UIMessage[]),
-    model: google(modelId),
+    messages: await convertToModelMessages(safeMessages as UIMessage[]),
+    model: resolveLanguageModel(modelId),
     onError: ({ error }) => {
       appLogger.error({ error, msg: "docs_chat.stream_failed" });
     },
     stopWhen: isStepCount(4),
-    temperature: 0.2,
+    ...(getModelProfile(modelId).supportsTemperature ? { temperature: 0.2 } : {}),
     timeout: { chunkMs: 15_000, stepMs: 30_000, toolMs: 10_000 },
     tools: docsChatTools,
   });

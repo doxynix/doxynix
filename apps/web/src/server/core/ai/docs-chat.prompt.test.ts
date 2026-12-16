@@ -33,4 +33,22 @@ describe("buildDocsChatSystemPrompt", () => {
 
     expect(prompt).toContain("- /docs/account/plans — Plans");
   });
+
+  it("renders the documentation index through the generated prompt", () => {
+    const prompt = buildDocsChatSystemPrompt(PAGES);
+
+    expect(prompt).toContain("Documentation index:");
+    expect(prompt).toContain("- /docs/cli/reference — CLI reference: Every dxnx command");
+    expect(prompt).toContain("Plans are Hobby, Pro and Team.");
+    expect(prompt).toContain("Generated docs support English and Russian.");
+    expect(prompt).not.toContain("{{docsIndex}}");
+    expect(prompt).not.toContain("{{");
+  });
+
+  it("has no model-specific control tokens", () => {
+    const prompt = buildDocsChatSystemPrompt(PAGES);
+
+    expect(prompt).not.toContain("<|");
+    expect(prompt).not.toMatch(/gemma|gemini|claude|gpt/iu);
+  });
 });

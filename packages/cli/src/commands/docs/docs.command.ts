@@ -210,7 +210,7 @@ export function registerDocsCommand(program: Command) {
         const result = await withTaskSpinner(
           {
             start: `Generating documentation for ${pc.cyan(filePath)} (${options.language ?? "English"})...`,
-            stop: "Documentation generated successfully!",
+            stop: "Documentation request finished!",
           },
           () =>
             docsService.documentFile({
@@ -222,24 +222,29 @@ export function registerDocsCommand(program: Command) {
             }),
         );
 
-        const markdown =
-          typeof result === "string"
-            ? result
-            : typeof result === "object" &&
-                result !== null &&
-                "content" in result &&
-                typeof result.content === "string"
-              ? result.content
-              : JSON.stringify(result, null, 2);
-
-        if (options.output) {
-          const outPath = writeLocalFile(options.output, markdown);
-          p.outro(brand.success(` Generated doc saved to ${brand.highlight(outPath)}`));
+        if (result.jobId == null) {
+          p.outro(brand.warning(`Documentation skipped for ${filePath}: ${result.reason}`));
           return;
         }
 
-        console.log(renderBlock(`Documentation: ${filePath}`, markdown));
-        p.outro(brand.success("Documentation ready!"));
+        const queued = [
+          `File: ${brand.highlight(filePath)}`,
+          `Repository: ${pc.cyan(repoContext.target)}`,
+          `Job ID: ${brand.highlight(result.jobId)}`,
+          "",
+          brand.muted(
+            `Poll for the result with: dxnx docs view ${repoContext.target} --type CODE_DOC --path ${filePath}`,
+          ),
+        ].join("\n");
+
+        if (options.output) {
+          const outPath = writeLocalFile(options.output, queued);
+          p.outro(brand.success(` Queue details saved to ${brand.highlight(outPath)}`));
+          return;
+        }
+
+        console.log(renderBlock(`Documentation: ${filePath}`, queued));
+        p.outro(brand.success("Documentation generation queued!"));
       },
     );
 

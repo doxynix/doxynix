@@ -1705,7 +1705,7 @@ const prompt = dedent`
   ${threadContext ? wrapUntrusted("untrusted_github_thread", threadContext) : ""}
 
   User's Latest Comment:
-  ${wrapUntrusted("untrusted_github_comment", payload.commentBody.replace("@Doxynix", "").trim())}
+  ${wrapUntrusted("untrusted_github_comment", payload.commentBody.replaceAll(/@doxynix/gi, "").trim())}
 
   Analyze their request and the provided conversation history.
   Use your tools (like searchCode or readFile) to investigate the repository if needed.
@@ -3043,10 +3043,10 @@ git commit -m "refactor(web): make token budgeting provider-agnostic"
 - Create: `apps/web/src/server/modules/agent/tool-metadata.ts`
 - Test: `apps/web/src/server/modules/agent/tool-metadata.test.ts`
 - Modify: `apps/web/src/server/modules/agent/agent.tools.ts:24-33`
-- Modify: `apps/web/src/app/api/agent/chat/route.ts:254-256`
+- Modify: `apps/web/src/app/api/agent/chat/route.ts:281-283`
 
 **Interfaces:**
-- Consumes: nothing.
+- Consumes: `getAgentTools()` (after the security plan, this no longer contains API-key tools).
 - Produces:
   - `type ToolEffect = "destructive" | "read" | "write"`
   - `type ToolExposure = "expose" | "hide"`
@@ -3054,6 +3054,8 @@ git commit -m "refactor(web): make token budgeting provider-agnostic"
   - `MUTATION_TOOLS: readonly string[]`
   - `APPROVAL_TOOLS: readonly string[]`
   - `MCP_TOOLS: readonly string[]`
+
+If `2026-11-29-agent-security-hardening.md` has already landed, it already introduced `MUTATION_TOOLS` and `APPROVAL_TOOLS` in `agent.tools.ts`. Reuse those names and replace their bodies with the metadata-derived sets. Do not reintroduce the four API-key tools; they live in `admin.tools.ts` and are not part of `getAgentTools()`.
 
 - [ ] **Step 1: Write the metadata**
 
@@ -3064,10 +3066,9 @@ Create `tool-metadata.ts` with every tool returned by `getAgentTools()`. Use thi
 | `applyFix` | write | always | hide |
 | `clearReadNotifications` | write | never | hide |
 | `clearStaging` | write | never | hide |
-| `createApiKey` | write | always | hide |
 | `createFix` | write | always | hide |
 | `deleteRepository` | destructive | always | hide |
-| `documentFile` | write | never | hide |
+| `documentFile` | write | always | hide |
 | `getAnalysisComments` | read | never | expose |
 | `getBranches` | read | never | expose |
 | `getFileActionResult` | read | never | expose |
@@ -3078,7 +3079,6 @@ Create `tool-metadata.ts` with every tool returned by `getAgentTools()`. Use thi
 | `getRepoAnalytics` | read | never | expose |
 | `getRepoFiles` | read | never | expose |
 | `getStagedFiles` | read | never | expose |
-| `listApiKeys` | read | never | expose |
 | `listNotifications` | read | never | expose |
 | `listRepositories` | read | never | expose |
 | `listUnimportedGithubRepos` | read | never | expose |
@@ -3086,16 +3086,14 @@ Create `tool-metadata.ts` with every tool returned by `getAgentTools()`. Use thi
 | `markNotificationAsRead` | write | never | hide |
 | `openPullRequest` | write | always | hide |
 | `pinAuditToDocuments` | write | never | hide |
-| `quickFileAudit` | write | never | hide |
+| `quickFileAudit` | write | always | hide |
 | `readRepositoryDoc` | read | never | expose |
 | `registerRepository` | write | always | hide |
-| `revokeApiKey` | destructive | always | hide |
 | `searchWorkspace` | read | never | expose |
-| `stageFile` | write | never | hide |
-| `stageGeneratedFix` | write | never | hide |
+| `stageFile` | write | always | hide |
+| `stageGeneratedFix` | write | always | hide |
 | `triggerRepositoryAnalysis` | write | always | hide |
 | `unstageFile` | write | never | hide |
-| `updateApiKey` | write | always | hide |
 | `updateUserProfile` | write | never | hide |
 
 The TypeScript shape:
@@ -3151,14 +3149,16 @@ describe("agent tool metadata", () => {
     expect(MUTATION_TOOLS).toContain("stageFile");
     expect(MUTATION_TOOLS).toContain("deleteRepository");
     expect(APPROVAL_TOOLS).toContain("deleteRepository");
-    expect(APPROVAL_TOOLS).not.toContain("stageFile");
+    expect(APPROVAL_TOOLS).toContain("stageFile");
+    expect(APPROVAL_TOOLS).toContain("createFix");
+    expect(APPROVAL_TOOLS).not.toContain("markNotificationAsRead");
   });
 });
 ```
 
 - [ ] **Step 3: Replace the hardcoded `MUTATION_TOOLS`**
 
-In `agent.tools.ts`, delete the `MUTATION_TOOLS` array and re-export from metadata:
+In `agent.tools.ts`, delete the `MUTATION_TOOLS` and `APPROVAL_TOOLS` arrays (both are introduced by the security plan) and re-export from metadata:
 
 ```ts
 export { APPROVAL_TOOLS, MCP_TOOLS, MUTATION_TOOLS } from "./tool-metadata";
@@ -3168,7 +3168,7 @@ Do not import `tool-metadata` back into `agent.tools.ts` for the metadata test; 
 
 - [ ] **Step 4: Update the chat route**
 
-In `apps/web/src/app/api/agent/chat/route.ts`, replace `MUTATION_TOOLS` in the `toolApproval` map with `APPROVAL_TOOLS`:
+In `apps/web/src/app/api/agent/chat/route.ts`, replace `MUTATION_TOOLS` (or the security plan's `APPROVAL_TOOLS`) in the `toolApproval` map with `APPROVAL_TOOLS`:
 
 ```ts
 import { APPROVAL_TOOLS } from "@/server/modules/agent/tool-metadata";

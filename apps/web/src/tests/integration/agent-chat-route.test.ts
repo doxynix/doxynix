@@ -27,6 +27,7 @@ vi.mock("next/headers", () => ({
 
 vi.mock("ai", () => ({
   convertToModelMessages: async () => [],
+  createProviderRegistry: () => ({ languageModel: () => ({}) }),
   createUIMessageStreamResponse: () => new Response("stream"),
   generateText: mocks.generateText,
   isStepCount: () => false,
@@ -53,7 +54,9 @@ vi.mock("@/server/core/workspaces/resolve-workspace", () => ({
 }));
 vi.mock("@/server/modules/agent/agent.tools", () => ({
   getAgentTools: () => ({}),
-  MUTATION_TOOLS: [],
+}));
+vi.mock("@/server/modules/agent/tool-metadata", () => ({
+  APPROVAL_TOOLS: [],
 }));
 
 import { POST } from "@/app/api/agent/chat/route";

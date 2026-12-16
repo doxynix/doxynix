@@ -4,7 +4,7 @@ description: Connect an MCP client to Doxynix, authenticate with an API key and 
 ---
 
 Doxynix runs a [Model Context Protocol](https://modelcontextprotocol.io) server next to the API, so
-an agent can query a workspace with the tools the in-app agent uses.
+an agent can query a workspace with the read-only subset of the tools the in-app agent uses.
 
 ## Endpoint
 
@@ -49,36 +49,42 @@ file you might commit.
 
 ## Tools
 
-The server exposes the agent's tools that can run without an interactive chat, minus the six
-mutation tools that change account or repository state:
+The server exposes the agent's read-only tools. Every tool that changes workspace, account or
+repository state is withheld, so a prompt injected through an MCP client cannot write on its own:
 
-- `applyFix`
-- `createApiKey`
-- `revokeApiKey`
-- `updateApiKey`
-- `deleteRepository`
-- `openPullRequest`
+- Browse: `getBranches`, `getRepoFiles`, `getFileContent`.
+- Analysis: `getLatestAnalysis`, `getRepoAnalytics`, `getAnalysisComments`, `searchWorkspace`.
+- Fixes and staging: `getGeneratedFixDetails`, `getStagedFiles`, `getFileActionResult`.
+- Documentation: `readRepositoryDoc`.
+- Workspace and notifications: `listRepositories`, `listUnimportedGithubRepos`,
+  `listNotifications`, `getNotificationStats`.
 
-Everything else is available, including `triggerRepositoryAnalysis`, `stageFile` and
-`markNotificationAsRead`, so the server is not read-only. Staging a file writes to the Doxynix
-workspace, not to your repository; publishing still means opening a pull request you review.
+Writes such as `triggerRepositoryAnalysis`, `quickFileAudit`, `stageFile`, `openPullRequest` and
+`markNotificationAsRead` are not exposed. Run them from the in-app agent, which asks for approval
+before a high-risk action.
+
+API key management tools (`createApiKey`, `listApiKeys`, `revokeApiKey`, `updateApiKey`) are not
+exposed either: they live on the admin tool surface and are never registered on the agent or MCP
+server.
 
 ## What you can ask
 
 Typical prompts map to a few tool calls:
 
 - Inspect repositories, branches, trees and files.
-- Read the latest analysis, its metrics and the generated documents.
-- List pull request findings and existing review comments.
+- Read the latest analysis, its metrics, findings and generated documents.
+- Inspect generated fixes and what is waiting in the staging area.
 - Search the workspace for a symbol, a file or a past finding.
-- Trigger a new analysis and poll it until it finishes.
-- Stage a generated document or fix so it is ready for a pull request.
+- List the workspace repositories and the notification inbox.
+
+A request that would write reaches no tool here. Use the in-app agent to analyse, stage, publish or
+change account settings.
 
 ## Scope
 
-The key is bound to a single workspace. Every tool call runs inside that workspace, so an agent can
-only reach its repositories, and it cannot escalate by passing a repository id from another
-workspace.
+The key is bound to a single workspace. Tools operate on the repositories and data the authenticated
+API key can access, and workspace-bound tools stay inside that key's workspace, so an agent cannot
+escalate by passing a repository id from another one.
 
 ## Troubleshooting
 

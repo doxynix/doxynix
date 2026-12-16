@@ -3,6 +3,7 @@ import { appLogger } from "@/server/core/app-logger";
 import { callWithFallback } from "@/server/utils/call";
 
 import { type SentinelResult, sentinelSchema } from "../engine/core/analysis-result.schemas";
+import { analysisSentinelSystem } from "./prompts/sentinel/generated";
 import { buildSentinelSystemPrompt, buildSentinelUserPrompt } from "./prompts-refactored";
 
 export async function executeSentinelPhase(
@@ -35,6 +36,11 @@ export async function executeSentinelPhase(
         models: activeModels.SENTINEL,
         outputSchema: sentinelSchema,
         prompt: sentinelPrompt,
+        promptMetadata: {
+          hash: analysisSentinelSystem.hash,
+          id: analysisSentinelSystem.id,
+          version: analysisSentinelSystem.version,
+        },
         providerOptions: { google: { safetySettings: SAFETY_SETTINGS } },
         system: buildSentinelSystemPrompt(),
         taskType: "classification",

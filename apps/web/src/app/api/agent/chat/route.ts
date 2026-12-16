@@ -17,7 +17,15 @@ import { TOOL_APPROVAL_SECRET } from "@/shared/config/env.server";
 import { REALTIME_CONFIG } from "@/shared/config/realtime";
 
 import { getActiveModels } from "@/server/core/ai/ai-constants";
-import { google } from "@/server/core/ai/google";
+import {
+  isUiMessageHistoryOverBudget,
+  isUiMessageHistoryWellFormed,
+  isUiMessageOverAttachmentBudget,
+  isUiMessageOverBudget,
+  sanitizeUiMessageTextParts,
+} from "@/server/core/ai/control-token-sanitizer";
+import { getModelProfile } from "@/server/core/ai/model-profile";
+import { resolveLanguageModel } from "@/server/core/ai/resolve-language-model";
 import { AppError } from "@/server/core/api-error";
 import { appLogger } from "@/server/core/app-logger";
 import { resolveRequestUserId } from "@/server/core/auth/resolve-session";
@@ -31,8 +39,10 @@ import {
   AGENT_SYSTEM_PROMPT,
   GENERATE_CHAT_TITLE_PROMPT,
 } from "@/server/modules/agent/agent.prompts";
-import { getAgentTools, MUTATION_TOOLS } from "@/server/modules/agent/agent.tools";
+import { getAgentTools } from "@/server/modules/agent/agent.tools";
 import { processMessageParts } from "@/server/modules/agent/agent-storage";
+import { ToolBudget } from "@/server/modules/agent/tool-budget";
+import { APPROVAL_TOOLS } from "@/server/modules/agent/tool-metadata";
 import { requestContext } from "@/server/utils/request-context";
 import { withApiHandler } from "@/server/utils/with-api-handler";
 
@@ -50,7 +60,7 @@ const AgentChatBodySchema = z.object({
     z.object({ name: z.optional(z.string()), owner: z.optional(z.string()) }),
   ),
   currentRepoId: z.optional(z.string()),
-  messages: z.array(z.unknown()),
+  messages: z.array(z.unknown()).check(z.minLength(1), z.maxLength(200)),
   sessionId: z.optional(z.string()),
 });
 
@@ -68,6 +78,20 @@ async function handler(req: Request) {
   const { currentRepo, currentRepoId, sessionId } = parsedBody.data;
   // The transport serialises UI messages; the array shape is checked, the element shape is the SDK's.
   const messages = parsedBody.data.messages as UIMessage[];
+
+  // Prompt text feeds the quadratic strip loop and every attachment uploads concurrently, so both are
+  // rejected before that work happens.
+  const overBudget = messages.some(
+    (message) => isUiMessageOverBudget(message) || isUiMessageOverAttachmentBudget(message),
+  );
+
+  if (overBudget) {
+    throw new AppError({
+      code: "BAD_REQUEST",
+      messageCode: MessageCode.REQUEST_BODY_INVALID,
+      publicMessage: "Invalid request body",
+    });
+  }
 
   const activeModels = await getActiveModels();
   const agentModelId = activeModels.AGENT[0];
@@ -104,6 +128,36 @@ async function handler(req: Request) {
 
   if (requestStore != null) {
     requestStore.workspaceId = workspace.id;
+  }
+
+  // Malformed histories must fail as a 400 after auth instead of throwing inside the SDK converter.
+  if (!isUiMessageHistoryWellFormed(messages)) {
+    throw new AppError({
+      code: "BAD_REQUEST",
+      messageCode: MessageCode.REQUEST_BODY_INVALID,
+      publicMessage: "Invalid request body",
+    });
+  }
+
+  // Bound the whole request before stripping so 200 messages cannot force the quadratic loop.
+  if (isUiMessageHistoryOverBudget(messages)) {
+    throw new AppError({
+      code: "BAD_REQUEST",
+      messageCode: MessageCode.REQUEST_BODY_INVALID,
+      publicMessage: "Invalid request body",
+    });
+  }
+
+  // Stripping is quadratic on crafted splice chains, so it waits until the caller is identified.
+  const safeMessages = sanitizeUiMessageTextParts(messages);
+
+  // Sanitizing can replace parts past the node/depth cap with null; reject before the converter.
+  if (!isUiMessageHistoryWellFormed(safeMessages)) {
+    throw new AppError({
+      code: "BAD_REQUEST",
+      messageCode: MessageCode.REQUEST_BODY_INVALID,
+      publicMessage: "Invalid request body",
+    });
   }
 
   // The agent spends the same AI budget as analyses: a suspended or exhausted workspace must not
@@ -143,7 +197,7 @@ async function handler(req: Request) {
   }
 
   if (sessionId != null) {
-    const lastUserMessage = messages.at(-1);
+    const lastUserMessage = safeMessages.at(-1);
 
     if (lastUserMessage?.role === "user") {
       const processedParts = await processMessageParts(
@@ -194,17 +248,17 @@ async function handler(req: Request) {
     }
   }
 
-  const modelMessages = await convertToModelMessages(messages);
+  const modelMessages = await convertToModelMessages(safeMessages);
   const isDashboard = resolvedRepoId == null;
 
   const dynamicSystemPrompt = isDashboard
     ? dedent`${AGENT_SYSTEM_PROMPT}
 \n\n[CONTEXT] You are currently helping the user on the GLOBAL DASHBOARD. No repository is selected.
-- If they ask to perform actions requiring a repository (such as file audit or analyze), you must first find its UUID. Use 'listRepositories' to search for the repository by its name.
-- If the target repository is ambiguous, call 'listRepositories' first to see what projects they have, and ask them to clarify.`
+- If they ask to perform an action that requires a repository (such as a file audit or analysis), first resolve its UUID with the repository listing tool.
+- If the target repository is ambiguous, use the repository listing tool to see what projects they have, and ask them to clarify.`
     : dedent`${AGENT_SYSTEM_PROMPT}
 \n\n[CONTEXT] Active Repository ID: "${resolvedRepoId}".
-- Automatically assume this repository for all tools requiring "repoId" (e.g., quickFileAudit, triggerRepositoryAnalysis, etc.). You do not need to ask the user or search for it.
+- Automatically assume this repository for all repository-scoped tools that accept "repoId". You do not need to ask the user or search for it.
 - Only prompt for a repository ID if the user explicitly wants to target a completely different project.`;
 
   await withAdvisoryLock(prisma, `agent-quota:${workspace.id}`, async (tx) => {
@@ -233,12 +287,14 @@ async function handler(req: Request) {
     });
   });
 
+  const toolBudget = new ToolBudget();
+
   const result = streamText({
     abortSignal: req.signal,
     experimental_toolApprovalSecret: TOOL_APPROVAL_SECRET,
     instructions: dynamicSystemPrompt,
     messages: modelMessages,
-    model: google(agentModelId),
+    model: resolveLanguageModel(agentModelId),
     onAbort: () => {
       void releaseUsage(prisma, {
         idempotencyKey: usageKey,
@@ -251,8 +307,8 @@ async function handler(req: Request) {
       try {
         await settleUsage(prisma, {
           idempotencyKey: usageKey,
-          model: agentModelId,
-          provider: "google",
+          model: agentModelId.id,
+          provider: agentModelId.provider,
           usage: mapUsageToTokenUsage(usage),
           workspaceId: workspace.id,
         });
@@ -276,12 +332,13 @@ async function handler(req: Request) {
         appLogger.error({ error, msg: "agent.usage_release_failed" });
       });
     },
+    prepareStep: () => (toolBudget.hasExhausted() ? { activeTools: [] } : {}),
     stopWhen: isStepCount(10),
     timeout: { chunkMs: 20_000, stepMs: 55_000, toolMs: 40_000 },
     toolApproval: Object.fromEntries(
-      MUTATION_TOOLS.map((name) => [name, "user-approval"] as const),
-    ) as Record<(typeof MUTATION_TOOLS)[number], "user-approval">,
-    tools: getAgentTools(resolvedRepoId),
+      APPROVAL_TOOLS.map((name) => [name, "user-approval"] as const),
+    ) as Record<(typeof APPROVAL_TOOLS)[number], "user-approval">,
+    tools: getAgentTools(resolvedRepoId, { budget: toolBudget }),
   });
 
   const uiMessageStream = toUIMessageStream({
@@ -308,12 +365,17 @@ async function handler(req: Request) {
             }
 
             if (rawUserText.trim().length > 0) {
-              const utilityModelId = activeModels.SENTINEL[0] ?? "gemini-3.5-flash-lite";
+              const utilityModel =
+                activeModels.SENTINEL[0] ??
+                ({
+                  id: "gemini-3.5-flash-lite",
+                  provider: "google",
+                } as const);
 
               const { text: generatedTitle } = await generateText({
-                model: google(utilityModelId),
+                model: resolveLanguageModel(utilityModel),
                 prompt: GENERATE_CHAT_TITLE_PROMPT(rawUserText),
-                temperature: 0.1,
+                ...(getModelProfile(utilityModel).supportsTemperature ? { temperature: 0.1 } : {}),
               });
 
               const cleanedTitle = generatedTitle.trim().replace(/^["']/, "").replace(/["']$/, "");
@@ -337,7 +399,7 @@ async function handler(req: Request) {
         }
       }
     },
-    originalMessages: messages,
+    originalMessages: safeMessages,
     stream: result.stream,
   });
 

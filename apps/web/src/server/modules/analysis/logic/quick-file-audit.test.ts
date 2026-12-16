@@ -64,9 +64,9 @@ describe("runQuickFileAudit", () => {
     await runQuickFileAudit(USER_ID, FILE_ACTION);
 
     const { prompt } = firstCall();
-    expect(prompt).toContain('<target_file path="src/math/add.ts">');
+    expect(prompt).toContain('<untrusted_target_file path="src/math/add.ts" trust="none">');
     expect(prompt).toContain("export const add");
-    expect(prompt).toContain("</target_file>");
+    expect(prompt).toContain("</untrusted_target_file>");
   });
 
   it("tags the call so the AI provider can attribute the request", async () => {

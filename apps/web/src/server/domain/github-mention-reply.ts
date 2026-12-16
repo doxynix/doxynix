@@ -9,5 +9,6 @@ export type GithubMentionReply = {
   repoId: string;
   repoName: string;
   userId: string;
+  userLogin: string;
   workspaceId: string;
 };

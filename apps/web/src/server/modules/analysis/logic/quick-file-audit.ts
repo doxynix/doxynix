@@ -1,10 +1,12 @@
 import type * as z from "zod";
 
 import { getActiveModels } from "@/server/core/ai/ai-constants";
+import { wrapUntrusted } from "@/server/core/ai/untrusted-content";
 import { buildRepositoryToolProfile } from "@/server/domain/ai/ai-tools";
 import { callWithFallback } from "@/server/utils/call";
 import { CodeOptimizer } from "@/server/utils/optimizers";
 
+import { analysisReviewSingleFileSystem } from "../ai/prompts/review/single-file/generated";
 import { buildSingleFileAnalysisPrompt } from "../ai/prompts-refactored";
 import {
   type FileActionInput,
@@ -57,9 +59,7 @@ export async function runQuickFileAudit(
   ].join("\n");
 
   const userPrompt = [
-    `<target_file path="${input.path}">`,
-    cleanedCode,
-    "</target_file>",
+    wrapUntrusted("untrusted_target_file", cleanedCode, { path: input.path }),
     contextSection,
   ]
     .filter(Boolean)
@@ -76,6 +76,11 @@ export async function runQuickFileAudit(
     models: activeModels.POWERFUL,
     outputSchema: QuickFileAuditSchema,
     prompt: userPrompt,
+    promptMetadata: {
+      hash: analysisReviewSingleFileSystem.hash,
+      id: analysisReviewSingleFileSystem.id,
+      version: analysisReviewSingleFileSystem.version,
+    },
     system: systemPrompt,
     taskType: "classification",
     tools: buildRepositoryToolProfile(

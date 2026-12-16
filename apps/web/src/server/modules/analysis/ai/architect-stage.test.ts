@@ -274,7 +274,11 @@ describe("executeArchitectPhase", () => {
       await runArchitect();
 
       const call = firstCall();
-      expect(call.models).toEqual(["gemini-3.0-pro", "gemini-3.0-flash", "gemini-2.0-flash"]);
+      expect(call.models).toEqual([
+        { id: "gemini-3.0-pro", provider: "google" },
+        { id: "gemini-3.0-flash", provider: "google" },
+        { id: "gemini-2.0-flash", provider: "google" },
+      ]);
       expect(call.outputSchema).toBe(aiGenerationSchema);
       expect(call.taskType).toBe("reasoning");
       expect(call.providerOptions.google.safetySettings).toBe(SAFETY_SETTINGS);
@@ -311,11 +315,10 @@ describe("executeArchitectPhase", () => {
       expect(prompt).toContain('<user_instructions status="SAFE">');
     });
 
-    it("localizes the system prompt and enables reasoning", async () => {
+    it("localizes the system prompt", async () => {
       await runArchitect({ language: "Russian" });
 
       const { system } = firstCall();
-      expect(system.startsWith("<|think|>")).toBe(true);
       expect(system).toContain("Output ALL text in **Russian**.");
       expect(system).toContain("Static Code Auditor");
     });

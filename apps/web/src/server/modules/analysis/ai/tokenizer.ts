@@ -1,15 +1,6 @@
-import { fromPreTrained } from "@lenml/tokenizer-gemma2";
-
-import { appLogger } from "@/server/core/app-logger";
 import { hasText } from "@/server/utils/string-utils";
 
-let tokenizer: null | ReturnType<typeof fromPreTrained> = null;
-
-try {
-  tokenizer = fromPreTrained();
-} catch (error) {
-  appLogger.error({ error, msg: "Failed to initialize native Gemma tokenizer, using fallback." });
-}
+const SAFETY_MARGIN = 1.15;
 
 function calculateHeuristicTokens(text: string): number {
   const totalChars = text.length;
@@ -36,20 +27,5 @@ export async function countTokens(text: string): Promise<number> {
     return 0;
   }
 
-  if (tokenizer == null) {
-    appLogger.warn({
-      msg: "countTokens is operating in degraded mode: tokenizer is null. Using heuristic fallback",
-    });
-    return calculateHeuristicTokens(text);
-  }
-
-  try {
-    return tokenizer.encode(text).length;
-  } catch (error) {
-    appLogger.error({
-      error,
-      msg: "Runtime error during token encoding, falling back to heuristic:",
-    });
-    return calculateHeuristicTokens(text);
-  }
+  return Math.ceil(calculateHeuristicTokens(text) * SAFETY_MARGIN);
 }

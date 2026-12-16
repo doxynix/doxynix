@@ -12,6 +12,7 @@ import { analysisContext } from "../analysis.context";
 import type { AnalysisRef } from "../analysis.repository";
 import { analysisRepo } from "../analysis.repository";
 import type { FileActionNodeContext } from "../analysis.schemas";
+import { getNonActionableReason } from "../analysis.utils";
 import { buildSyncFileActionMeta } from "../logic/repo-file-action-state";
 import { analysisLifecycleService } from "./analysis-lifecycle.service";
 
@@ -107,6 +108,12 @@ export const fileActionsService = {
     workspaceId: string,
   ) {
     await analysisLifecycleService.assertRepoAccess(db, workspaceId, input.repoId);
+
+    const skipReason = getNonActionableReason(input.path, input.content, input.nodeContext);
+
+    if (skipReason != null) {
+      return { jobId: null, reason: skipReason, skipped: true };
+    }
 
     const { analysisRef, nodeContext } = await this.buildFileActionRuntimeContext(
       db,

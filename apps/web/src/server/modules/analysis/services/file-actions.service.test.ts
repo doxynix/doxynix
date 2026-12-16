@@ -164,6 +164,22 @@ describe("fileActionsService.runFileAction", () => {
     );
   });
 
+  it("skips low-signal files before triggering the queue", async () => {
+    const result = await fileActionsService.runFileAction(
+      {} as DbClient,
+      USER_ID,
+      "analyze-single-file",
+      { ...INPUT, content: "lockfileVersion: 9", path: "pnpm-lock.yaml" },
+      "ws-1",
+    );
+
+    expect(result).toEqual(expect.objectContaining({ jobId: null, skipped: true }));
+    expect(result).toHaveProperty("reason", expect.any(String));
+    expect(mocks.assertRepoAccess).toHaveBeenCalledWith({}, "ws-1", REPO_ID);
+    expect(mocks.trigger).not.toHaveBeenCalled();
+    expect(mocks.buildContext).not.toHaveBeenCalled();
+  });
+
   it("omits the node context when the builder returns none", async () => {
     mocks.buildContext.mockResolvedValue(null);
     mocks.getLatestRef.mockResolvedValue(null);

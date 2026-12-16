@@ -19,7 +19,7 @@ The red-team report claims four findings. Only these are implemented here:
 | Finding | Why it is in scope |
 |---|---|
 | Model control-token spoofing | The tokens exist in prompts, and user text is escaped but not stripped. Gemini does not treat them as special, but the API boundary should not depend on the current provider. |
-| API-key metadata disclosure via `listApiKeys` | The tool is in the default `getAgentTools()` set used by chat and MCP. It returns metadata, not raw secrets, but it is unnecessary for normal sessions. |
+| API-key tool disclosure (`listApiKeys`, `createApiKey`, `revokeApiKey`, `updateApiKey`) | All four are in the default `getAgentTools()` set used by chat and MCP. `listApiKeys` returns metadata, not raw secrets, but key management does not belong in a normal engineering chat. |
 | `createFix` / `stageFile` without deterministic approval | `MUTATION_TOOLS` omits both, so the chat approval UI does not cover them. |
 | Pre-queue low-signal file work | `getNonActionableReason()` runs inside the Trigger.dev worker, after the queue entry is created. |
 | Tool amplification | `stopWhen: isStepCount(10)` limits steps, not parallel tool calls in one step. |
@@ -210,21 +210,29 @@ In `agent-github-reply.task.ts`, import `stripModelControlTokens` and wrap the v
 
 ```ts
 threadContext = stripModelControlTokens(threadContext);
-const latestComment = stripModelControlTokens(payload.commentBody.replace("@Doxynix", "").trim());
+const latestComment = stripModelControlTokens(
+  payload.commentBody.replaceAll(/@doxynix/gi, "").trim(),
+);
 ```
 
 Use `latestComment` in the `wrapUntrusted("untrusted_github_comment", latestComment)` call introduced by the prompt plan. If that helper is not merged yet, still interpolate `latestComment` as the raw value; the prompt plan adds the wrapping.
 
 - [ ] **Step 6: Apply it to the chat route**
 
-In `apps/web/src/app/api/agent/chat/route.ts`, after destructuring `messages`:
+The current route validates the body with `AgentChatBodySchema` and casts `parsedBody.data.messages` to `UIMessage[]`. Keep that guard and sanitize immediately after it:
 
 ```ts
+const messages = parsedBody.data.messages as UIMessage[];
 const safeMessages = sanitizeUiMessageTextParts(messages);
-const modelMessages = await convertToModelMessages(safeMessages);
 ```
 
-Use `safeMessages` everywhere the raw `messages` were used for model conversion. Keep the original `messages` for persistence only if you intentionally want the raw audit trail; otherwise persist `safeMessages` so logs and model input match.
+Use `safeMessages` for both persistence and model conversion:
+
+- `const lastUserMessage = safeMessages.at(-1);`
+- `processMessageParts(lastUserMessage.parts as Parameters<typeof processMessageParts>[0])`
+- `const modelMessages = await convertToModelMessages(safeMessages);`
+
+Do not use the raw `messages` for `convertToModelMessages`; that would leave the token-spoofing path open. Keep the original `messages` only if you deliberately want a raw audit trail, and if so, log it separately rather than feeding it to the model.
 
 - [ ] **Step 7: Run the tests and type-check**
 
@@ -428,7 +436,8 @@ git commit -m "fix(web): move key management to admin tools"
 
 **Files:**
 - Modify: `apps/web/src/server/modules/agent/agent.tools.ts:24-33`
-- Modify: `apps/web/src/app/api/agent/chat/route.ts:254-256`
+- Modify: `apps/web/src/app/api/agent/chat/route.ts:281-283`
+- Modify: `apps/web/src/app/api/agent/chat/route.test.ts` (mock `APPROVAL_TOOLS`)
 - Test: `apps/web/src/server/modules/agent/agent.tools.test.ts`
 
 **Interfaces:**
@@ -486,6 +495,8 @@ toolApproval: Object.fromEntries(
   APPROVAL_TOOLS.map((name) => [name, "user-approval"] as const),
 ) as Record<(typeof APPROVAL_TOOLS)[number], "user-approval">,
 ```
+
+`apps/web/src/app/api/agent/chat/route.test.ts` mocks `MUTATION_TOOLS: ["applyFix", "openPullRequest"]`. Change that mock to `APPROVAL_TOOLS: ["applyFix", "openPullRequest"]` and update any assertion that reads `toolApproval` keys.
 
 - [ ] **Step 3: Add coverage tests**
 
@@ -716,7 +727,7 @@ git commit -m "fix(web): skip low-signal file actions before queueing"
 **Files:**
 - Create: `apps/web/src/server/modules/agent/tool-budget.ts`
 - Test: `apps/web/src/server/modules/agent/tool-budget.test.ts`
-- Modify: `apps/web/src/app/api/agent/chat/route.ts:209-258`
+- Modify: `apps/web/src/app/api/agent/chat/route.ts:236-285`
 
 **Interfaces:**
 - `MAX_TOOL_CALLS = 5`

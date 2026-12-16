@@ -165,4 +165,20 @@ describe("renderAuditResult", () => {
     expect(text).not.toContain("undefined");
     expect(text.match(/=== End ===/g)).toHaveLength(1);
   });
+
+  it("reports a skipped file with its reason instead of a job id", () => {
+    const reason = "The file looks like low-signal lock or build metadata.";
+    const text = stripAnsi(
+      renderAuditResult(
+        { jobId: null, reason, skipped: true },
+        "pnpm-lock.yaml",
+        "doxynix/doxynix",
+      ),
+    );
+
+    expect(text).toContain("Single-File Audit Skipped");
+    expect(text).toContain(reason);
+    expect(text).not.toContain("Job ID");
+    expect(text).not.toContain("null");
+  });
 });

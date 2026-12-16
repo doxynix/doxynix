@@ -11,7 +11,6 @@ const mocks = vi.hoisted(() => ({
     warn: vi.fn(),
   },
   generateText: vi.fn(),
-  google: vi.fn((model: string) => ({ modelId: model })),
   isStepCount: vi.fn((count: number) => ({ count, kind: "stepCount" })),
   outputObject: vi.fn((input: { schema: unknown }) => ({ kind: "object", schema: input.schema })),
   prisma: {
@@ -20,6 +19,10 @@ const mocks = vi.hoisted(() => ({
   },
   releaseUsage: vi.fn(),
   reserveUsage: vi.fn(),
+  resolveLanguageModel: vi.fn((model: { id: string; provider: string }) => ({
+    modelId: model.id,
+    provider: model.provider,
+  })),
   settleUsage: vi.fn(),
   streamText: vi.fn(),
   upsertBillingIssue: vi.fn(),
@@ -35,7 +38,9 @@ vi.mock("ai", () => ({
 vi.mock("@trigger.dev/sdk", () => ({
   metadata: { append: mocks.appendMetadata, current: vi.fn(), set: vi.fn() },
 }));
-vi.mock("@/server/core/ai/google", () => ({ google: mocks.google }));
+vi.mock("@/server/core/ai/resolve-language-model", () => ({
+  resolveLanguageModel: mocks.resolveLanguageModel,
+}));
 vi.mock("@/server/core/app-logger", () => ({ appLogger: mocks.appLogger }));
 vi.mock("@/server/core/billing/issue", () => ({ upsertBillingIssue: mocks.upsertBillingIssue }));
 vi.mock("@/server/core/db", () => ({ prisma: mocks.prisma }));
@@ -45,13 +50,15 @@ vi.mock("@/server/core/usage/usage", () => ({
   settleUsage: mocks.settleUsage,
 }));
 
+import type { ModelRef } from "@/server/core/ai/model-profile";
 import { UnknownModelPriceError } from "@/server/core/usage/price";
 
 import { callWithFallback } from "./call";
 
-const PRIMARY = "gemini-3.5-flash";
-const FALLBACK = "gemini-3.5-flash-lite";
-const THIRD = "gemini-3.6-flash";
+const PRIMARY: ModelRef = { id: "gemini-3.5-flash", provider: "google" };
+const FALLBACK: ModelRef = { id: "gemini-3.5-flash-lite", provider: "google" };
+const THIRD: ModelRef = { id: "gemini-3.6-flash", provider: "google" };
+const OPENAI: ModelRef = { id: "gpt-5", provider: "openai" };
 
 const USAGE = {
   inputTokenDetails: { cacheReadTokens: 20, cacheWriteTokens: 5, noCacheTokens: 80 },
@@ -158,7 +165,12 @@ beforeEach(() => {
   mocks.settleUsage.mockReset().mockResolvedValue(undefined);
   mocks.upsertBillingIssue.mockReset().mockResolvedValue(undefined);
   mocks.appendMetadata.mockReset();
-  mocks.google.mockReset().mockImplementation((model: string) => ({ modelId: model }));
+  mocks.resolveLanguageModel
+    .mockReset()
+    .mockImplementation((model: { id: string; provider: string }) => ({
+      modelId: model.id,
+      provider: model.provider,
+    }));
   mocks.isStepCount
     .mockReset()
     .mockImplementation((count: number) => ({ count, kind: "stepCount" }));
@@ -190,7 +202,7 @@ describe("model fallback order", () => {
     const text = await callWithFallback<string>(args({ models: [PRIMARY, FALLBACK, THIRD] }));
 
     expect(text).toBe("third time");
-    expect(attemptedModels()).toEqual([PRIMARY, FALLBACK, THIRD]);
+    expect(attemptedModels()).toEqual([PRIMARY.id, FALLBACK.id, THIRD.id]);
   });
 
   it("attempts a duplicated model once per list entry instead of deduplicating", async () => {
@@ -202,7 +214,7 @@ describe("model fallback order", () => {
     const text = await callWithFallback<string>(args({ models: [PRIMARY, PRIMARY] }));
 
     expect(text).toBe("second pass");
-    expect(attemptedModels()).toEqual([PRIMARY, PRIMARY]);
+    expect(attemptedModels()).toEqual([PRIMARY.id, PRIMARY.id]);
   });
 
   it("retries immediately, without scheduling a backoff delay", async () => {
@@ -233,7 +245,7 @@ describe("model fallback order", () => {
     const text = await callWithFallback<string>(args({ models: [PRIMARY, FALLBACK] }));
 
     expect(text).toBe("after abort");
-    expect(attemptedModels()).toEqual([PRIMARY, FALLBACK]);
+    expect(attemptedModels()).toEqual([PRIMARY.id, FALLBACK.id]);
   });
 
   it("retries a terminal auth failure on every attempt and model", async () => {
@@ -245,10 +257,10 @@ describe("model fallback order", () => {
     ).rejects.toBe(authError);
 
     expect(generateCalls().map((call) => [call.model.modelId, call.tools != null])).toEqual([
-      [PRIMARY, true],
-      [PRIMARY, false],
-      [FALLBACK, true],
-      [FALLBACK, false],
+      [PRIMARY.id, true],
+      [PRIMARY.id, false],
+      [FALLBACK.id, true],
+      [FALLBACK.id, false],
     ]);
   });
 });
@@ -291,10 +303,10 @@ describe("attempt shape and parameters", () => {
     expect(result).toEqual({ answer: "ok" });
 
     const [withTools, withoutTools] = generateCalls();
-    expect(withTools?.model.modelId).toBe(PRIMARY);
+    expect(withTools?.model.modelId).toBe(PRIMARY.id);
     expect(withTools?.tools).toBe(tools);
     expect(withTools?.stopWhen).toEqual({ count: 10, kind: "stepCount" });
-    expect(withoutTools?.model.modelId).toBe(PRIMARY);
+    expect(withoutTools?.model.modelId).toBe(PRIMARY.id);
     expect(withoutTools?.tools).toBeUndefined();
     expect(withoutTools?.stopWhen).toBeUndefined();
   });
@@ -308,36 +320,74 @@ describe("attempt shape and parameters", () => {
     await callWithFallback<string>(args({ models: [PRIMARY, FALLBACK] }));
 
     expect(generateCalls().map((call) => [call.model.modelId, call.tools])).toEqual([
-      [PRIMARY, undefined],
-      [FALLBACK, undefined],
+      [PRIMARY.id, undefined],
+      [FALLBACK.id, undefined],
     ]);
   });
 
-  it("passes the reasoning strategy defaults to the provider", async () => {
-    // breaks when: a task type stops mapping to its LLM_TEMPERATURE_STRATEGY entry.
+  it("maps the task type to the model profile reasoning level", async () => {
+    // breaks when: a task type stops mapping to its LLM_TEMPERATURE_STRATEGY reasoning level.
     mocks.generateText.mockResolvedValue({ text: "reasoned", usage: null });
 
     await callWithFallback<string>(args({ taskType: "reasoning" }));
 
     const call = lastGenerate();
-    expect(call.temperature).toBe(1.0);
-    expect(call.topK).toBe(64);
-    expect(call.topP).toBe(0.95);
+    expect(call.providerOptions).toEqual({
+      google: { thinkingConfig: { thinkingLevel: "high" } },
+    });
     expect(call.maxOutputTokens).toBe(65_536);
   });
 
-  it("forwards explicit sampling options over the strategy and passes the 5 minute step timeout", async () => {
+  it("does not pass sampling parameters when the profile disables them", async () => {
+    // breaks when: caller sampling values bypass the profile guard for Google models.
+    mocks.generateText.mockResolvedValue({ text: "google", usage: null });
+
+    await callWithFallback<string>(
+      args({
+        models: [PRIMARY],
+        temperature: 0.1,
+        topK: 3,
+        topP: 0.2,
+      }),
+    );
+
+    const call = lastGenerate();
+    expect(call.temperature).toBeUndefined();
+    expect(call.topK).toBeUndefined();
+    expect(call.topP).toBeUndefined();
+  });
+
+  it("preserves caller provider options when profile reasoning options are merged", async () => {
+    // breaks when: the profile options replace, rather than merge with, caller provider options.
+    const safetySettings = [{ category: "HARM_CATEGORY_HARASSMENT", threshold: "BLOCK_NONE" }];
+    mocks.generateText.mockResolvedValue({ text: "merged", usage: null });
+
+    await callWithFallback<string>(
+      args({
+        providerOptions: { google: { safetySettings } },
+        taskType: "classification",
+      }),
+    );
+
+    expect(lastGenerate().providerOptions).toEqual({
+      google: {
+        safetySettings,
+        thinkingConfig: { thinkingLevel: "low" },
+      },
+    });
+  });
+
+  it("forwards explicit sampling options and passes the 5 minute step timeout", async () => {
     // breaks when: an option is dropped from the generateText payload or the timeout changes.
-    const providerOptions = { google: { thinkingConfig: { thinkingBudget: 0 } } };
     mocks.generateText.mockResolvedValue({ text: "sampled", usage: null });
 
     await callWithFallback<string>(
       args({
         frequencyPenalty: 0.1,
         maxOutputTokens: 128,
+        models: [OPENAI],
         presencePenalty: 0.2,
         prompt: "the prompt",
-        providerOptions,
         stopSequences: ["END"],
         system: "the system",
         temperature: 0.1,
@@ -353,12 +403,90 @@ describe("attempt shape and parameters", () => {
       maxOutputTokens: 128,
       presencePenalty: 0.2,
       prompt: "the prompt",
-      providerOptions,
+      providerOptions: { openai: { reasoningEffort: "medium" } },
       stopSequences: ["END"],
       temperature: 0.1,
       timeout: { stepMs: 300_000 },
       topK: 3,
       topP: 0.2,
+    });
+    expect(mocks.resolveLanguageModel).toHaveBeenCalledWith(OPENAI);
+  });
+
+  it("logs prompt metadata on attempts and stream completion without changing telemetry", async () => {
+    // breaks when: prompt identity stops being attached to the attempt or finish logs.
+    const promptMetadata = { hash: "abc123", id: "analysis.sentinel.system", version: "1.0.0" };
+    mocks.streamText.mockReturnValue(
+      streamOf([{ finishReason: "stop", totalUsage: null, type: "finish" }]),
+    );
+
+    await callWithFallback<string>(args({ promptMetadata, stream: true }));
+
+    expect(mocks.appLogger.info).toHaveBeenCalledWith(
+      expect.objectContaining({
+        model: PRIMARY.id,
+        msg: "Attempting model",
+        promptHash: "abc123",
+        promptId: "analysis.sentinel.system",
+        promptVersion: "1.0.0",
+        provider: PRIMARY.provider,
+      }),
+    );
+    expect(mocks.appLogger.info).toHaveBeenCalledWith(
+      expect.objectContaining({
+        msg: "Model stream finished (default).",
+        promptHash: "abc123",
+        promptId: "analysis.sentinel.system",
+        promptVersion: "1.0.0",
+      }),
+    );
+    expect(mocks.streamText.mock.calls.at(-1)?.[0]).toMatchObject({
+      telemetry: { functionId: "stream-default" },
+    });
+  });
+
+  it("keeps model, provider, task type and prompt identity ahead of caller metadata", async () => {
+    // breaks when: caller attemptMetadata can shadow the model/provider/prompt identity in logs.
+    const promptMetadata = {
+      hash: "real-hash",
+      id: "analysis.sentinel.system",
+      version: "2.0.0",
+    };
+    mocks.streamText.mockReturnValue(
+      streamOf([{ finishReason: "stop", totalUsage: null, type: "finish" }]),
+    );
+
+    await callWithFallback<string>(
+      args({
+        attemptMetadata: {
+          model: "spoofed-model",
+          promptHash: "spoofed-hash",
+          provider: "spoofed-provider",
+          taskType: "spoofed-task",
+          workspaceId: "ws-1",
+        },
+        promptMetadata,
+        stream: true,
+      }),
+    );
+
+    const logs = mocks.appLogger.info.mock.calls.map(([entry]) => entry as Record<string, unknown>);
+    const attemptLog = logs.find((entry) => entry.msg === "Attempting model");
+    const finishLog = logs.find((entry) => entry.msg === "Model stream finished (default).");
+
+    expect(attemptLog).toMatchObject({
+      model: PRIMARY.id,
+      promptHash: "real-hash",
+      promptId: "analysis.sentinel.system",
+      promptVersion: "2.0.0",
+      provider: PRIMARY.provider,
+      taskType: "default",
+    });
+    expect(finishLog).toMatchObject({
+      promptHash: "real-hash",
+      promptId: "analysis.sentinel.system",
+      promptVersion: "2.0.0",
+      taskType: "default",
     });
   });
 
@@ -428,7 +556,7 @@ describe("streaming", () => {
       mocks.prisma,
       expect.objectContaining({
         analysisId: null,
-        model: PRIMARY,
+        model: PRIMARY.id,
         provider: "google",
         usage: { cachedInputTokens: 20, inputTokens: 85, outputTokens: 50 },
         workspaceId: "ws-1",
@@ -508,7 +636,7 @@ describe("streaming", () => {
     expect(text).toBe("recovered");
     expect(
       mocks.streamText.mock.calls.map(([value]) => (value as GenerateArgs).model.modelId),
-    ).toEqual([PRIMARY, FALLBACK]);
+    ).toEqual([PRIMARY.id, FALLBACK.id]);
     expect(metadataAppends("task_logs")).toEqual(
       expect.arrayContaining([expect.stringContaining("AI Stream Error: Error: stream broke")]),
     );
@@ -601,7 +729,7 @@ describe("streaming", () => {
     expect(mocks.appLogger.warn).toHaveBeenCalledWith(
       expect.objectContaining({
         error: expect.objectContaining({ message: "gateway timeout" }),
-        model: PRIMARY,
+        model: PRIMARY.id,
       }),
     );
   });
@@ -641,13 +769,31 @@ describe("usage metering", () => {
       expect.objectContaining({
         analysisId: null,
         idempotencyKey: key,
-        model: PRIMARY,
+        model: PRIMARY.id,
         provider: "google",
         usage: { cachedInputTokens: 20, inputTokens: 85, outputTokens: 50 },
         workspaceId: "ws-1",
       }),
     );
     expect(mocks.releaseUsage).not.toHaveBeenCalled();
+  });
+
+  it("settles usage with the model ref's own provider", async () => {
+    // breaks when: settlement hardcodes the google provider instead of the attempt's model.
+    mocks.generateText.mockResolvedValue({ text: "metered", usage: USAGE });
+
+    await callWithFallback<string>(
+      args({ attemptMetadata: { workspaceId: "ws-1" }, models: [OPENAI] }),
+    );
+
+    expect(mocks.resolveLanguageModel).toHaveBeenCalledWith(OPENAI);
+    expect(mocks.settleUsage).toHaveBeenCalledWith(
+      mocks.prisma,
+      expect.objectContaining({
+        model: OPENAI.id,
+        provider: OPENAI.provider,
+      }),
+    );
   });
 
   it("resolves the workspace from the analysis and keeps the analysis id on the event", async () => {
@@ -752,14 +898,14 @@ describe("usage metering", () => {
       mocks.prisma,
       expect.objectContaining({
         idempotencyKey: "ws-1:none:gemini-3.5-flash-lite:structured:2",
-        model: FALLBACK,
+        model: FALLBACK.id,
       }),
     );
   });
 
   it("records an unknown model price and still returns the model output", async () => {
     // breaks when: settlement errors are rethrown or the billing issue is not raised.
-    const priceError = new UnknownModelPriceError(PRIMARY);
+    const priceError = new UnknownModelPriceError(PRIMARY.id);
     mocks.settleUsage.mockRejectedValue(priceError);
     mocks.generateText.mockResolvedValue({ text: "served anyway", usage: USAGE });
 
@@ -770,8 +916,8 @@ describe("usage metering", () => {
     expect(mocks.upsertBillingIssue).toHaveBeenCalledWith(
       mocks.prisma,
       expect.objectContaining({
-        dedupeKey: `unknown_model_price:${PRIMARY}`,
-        details: { model: PRIMARY },
+        dedupeKey: `unknown_model_price:${PRIMARY.id}`,
+        details: { model: PRIMARY.id },
         kind: "UNKNOWN_MODEL_PRICE",
         severity: "CRITICAL",
         source: "usage_metering",
@@ -804,7 +950,7 @@ describe("usage metering", () => {
 
   it("keeps the result when the billing issue write also fails", async () => {
     // breaks when: the secondary issue-write failure rejects the call.
-    mocks.settleUsage.mockRejectedValue(new UnknownModelPriceError(PRIMARY));
+    mocks.settleUsage.mockRejectedValue(new UnknownModelPriceError(PRIMARY.id));
     mocks.upsertBillingIssue.mockRejectedValue(new Error("billing db down"));
     mocks.generateText.mockResolvedValue({ text: "served", usage: null });
 

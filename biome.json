@@ -82,6 +82,7 @@
       "!!**/.dependency-cruiser-known-violations.json",
       "!!**/prisma/generated",
       "!!**/prisma/json-schema",
+      "!!**/prompts/**/generated.ts",
       "!!**/bun.lock",
       "!!**/.agents",
       "!!**/.semgrep",

@@ -7,6 +7,7 @@ import {
   GroundingRules,
   LanguageRules,
   OutputFormatRules,
+  SharedPromptRules,
   VerificationRules,
 } from "./prompt-rules";
 
@@ -108,6 +109,13 @@ describe("LanguageRules", () => {
     expect(LanguageRules.targetLanguage("Deutsch")).toBe(
       "Output ALL text in **Deutsch**. This is non-negotiable.",
     );
+  });
+});
+
+describe("SharedPromptRules", () => {
+  it("reads the shared policy from the generated partial", () => {
+    expect(LanguageRules.antiFluff).toContain("ANTI-FLUFF POLICY (CRITICAL)");
+    expect(SharedPromptRules.untrustedContent).toContain("<untrusted_*>");
   });
 });
 

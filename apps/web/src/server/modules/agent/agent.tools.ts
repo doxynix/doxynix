@@ -1,15 +1,12 @@
-import {
-  ApiKeyScopeSchema,
-  collectCursorPages,
-  DocTypeSchema,
-  MAX_PAGE_SIZE,
-} from "@doxynix/shared";
+import { DocTypeSchema } from "@doxynix/shared";
 import type { inferRouterInputs } from "@trpc/server";
-import { tool } from "ai";
+import { type Tool, tool } from "ai";
 import * as z from "zod";
 
 import { api } from "@/server/core/trpc/server";
 import type { AppRouter } from "@/server/modules";
+
+import type { ToolBudget } from "./tool-budget";
 
 type CreateFixFindings = inferRouterInputs<AppRouter>["analysis"]["createFix"]["findings"];
 
@@ -21,18 +18,9 @@ export const AgentFixFindingSchema: z.ZodType<CreateFixFindings[number]> = z.obj
   type: z.string(),
 });
 
-// Anything that mutates state is withheld from MCP. Key management belongs here too: an MCP-scoped key
-// must not be able to mint or rewrite a FULL-scoped key and use it to reach the CLI surface.
-export const MUTATION_TOOLS = [
-  "applyFix",
-  "createApiKey",
-  "deleteRepository",
-  "openPullRequest",
-  "revokeApiKey",
-  "updateApiKey",
-] as const;
+export { APPROVAL_TOOLS, MCP_TOOLS, MUTATION_TOOLS } from "./tool-metadata";
 
-export const getAgentTools = (currentRepoId?: string) => ({
+const buildAgentTools = (currentRepoId?: string) => ({
   applyFix: tool({
     description: "Apply a generated code correction (creates a Pull Request on GitHub).",
     execute: async ({ branch, fixedFiles, fixId, repoId, title }) => {
@@ -88,24 +76,6 @@ export const getAgentTools = (currentRepoId?: string) => ({
     },
     inputSchema: z.object({
       repoId: z.uuid().describe("The public UUID of the repository").optional(),
-    }),
-  }),
-
-  createApiKey: tool({
-    description: "Generate a new secure API key for the user's account.",
-    execute: async ({ description, name, scopes }) => {
-      const trpc = await api();
-      return trpc.apikey.create({ description, name, scopes });
-    },
-    inputSchema: z.object({
-      description: z.string().optional().describe("Optional description of the key's purpose"),
-      name: z.string().min(1).describe("Friendly name for the key (e.g., 'CI-CD-key')"),
-      scopes: z
-        .array(ApiKeyScopeSchema)
-        .min(1)
-        .describe(
-          "Permissions for the key: CLI for tRPC/CLI access, MCP for MCP tools, FULL for both",
-        ),
     }),
   }),
 
@@ -330,21 +300,6 @@ export const getAgentTools = (currentRepoId?: string) => ({
     }),
   }),
 
-  listApiKeys: tool({
-    description:
-      "List the workspace API keys — active keys and archived keys — with their friendly names, prefixes, and UUIDs.",
-    execute: async () => {
-      const trpc = await api();
-      const [active, archived] = await Promise.all([
-        collectCursorPages((cursor) => trpc.apikey.list({ cursor, limit: MAX_PAGE_SIZE })),
-        collectCursorPages((cursor) => trpc.apikey.listArchived({ cursor, limit: MAX_PAGE_SIZE })),
-      ]);
-
-      return { active, archived };
-    },
-    inputSchema: z.object({}),
-  }),
-
   listNotifications: tool({
     description:
       "Retrieve the latest notifications for the user, showing their IDs, read status, and related repositories.",
@@ -503,38 +458,6 @@ export const getAgentTools = (currentRepoId?: string) => ({
     }),
   }),
 
-  revokeApiKey: tool({
-    description:
-      "Permanently revoke an API key using either its unique UUID or its friendly name (case-insensitive).",
-    execute: async ({ keyIdentifier }) => {
-      const trpc = await api();
-
-      const isUuid = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(keyIdentifier);
-
-      if (isUuid) {
-        return trpc.apikey.revoke({ id: keyIdentifier });
-      }
-
-      const activeKeys = await collectCursorPages((cursor) =>
-        trpc.apikey.list({ cursor, limit: MAX_PAGE_SIZE }),
-      );
-      const foundKey = activeKeys.find(
-        (key) => key.name.toLowerCase() === keyIdentifier.toLowerCase(),
-      );
-
-      if (foundKey == null) {
-        return { error: `No active API key found with name "${keyIdentifier}".`, success: false };
-      }
-
-      return trpc.apikey.revoke({ id: foundKey.id });
-    },
-    inputSchema: z.object({
-      keyIdentifier: z
-        .string()
-        .describe("The UUID or the friendly name (e.g., 'CI-CD-key') of the API key to revoke"),
-    }),
-  }),
-
   searchWorkspace: tool({
     description: "Perform a high-density, multi-term search across the repository indexed files.",
     execute: async ({ aid, repoId, search }) => {
@@ -651,19 +574,6 @@ export const getAgentTools = (currentRepoId?: string) => ({
     }),
   }),
 
-  updateApiKey: tool({
-    description: "Update the name or description of an existing API key.",
-    execute: async ({ description, id, name }) => {
-      const trpc = await api();
-      return trpc.apikey.update({ description, id, name });
-    },
-    inputSchema: z.object({
-      description: z.string().max(1000).optional().describe("The new description for the key"),
-      id: z.uuid().describe("The unique public UUID of the key"),
-      name: z.string().min(1).max(50).describe("The new name for the key"),
-    }),
-  }),
-
   updateUserProfile: tool({
     description: "Update the logged-in user's profile information (like their name).",
     execute: async ({ name }) => {
@@ -675,3 +585,38 @@ export const getAgentTools = (currentRepoId?: string) => ({
     }),
   }),
 });
+
+// Over-budget calls answer the model with a string instead of throwing: a thrown tool error would
+// abort the whole stream, while a plain result lets the turn finish with the evidence it has.
+function guardTool(name: string, agentTool: Tool, budget: ToolBudget): Tool {
+  const innerExecute = agentTool.execute;
+
+  if (innerExecute == null) {
+    return agentTool;
+  }
+
+  return {
+    ...agentTool,
+    execute: (input: never, options: never) => {
+      const decision = budget.tryConsume(name);
+
+      return decision.allowed ? innerExecute(input, options) : decision.reason;
+    },
+  } as Tool;
+}
+
+export const getAgentTools = (
+  currentRepoId?: string,
+  options?: { budget?: ToolBudget },
+): ReturnType<typeof buildAgentTools> => {
+  const registry = buildAgentTools(currentRepoId);
+  const budget = options?.budget;
+
+  if (budget == null) {
+    return registry;
+  }
+
+  return Object.fromEntries(
+    Object.entries(registry).map(([name, agentTool]) => [name, guardTool(name, agentTool, budget)]),
+  ) as ReturnType<typeof buildAgentTools>;
+};

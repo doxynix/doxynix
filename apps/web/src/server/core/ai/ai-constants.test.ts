@@ -57,9 +57,11 @@ describe("ai-constants", () => {
       expect(Object.keys(DEFAULT_AI_MODELS).sort()).toEqual([...ALL_ROLES].sort());
     });
 
-    it("provides two candidate models per role", () => {
+    it("provides provider-aware model refs for every role", () => {
       for (const role of ALL_ROLES) {
-        expect(DEFAULT_AI_MODELS[role]).toHaveLength(2);
+        expect(DEFAULT_AI_MODELS[role]).toEqual([
+          { id: "gemini-3.5-flash-lite", provider: "google" },
+        ]);
       }
     });
   });
@@ -80,8 +82,24 @@ describe("ai-constants", () => {
       await expect(getActiveModels()).resolves.toBe(DEFAULT_AI_MODELS);
     });
 
-    it("returns a valid remote config as-is", async () => {
+    it("returns a valid object-shaped remote config as-is", async () => {
       const remoteConfig = {
+        AGENT: [{ id: "m1", provider: "google" as const }],
+        ARCHITECT: [{ id: "m2", provider: "anthropic" as const }],
+        CARTOGRAPHER: [{ id: "m3", provider: "openai" as const }],
+        FALLBACK: [{ id: "m4", provider: "google" as const }],
+        POWERFUL: [{ id: "m5", provider: "google" as const }],
+        SENTINEL: [{ id: "m6", provider: "google" as const }],
+        WRITER: [{ id: "m7", provider: "google" as const }],
+      };
+      mocks.getEdgeConfig.mockResolvedValue(remoteConfig);
+
+      await expect(getActiveModels()).resolves.toEqual(remoteConfig);
+      expect(mocks.getEdgeConfig).toHaveBeenCalledWith("AI_MODELS_CONFIG");
+    });
+
+    it("normalizes a legacy string[] remote config to google model refs", async () => {
+      const legacyConfig = {
         AGENT: ["m1"],
         ARCHITECT: ["m2"],
         CARTOGRAPHER: ["m3"],
@@ -90,10 +108,18 @@ describe("ai-constants", () => {
         SENTINEL: ["m6"],
         WRITER: ["m7"],
       };
-      mocks.getEdgeConfig.mockResolvedValue(remoteConfig);
+      mocks.getEdgeConfig.mockResolvedValue(legacyConfig);
 
-      await expect(getActiveModels()).resolves.toEqual(remoteConfig);
-      expect(mocks.getEdgeConfig).toHaveBeenCalledWith("AI_MODELS_CONFIG");
+      await expect(getActiveModels()).resolves.toEqual({
+        AGENT: [{ id: "m1", provider: "google" }],
+        ARCHITECT: [{ id: "m2", provider: "google" }],
+        CARTOGRAPHER: [{ id: "m3", provider: "google" }],
+        FALLBACK: [{ id: "m4", provider: "google" }],
+        POWERFUL: [{ id: "m5", provider: "google" }],
+        SENTINEL: [{ id: "m6", provider: "google" }],
+        WRITER: [{ id: "m7", provider: "google" }],
+      });
+      expect(mocks.appLogger.error).not.toHaveBeenCalled();
     });
 
     it("falls back to defaults when a partial remote config omits roles", async () => {
@@ -112,6 +138,13 @@ describe("ai-constants", () => {
 
     it("falls back to defaults and logs when a role value is malformed", async () => {
       mocks.getEdgeConfig.mockResolvedValue({ AGENT: "not-an-array" });
+
+      await expect(getActiveModels()).resolves.toBe(DEFAULT_AI_MODELS);
+      expect(mocks.appLogger.error).toHaveBeenCalledOnce();
+    });
+
+    it("falls back to defaults and logs when a model ref uses an unknown provider", async () => {
+      mocks.getEdgeConfig.mockResolvedValue({ AGENT: [{ id: "m1", provider: "bedrock" }] });
 
       await expect(getActiveModels()).resolves.toBe(DEFAULT_AI_MODELS);
       expect(mocks.appLogger.error).toHaveBeenCalledOnce();

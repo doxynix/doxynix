@@ -9,7 +9,9 @@ vi.mock("@/server/core/app-logger", () => ({
 vi.mock("@/server/utils/call", () => ({ callWithFallback: vi.fn() }));
 
 vi.mock("@/server/core/ai/ai-constants", () => ({
-  getActiveModels: vi.fn(async () => ({ FAST: ["fast-model"], POWERFUL: ["powerful-model"] })),
+  getActiveModels: vi.fn(async () => ({
+    POWERFUL: [{ id: "powerful-model", provider: "google" }],
+  })),
 }));
 
 vi.mock("@/server/domain/ai/ai-tools", () => ({ buildRepositoryToolProfile: vi.fn(() => ({})) }));
@@ -898,8 +900,10 @@ ${"+a\n".repeat(301)}`;
     );
 
     const expectedPayload =
-      '\n<file_patch path="src/a.ts">\n@@ -1,0 +1,1 @@\n+const a = 1;\n</file_patch>\n' +
-      '\n<file_patch path="src/b.ts">\n@@ -1,0 +1,1 @@\n+const b = 2;\n</file_patch>';
+      '<untrusted_file_patch path="src/a.ts" trust="none">\n<![CDATA[\n' +
+      "@@ -1,0 +1,1 @@\n+const a = 1;\n]]>\n</untrusted_file_patch>\n" +
+      '<untrusted_file_patch path="src/b.ts" trust="none">\n<![CDATA[\n' +
+      "@@ -1,0 +1,1 @@\n+const b = 2;\n]]>\n</untrusted_file_patch>";
 
     expect(buildPrReviewUserPrompt).toHaveBeenCalledWith({
       diffPayload: expectedPayload,
@@ -916,7 +920,7 @@ ${"+a\n".repeat(301)}`;
     expect(callWithFallback).toHaveBeenCalledWith(
       expect.objectContaining({
         attemptMetadata: { operation: "pr-ai-diff-review", prNumber: 42, repoId: "repo-1" },
-        models: ["powerful-model"],
+        models: [{ id: "powerful-model", provider: "google" }],
         outputSchema: expect.anything(),
         taskType: "classification",
       }),

@@ -109,6 +109,7 @@ export async function handleIssueCommentEvent(
           repoId: mentionRepo.id,
           repoName: payload.repository.name,
           userId: mentionRepo.createdByUserId,
+          userLogin: payload.comment.user?.login ?? "",
           workspaceId: mentionRepo.workspaceId,
         };
 

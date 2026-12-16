@@ -18,7 +18,7 @@ import { Command } from "commander";
 
 import { registerAnalyzeCommand } from "./analyze.command";
 
-const runAudit = async (filePath: string) => {
+const runAudit = async (filePath: string, args: string[] = ["--json"]) => {
   const written: string[] = [];
   vi.spyOn(process.stdout, "write").mockImplementation((chunk: unknown) => {
     written.push(String(chunk));
@@ -42,11 +42,13 @@ const runAudit = async (filePath: string) => {
     filePath,
     "-r",
     "octo/api",
-    "--json",
+    ...args,
   ]);
 
+  const text = written.join("");
   const envelopes = written.map((chunk) => chunk.trim()).filter((chunk) => chunk.startsWith("{"));
-  return { envelope: JSON.parse(envelopes.join("")) as unknown, service: analyzeService };
+  const envelope = envelopes.length > 0 ? (JSON.parse(envelopes.join("")) as unknown) : undefined;
+  return { envelope, service: analyzeService, text };
 };
 
 describe("analyze audit", () => {
@@ -66,5 +68,21 @@ describe("analyze audit", () => {
       success: false,
     });
     expect(service.quickFileAudit).not.toHaveBeenCalled();
+  });
+
+  it("renders a skipped audit without claiming a job was queued", async () => {
+    analyzeService.quickFileAudit.mockResolvedValue({
+      jobId: null,
+      reason: "The file looks like low-signal lock or build metadata.",
+      skipped: true,
+    });
+
+    const { text } = await runAudit("package.json", []);
+
+    expect(process.exitCode).toBe(0);
+    expect(text).toContain("Single-File Audit Skipped");
+    expect(text).toContain("low-signal lock or build metadata");
+    expect(text).not.toContain("Single-File Audit Queued");
+    expect(text).not.toContain("Job ID");
   });
 });
