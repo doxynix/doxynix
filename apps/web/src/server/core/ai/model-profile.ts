@@ -35,6 +35,7 @@ function openAiReasoning(level: ReasoningLevel): ProviderOptions {
   return {
     openai: {
       reasoningEffort: level === "none" ? "minimal" : level,
+      textVerbosity: "medium",
     } satisfies OpenAILanguageModelResponsesOptions,
   };
 }

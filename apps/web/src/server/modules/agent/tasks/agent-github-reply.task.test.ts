@@ -346,6 +346,15 @@ describe("comment author permission", () => {
     expect(args.tools).not.toHaveProperty("triggerRepositoryAnalysis");
     expect(args.prompt).toContain(READ_ONLY_RULE);
   });
+
+  it("skips the lookup when the author login is not a non-empty string", async () => {
+    await TASK.run(payload({ userLogin: undefined as unknown as string }));
+
+    const args = callArgs();
+    expect(mocks.octokit.rest.repos.getCollaboratorPermissionLevel).not.toHaveBeenCalled();
+    expect(args.tools).not.toHaveProperty("triggerRepositoryAnalysis");
+    expect(args.prompt).toContain(READ_ONLY_RULE);
+  });
 });
 
 describe("issue comment thread", () => {
@@ -373,6 +382,8 @@ describe("issue comment thread", () => {
     });
     expect(args.tools).toEqual(TOOL_PROFILE);
     expect(args.prompt).not.toContain(READ_ONLY_RULE);
+    expect(args.prompt).toContain("Use the available repository tools to investigate");
+    expect(args.prompt).not.toContain("searchCode or readFile");
     expect(args.prompt).toContain(`PR Number: ${PR_NUMBER}`);
     expect(args.prompt).toContain("why is this big?");
     expect(args.prompt).not.toContain("@doxynix");

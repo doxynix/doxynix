@@ -10,7 +10,7 @@
     }
   },
   "scripts": {
-    "analyze": "bun with-doppler \"cross-env ANALYZE=true bun --bun next build --webpack\"",
+    "analyze": "bun run prompts:gen && bun with-doppler \"cross-env ANALYZE=true bun --bun next build --webpack\"",
     "analyze:chunks": "bun scripts/bundle-report.ts chunks",
     "analyze:exp": "bun with-doppler \"bun --bun next experimental-analyze\"",
     "analyze:groups": "bun scripts/bundle-report.ts groups",
@@ -41,7 +41,7 @@
     "db:seed": "bun with-doppler \"bun db:generate && NODE_ENV=development prisma db seed\"",
     "db:studio": "bun with-doppler \"prisma studio\"",
     "dev": "bun run prompts:gen && bun with-doppler \"cross-env NODE_OPTIONS=\\\"--max-old-space-size=4096\\\" bun --bun next dev\"",
-    "dev:analyze": "bun with-doppler \"cross-env ANALYZE=true bun --bun next dev\"",
+    "dev:analyze": "bun run prompts:gen && bun with-doppler \"cross-env ANALYZE=true bun --bun next dev\"",
     "dev:fast": "bun run prompts:gen && bun with-doppler \"cross-env NODE_OPTIONS=\\\"--max-old-space-size=2048\\\" bun --bun next dev\"",
     "dev:trace": "bun run prompts:gen && bun with-doppler \"cross-env NEXT_TURBOPACK_TRACING=1 NODE_OPTIONS=\\\"--max-old-space-size=2048\\\" bun --bun next dev\"",
     "doc:gen": "typedoc",

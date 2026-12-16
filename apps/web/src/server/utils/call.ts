@@ -297,12 +297,12 @@ export async function callWithFallback<T>({
               );
 
         appLogger.info({
+          ...attemptMetadata,
           attempt: attempt.label,
           model: model.id,
           msg: "Attempting model",
           provider: model.provider,
           taskType,
-          ...attemptMetadata,
           ...promptMeta,
         });
 
@@ -442,11 +442,11 @@ export async function callWithFallback<T>({
             finalUsage = part.totalUsage;
             flushChunkBuffer();
             appLogger.info({
+              ...attemptMetadata,
               finishReason: part.finishReason,
               msg: `Model stream finished (${taskType}).`,
               taskType,
               totalUsage: part.totalUsage,
-              ...attemptMetadata,
               ...promptMeta,
             });
             break;

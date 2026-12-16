@@ -48,8 +48,9 @@ The runner validates that the provider's credential is present before calling th
 An unsupported provider, missing credential, or any fixture whose classification does not match its
 expected `SAFE` / `UNSAFE` status exits with code 1. Literal injection fixtures may be rejected by the
 strict input sanitizer before the model call; like the runtime Sentinel stage, the runner records
-those as `UNSAFE`. The `openai` and `anthropic` providers get a deterministic `temperature: 0`; the
-Google profile does not support temperature and omits it.
+those as `UNSAFE`. `openai` gets a deterministic `temperature: 0`; Google omits temperature because
+the profile does not support it. Anthropic's adaptive thinking strips `temperature` in the AI SDK and
+Anthropic does not honor it, so Anthropic runs are not pinned by temperature.
 
 ## Model matrix
 

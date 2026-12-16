@@ -151,6 +151,15 @@ async function handler(req: Request) {
   // Stripping is quadratic on crafted splice chains, so it waits until the caller is identified.
   const safeMessages = sanitizeUiMessageTextParts(messages);
 
+  // Sanitizing can replace parts past the node/depth cap with null; reject before the converter.
+  if (!isUiMessageHistoryWellFormed(safeMessages)) {
+    throw new AppError({
+      code: "BAD_REQUEST",
+      messageCode: MessageCode.REQUEST_BODY_INVALID,
+      publicMessage: "Invalid request body",
+    });
+  }
+
   // The agent spends the same AI budget as analyses: a suspended or exhausted workspace must not
   // reach the model at all. The reservation happens together with this check, just before the
   // model call, so a plain read cannot be raced by a second chat.

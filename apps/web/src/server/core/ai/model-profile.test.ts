@@ -27,7 +27,7 @@ describe("getModelProfile", () => {
     expect(profile.supportsTemperature).toBe(true);
     expect(profile.supportsTopP).toBe(true);
     expect(profile.reasoningOptions("low")).toEqual({
-      openai: { reasoningEffort: "low" },
+      openai: { reasoningEffort: "low", textVerbosity: "medium" },
     });
   });
 
@@ -35,7 +35,7 @@ describe("getModelProfile", () => {
     const profile = getModelProfile({ id: "gpt-6-astra", provider: "openai" });
 
     expect(profile.reasoningOptions("none")).toEqual({
-      openai: { reasoningEffort: "minimal" },
+      openai: { reasoningEffort: "minimal", textVerbosity: "medium" },
     });
   });
 

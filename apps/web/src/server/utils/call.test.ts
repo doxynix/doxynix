@@ -445,6 +445,51 @@ describe("attempt shape and parameters", () => {
     });
   });
 
+  it("keeps model, provider, task type and prompt identity ahead of caller metadata", async () => {
+    // breaks when: caller attemptMetadata can shadow the model/provider/prompt identity in logs.
+    const promptMetadata = {
+      hash: "real-hash",
+      id: "analysis.sentinel.system",
+      version: "2.0.0",
+    };
+    mocks.streamText.mockReturnValue(
+      streamOf([{ finishReason: "stop", totalUsage: null, type: "finish" }]),
+    );
+
+    await callWithFallback<string>(
+      args({
+        attemptMetadata: {
+          model: "spoofed-model",
+          promptHash: "spoofed-hash",
+          provider: "spoofed-provider",
+          taskType: "spoofed-task",
+          workspaceId: "ws-1",
+        },
+        promptMetadata,
+        stream: true,
+      }),
+    );
+
+    const logs = mocks.appLogger.info.mock.calls.map(([entry]) => entry as Record<string, unknown>);
+    const attemptLog = logs.find((entry) => entry.msg === "Attempting model");
+    const finishLog = logs.find((entry) => entry.msg === "Model stream finished (default).");
+
+    expect(attemptLog).toMatchObject({
+      model: PRIMARY.id,
+      promptHash: "real-hash",
+      promptId: "analysis.sentinel.system",
+      promptVersion: "2.0.0",
+      provider: PRIMARY.provider,
+      taskType: "default",
+    });
+    expect(finishLog).toMatchObject({
+      promptHash: "real-hash",
+      promptId: "analysis.sentinel.system",
+      promptVersion: "2.0.0",
+      taskType: "default",
+    });
+  });
+
   it("honours an explicit step count when tools are in play", async () => {
     // breaks when: stepCount is ignored in favour of a hardcoded limit.
     mocks.generateText.mockResolvedValue({ text: "stepped", usage: null });

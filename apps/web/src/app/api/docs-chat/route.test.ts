@@ -328,6 +328,35 @@ describe("POST /api/docs-chat", () => {
       expect(mocks.streamText).not.toHaveBeenCalled();
     });
 
+    it("answers 400 when sanitization neutralizes a trailing part past the node cap", async () => {
+      // breaks when: a nulled trailing part reaches the SDK converter.
+      const messages = [
+        {
+          id: "msg-1",
+          parts: [
+            {
+              extra: Array.from({ length: 50_000 }, () => 0),
+              text: "How do I install the CLI?",
+              type: "text",
+            },
+            { text: "trailing", type: "text" },
+          ],
+          role: "user",
+        },
+      ];
+
+      const res = await requestWith({ messages });
+
+      expect(res.status).toBe(400);
+      await expect(res.json()).resolves.toMatchObject({
+        error: { code: "BAD_REQUEST", message: "Invalid messages" },
+      });
+      expect(mocks.docsChatLimit).toHaveBeenCalled();
+      expect(mocks.sanitizeMessages).toHaveBeenCalledTimes(1);
+      expect(mocks.convertToModelMessages).not.toHaveBeenCalled();
+      expect(mocks.streamText).not.toHaveBeenCalled();
+    });
+
     it("answers 400 for a history over the aggregate prompt budget after the limiter", async () => {
       // breaks when: only the per-message budget exists, so many messages force sanitizer work
       const messages = Array.from({ length: 14 }, () => ({

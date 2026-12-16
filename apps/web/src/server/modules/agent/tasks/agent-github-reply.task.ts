@@ -72,7 +72,7 @@ export const agentGithubReplyTask = task({
 
     let canTriggerAnalysis = false;
 
-    if (payload.userLogin !== "") {
+    if (typeof payload.userLogin === "string" && payload.userLogin.length > 0) {
       try {
         const { data: permission } = await botOctokit.rest.repos.getCollaboratorPermissionLevel({
           owner: payload.owner,
@@ -192,7 +192,7 @@ export const agentGithubReplyTask = task({
         ${wrapUntrusted("untrusted_github_comment", latestComment)}
 
         Analyze their request and the provided conversation history.
-        Use your tools (like searchCode or readFile) to investigate the repository if needed.
+        Use the available repository tools to investigate the repository if needed.
         Write a high-density, professional technical response in Markdown.
         Always preserve a helpful, objective, and action-oriented tone.
         ${canTriggerAnalysis ? "" : "The comment author does not have write access. Do not start analyses or imply that you changed anything. Answer from read-only tools."}

@@ -35,6 +35,12 @@ describe("lintPromptBody", () => {
     );
   });
 
+  it("rejects unresolved variable syntax", () => {
+    expect(lintPromptBody("test.prompt", "Use {{ bad-name }}.", [])).toContain(
+      "unresolved variable syntax in test.prompt",
+    );
+  });
+
   it("rejects an oversized prompt", () => {
     expect(lintPromptBody("test.prompt", "x".repeat(24_001), [])).toContain(
       "prompt exceeds 24000 characters",

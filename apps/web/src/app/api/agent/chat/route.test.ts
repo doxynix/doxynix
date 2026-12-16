@@ -935,6 +935,34 @@ describe("request body validation", () => {
     expect(mocks.convertToModelMessages).not.toHaveBeenCalled();
   });
 
+  it("answers 400 when sanitization neutralizes a trailing part past the node cap", async () => {
+    // breaks when: a nulled trailing part reaches processMessageParts or the SDK converter.
+    const history = [
+      {
+        id: "msg-1",
+        parts: [
+          {
+            extra: Array.from({ length: 50_000 }, () => 0),
+            text: "Why is the login button broken?",
+            type: "text",
+          },
+          { text: "trailing", type: "text" },
+        ],
+        role: "user",
+      },
+    ];
+
+    const { response } = await runChat({ messages: history, sessionId: SESSION_ID });
+
+    expect(response.status).toBe(400);
+    await expect(errorBody(response)).resolves.toMatchObject({
+      error: { code: "BAD_REQUEST", message: "Invalid request body" },
+    });
+    expect(mocks.sanitizeMessages).toHaveBeenCalledTimes(1);
+    expect(mocks.processMessageParts).not.toHaveBeenCalled();
+    expect(mocks.convertToModelMessages).not.toHaveBeenCalled();
+  });
+
   // breaks when: the aggregate cap is missing, so many near-limit messages force sanitizer work.
   it("rejects an authenticated history over the aggregate prompt budget", async () => {
     const history = Array.from({ length: 14 }, (_, index) => ({

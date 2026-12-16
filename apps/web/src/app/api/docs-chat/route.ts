@@ -152,6 +152,16 @@ async function handler(req: Request) {
 
   // Stripping is quadratic on crafted splice chains, so it waits until the caller is rate-limited.
   const safeMessages = sanitizeUiMessageTextParts(messages);
+
+  // Sanitizing can replace parts past the node/depth cap with null; reject before the converter.
+  if (!isUiMessageHistoryWellFormed(safeMessages)) {
+    throw new AppError({
+      code: "BAD_REQUEST",
+      messageCode: MessageCode.REQUEST_INVALID,
+      publicMessage: "Invalid messages",
+    });
+  }
+
   const question = readQuestion(safeMessages);
 
   if (question.trim().length === 0 || question.length > MAX_QUESTION_LENGTH) {

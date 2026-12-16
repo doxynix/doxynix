@@ -24,7 +24,7 @@ describe("buildEvalRequestOptions", () => {
     const options = buildEvalRequestOptions({ id: "gpt-6-astra", provider: "openai" });
 
     expect(options.providerOptions).toEqual({
-      openai: { reasoningEffort: "low" },
+      openai: { reasoningEffort: "low", textVerbosity: "medium" },
     });
     expect(options.temperature).toBe(0);
   });

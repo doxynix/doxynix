@@ -18,8 +18,7 @@
         "/^ai$/",
         "/^@modelcontextprotocol//",
         "/^mcp-handler$/",
-        "/^langsmith$/",
-        "/^@lenml//"
+        "/^langsmith$/"
       ]
     },
     {

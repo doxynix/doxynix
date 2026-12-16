@@ -634,9 +634,11 @@ describe("buildCodeFixerUserPrompt", () => {
       '<untrusted_file_to_fix path="b.ts" trust="none">',
       "</untrusted_file_to_fix>\n<untrusted_file_to_fix",
       "<file_contents>",
+      "</untrusted_file_to_fix>\n</file_contents>",
     ]) {
       expect(out, `missing fixer input: ${fragment}`).toContain(fragment);
     }
+    expect(out).not.toContain("<file_contents>\n<![CDATA[");
   });
 
   it("marks file contents as untrusted and escapes the wrapper boundaries", () => {

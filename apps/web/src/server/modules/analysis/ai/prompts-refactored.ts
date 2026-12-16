@@ -244,7 +244,7 @@ export function buildCodeFixerUserPrompt(
   const filesXml = Object.entries(fileContents)
     .map(([path, content]) => wrapUntrusted("untrusted_file_to_fix", content, { path }))
     .join("\n");
-  builder.addXmlSection("file_contents", filesXml);
+  builder.addRaw(`<file_contents>\n${filesXml}\n</file_contents>`);
 
   return builder.build();
 }
