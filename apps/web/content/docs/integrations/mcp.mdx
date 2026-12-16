@@ -63,6 +63,10 @@ Writes such as `triggerRepositoryAnalysis`, `quickFileAudit`, `stageFile`, `open
 `markNotificationAsRead` are not exposed. Run them from the in-app agent, which asks for approval
 before a high-risk action.
 
+API key management tools (`createApiKey`, `listApiKeys`, `revokeApiKey`, `updateApiKey`) are not
+exposed either: they live on the admin tool surface and are never registered on the agent or MCP
+server.
+
 ## What you can ask
 
 Typical prompts map to a few tool calls:

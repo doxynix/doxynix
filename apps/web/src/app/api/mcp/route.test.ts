@@ -14,9 +14,6 @@ vi.mock("@/shared/config/env.server", () => ({ APP_VERSION: "4.2.0-test" }));
 vi.mock("@/server/core/auth/verify-api-key", () => ({
   verifyAndUseApiKey: mocks.verifyAndUseApiKey,
 }));
-vi.mock("@/server/modules/agent/agent.prompts", () => ({
-  AGENT_SYSTEM_PROMPT: "Answer repository questions with the exposed tools.",
-}));
 vi.mock("@/server/modules/agent/agent.tools", () => ({
   getAgentTools: () => ({
     deleteRepository: {
@@ -35,7 +32,6 @@ vi.mock("@/server/modules/agent/agent.tools", () => ({
       inputSchema: z.object({ search: z.string().optional() }),
     },
   }),
-  MUTATION_TOOLS: ["deleteRepository"],
 }));
 
 import { GET, POST } from "./route";
@@ -171,10 +167,11 @@ describe("POST /api/mcp authentication", () => {
 
     expect(res.status).toBe(200);
     expect(message.result).toMatchObject({
-      instructions: expect.any(String),
+      instructions: expect.stringContaining("read-only"),
       protocolVersion: "2025-06-18",
       serverInfo: { name: "Doxynix", version: "4.2.0-test" },
     });
+    expect(message.result?.instructions).not.toContain("deleteRepository");
   });
 
   // FULL includes MCP, and legacy keys with no scope list stay usable.

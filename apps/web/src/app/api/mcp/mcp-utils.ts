@@ -2,7 +2,7 @@ import type { FlexibleSchema, Tool } from "ai";
 import * as z from "zod";
 
 import { appLogger } from "@/server/core/app-logger";
-import { MUTATION_TOOLS } from "@/server/modules/agent/agent.tools";
+import { MCP_TOOLS } from "@/server/modules/agent/tool-metadata";
 
 export type RawTool = {
   execute: unknown;
@@ -14,17 +14,7 @@ export type RawTool = {
 const isFunction = (value: unknown): value is (...args: unknown[]) => unknown =>
   typeof value === "function";
 
-// Key management stays out of MCP even if the admin registry is ever wired in: an MCP-scoped key
-// must not mint or rewrite a FULL-scoped key and reach the CLI surface through it.
-const KEY_MANAGEMENT_TOOLS: ReadonlySet<string> = new Set([
-  "createApiKey",
-  "listApiKeys",
-  "revokeApiKey",
-  "updateApiKey",
-]);
-
-const isWithheldFromMcp = (name: string): boolean =>
-  (MUTATION_TOOLS as readonly string[]).includes(name) || KEY_MANAGEMENT_TOOLS.has(name);
+const EXPOSED_TOOLS = new Set<string>(MCP_TOOLS);
 
 // The MCP registry wants a literal and has no chat context; every getAgentTools() tool passes one, so the factory branch is a guard.
 const resolveDescription = (description: Tool["description"]): string =>
@@ -43,8 +33,8 @@ export function filterAndPrepareTools(agentTools: Record<string, RawTool>) {
       continue;
     }
 
-    if (isWithheldFromMcp(name)) {
-      appLogger.debug({ msg: "Skipping withheld tool in MCP registration", tool: name });
+    if (!EXPOSED_TOOLS.has(name)) {
+      appLogger.debug({ msg: "Skipping tool not exposed through MCP", tool: name });
       continue;
     }
 
