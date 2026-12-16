@@ -439,6 +439,17 @@ describe("POST /api/agent/chat request wiring", () => {
     });
   });
 
+  it("describes active-repository context by capability without hardcoded tool names", async () => {
+    // breaks when: the runtime context names specific tools instead of repository-scoped capabilities
+    mocks.repoFindUnique.mockResolvedValue({ id: REPO_ID });
+
+    await runChat({ currentRepoId: REPO_ID, messages, sessionId: SESSION_ID });
+
+    expect(streamOptions().instructions).toContain("Active Repository ID");
+    expect(streamOptions().instructions).not.toContain("quickFileAudit");
+    expect(streamOptions().instructions).not.toContain("triggerRepositoryAnalysis");
+  });
+
   it("uses the dashboard instructions and unpinned tools when no repository matches", async () => {
     await runChat({ messages, sessionId: SESSION_ID });
     const options = streamOptions();

@@ -249,7 +249,7 @@ async function handler(req: Request) {
 - If the target repository is ambiguous, use the repository listing tool to see what projects they have, and ask them to clarify.`
     : dedent`${AGENT_SYSTEM_PROMPT}
 \n\n[CONTEXT] Active Repository ID: "${resolvedRepoId}".
-- Automatically assume this repository for all tools requiring "repoId" (e.g., quickFileAudit, triggerRepositoryAnalysis, etc.). You do not need to ask the user or search for it.
+- Automatically assume this repository for all repository-scoped tools that accept "repoId". You do not need to ask the user or search for it.
 - Only prompt for a repository ID if the user explicitly wants to target a completely different project.`;
 
   await withAdvisoryLock(prisma, `agent-quota:${workspace.id}`, async (tx) => {
