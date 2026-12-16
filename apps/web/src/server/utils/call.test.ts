@@ -424,10 +424,12 @@ describe("attempt shape and parameters", () => {
 
     expect(mocks.appLogger.info).toHaveBeenCalledWith(
       expect.objectContaining({
+        model: PRIMARY.id,
         msg: "Attempting model",
         promptHash: "abc123",
         promptId: "analysis.sentinel.system",
         promptVersion: "1.0.0",
+        provider: PRIMARY.provider,
       }),
     );
     expect(mocks.appLogger.info).toHaveBeenCalledWith(

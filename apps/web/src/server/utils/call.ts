@@ -300,6 +300,7 @@ export async function callWithFallback<T>({
           attempt: attempt.label,
           model: model.id,
           msg: "Attempting model",
+          provider: model.provider,
           taskType,
           ...attemptMetadata,
           ...promptMeta,
