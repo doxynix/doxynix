@@ -245,8 +245,8 @@ async function handler(req: Request) {
   const dynamicSystemPrompt = isDashboard
     ? dedent`${AGENT_SYSTEM_PROMPT}
 \n\n[CONTEXT] You are currently helping the user on the GLOBAL DASHBOARD. No repository is selected.
-- If they ask to perform actions requiring a repository (such as file audit or analyze), you must first find its UUID. Use 'listRepositories' to search for the repository by its name.
-- If the target repository is ambiguous, call 'listRepositories' first to see what projects they have, and ask them to clarify.`
+- If they ask to perform an action that requires a repository (such as a file audit or analysis), first resolve its UUID with the repository listing tool.
+- If the target repository is ambiguous, use the repository listing tool to see what projects they have, and ask them to clarify.`
     : dedent`${AGENT_SYSTEM_PROMPT}
 \n\n[CONTEXT] Active Repository ID: "${resolvedRepoId}".
 - Automatically assume this repository for all tools requiring "repoId" (e.g., quickFileAudit, triggerRepositoryAnalysis, etc.). You do not need to ask the user or search for it.

@@ -41,6 +41,13 @@ describe("agent prompts", () => {
     expect(GITHUB_AGENT_SYSTEM_PROMPT).toContain("</untrusted_content_policy>");
   });
 
+  it("does not hardcode a tool inventory", () => {
+    // breaks when: a prompt hardcodes tool names instead of describing capabilities
+    expect(AGENT_SYSTEM_PROMPT).not.toContain("searchWorkspace");
+    expect(AGENT_SYSTEM_PROMPT).not.toContain("stageGeneratedFix");
+    expect(GITHUB_AGENT_SYSTEM_PROMPT).not.toContain("readPreviousDocument");
+  });
+
   it("renders the title variable", () => {
     // breaks when: the title template stops interpolating userMessage
     const rendered = GENERATE_CHAT_TITLE_PROMPT("check the staging audit");
