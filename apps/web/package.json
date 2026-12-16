@@ -94,7 +94,6 @@
     "@hookform/resolvers": "catalog:",
     "@jscpd/core": "4.2.5",
     "@jscpd/tokenizer": "4.2.6",
-    "@lenml/tokenizer-gemma2": "3.7.2",
     "@marsidev/react-turnstile": "1.6.3",
     "@octokit/auth-app": "8.3.1",
     "@octokit/plugin-paginate-rest": "15.0.0",
