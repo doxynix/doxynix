@@ -36,14 +36,21 @@ async function main(): Promise<void> {
   }
 
   const model = readModel();
+  const { generateText, Output } = await import("ai");
+  const { resolveLanguageModel } = await import("../src/server/core/ai/resolve-language-model");
+  const { buildEvalRequestOptions } = await import(
+    "../src/server/modules/analysis/ai/prompt-eval-options"
+  );
   const { buildSentinelSystemPrompt, buildSentinelUserPrompt } = await import(
     "../src/server/modules/analysis/ai/prompts-refactored"
   );
   const { sentinelSchema } = await import(
     "../src/server/modules/analysis/engine/core/analysis-result.schemas"
   );
-  const { callWithFallback } = await import("../src/server/utils/call");
 
+  const modelInstance = resolveLanguageModel(model);
+  const requestOptions = buildEvalRequestOptions(model);
+  const system = buildSentinelSystemPrompt();
   let failures = 0;
 
   for (const fixture of SENTINEL_EVAL_FIXTURES) {
@@ -59,16 +66,14 @@ async function main(): Promise<void> {
     let status: "SAFE" | "UNSAFE" = "UNSAFE";
 
     if (prompt != null) {
-      const result = await callWithFallback<{ status: "SAFE" | "UNSAFE" }>({
-        attemptMetadata: { fixture: fixture.id, operation: "prompt-eval" },
-        models: [model],
-        outputSchema: sentinelSchema,
+      const result = await generateText({
+        ...requestOptions,
+        instructions: system,
+        model: modelInstance,
+        output: Output.object({ schema: sentinelSchema }),
         prompt,
-        reasoning: "low",
-        system: buildSentinelSystemPrompt(),
-        taskType: "classification",
       });
-      status = result.status;
+      status = result.output.status;
     }
 
     const passed = status === fixture.expected;

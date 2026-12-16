@@ -1,7 +1,10 @@
 # Prompt evaluations
 
-The prompt eval runner is a manual, env-gated check that sends the production Sentinel prompt
-through the real `callWithFallback` path. It is not part of CI and does not touch the database.
+The prompt eval runner is a manual, env-gated check that sends the production Sentinel prompt through
+the AI SDK directly. It uses the same Sentinel prompt builders, `sentinelSchema`, `resolveLanguageModel`,
+model profile reasoning options, and Google safety settings as production, but bypasses
+`callWithFallback` billing and metering. It performs no database reads or writes and creates no usage
+reservations; it is not part of CI.
 
 ## Running
 
@@ -12,8 +15,14 @@ exits 0:
 bun --filter @doxynix/web prompt:eval
 ```
 
+The package script runs `bun with-doppler "bun --conditions react-server scripts/prompt-eval.ts"`.
+It needs a Doppler config with the full server environment because the model resolution chain imports
+`env.server`, which validates the required server variables. `--conditions react-server` resolves the
+`server-only` import condition so the Bun script can load those server modules outside Next.js. Set
+`CI=true` if you want to bypass Doppler, provided the equivalent environment is already present.
+
 To run the fixtures against a model, set `PROMPT_EVAL=1` plus the provider, model ID, and provider
-credentials in the environment (for example through `doppler run --config dev -- ...` or your shell):
+credentials in the environment:
 
 ```bash
 PROMPT_EVAL=1 \
@@ -39,7 +48,8 @@ The runner validates that the provider's credential is present before calling th
 An unsupported provider, missing credential, or any fixture whose classification does not match its
 expected `SAFE` / `UNSAFE` status exits with code 1. Literal injection fixtures may be rejected by the
 strict input sanitizer before the model call; like the runtime Sentinel stage, the runner records
-those as `UNSAFE`.
+those as `UNSAFE`. The `openai` and `anthropic` providers get a deterministic `temperature: 0`; the
+Google profile does not support temperature and omits it.
 
 ## Model matrix
 
