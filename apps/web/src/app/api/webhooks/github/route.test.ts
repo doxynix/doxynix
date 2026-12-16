@@ -467,6 +467,7 @@ describe("GitHub webhook route", () => {
       repoId: "repo-1",
       repoName: "doxynix",
       userId: "user-1",
+      userLogin: "ivan",
       workspaceId: "workspace-1",
     };
 
@@ -496,6 +497,7 @@ describe("GitHub webhook route", () => {
         repoId: "repo-1",
         repoName: "doxynix",
         userId: "user-1",
+        userLogin: "ivan",
         workspaceId: "workspace-1",
       },
       {
@@ -508,6 +510,7 @@ describe("GitHub webhook route", () => {
         repoId: "repo-1",
         repoName: "doxynix",
         userId: "user-1",
+        userLogin: "ivan",
         workspaceId: "workspace-1",
       },
     ];
