@@ -1,6 +1,6 @@
 import * as z from "zod";
 
-export const PROMPT_ID_PATTERN = /^[a-z0-9]+(?:[.-][a-z0-9-]+)+$/u;
+export const PROMPT_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*(?:\.[a-z0-9]+(?:-[a-z0-9]+)*)*$/u;
 export const PROMPT_VERSION_PATTERN = /^\d+\.\d+\.\d+$/u;
 export const PROMPT_VARIABLE_PATTERN = /^[a-z][a-zA-Z0-9]*$/u;
 

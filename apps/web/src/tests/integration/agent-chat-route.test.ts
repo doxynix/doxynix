@@ -27,6 +27,7 @@ vi.mock("next/headers", () => ({
 
 vi.mock("ai", () => ({
   convertToModelMessages: async () => [],
+  createProviderRegistry: () => ({ languageModel: () => ({}) }),
   createUIMessageStreamResponse: () => new Response("stream"),
   generateText: mocks.generateText,
   isStepCount: () => false,
