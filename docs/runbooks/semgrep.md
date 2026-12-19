@@ -44,7 +44,7 @@ docker run --rm -v "$PWD:/src" -w /src semgrep/semgrep:1.182.1 semgrep --version
 
 ## Находка: что делать
 
-Порядок обязателен, подробности — §2 плана `docs/superpowers/plans/2026-11-01-semgrep-adoption.md`:
+Порядок обязателен:
 
 1. Код не наш → `.semgrepignore`.
 2. Правило не подходит репозиторию → `--exclude-rule` в `scripts/semgrep.ts` + комментарий «почему».

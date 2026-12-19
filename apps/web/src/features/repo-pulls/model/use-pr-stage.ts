@@ -29,7 +29,7 @@ export function usePrStage(repoId: string) {
             total: data.stagedCount,
           }),
         );
-        void queryClient.invalidateQueries(trpc.analysis.getStagedFiles.pathFilter());
+        void queryClient.invalidateQueries(trpc.analysis.getStagedFiles.queryFilter({ repoId }));
       },
     }),
   );

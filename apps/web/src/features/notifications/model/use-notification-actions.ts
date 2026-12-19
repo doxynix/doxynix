@@ -5,6 +5,7 @@ import { useTRPC } from "@/shared/api/trpc";
 import { mapFiltersToInput } from "@/entities/notification/model/notification-filters.utils";
 import type {
   FeedData,
+  MarkAllInput,
   NotificationGetAll,
   Stats,
   UiNotification,
@@ -25,6 +26,9 @@ import {
 } from "./notification-cache";
 
 type MarkAsVariables = { id: string; isRead: boolean };
+
+const hasBulkFilters = (input: MarkAllInput) =>
+  Object.values(input).some((value) => value !== undefined && value !== "");
 
 export function useNotificationActions() {
   const trpc = useTRPC();
@@ -144,13 +148,17 @@ export function useNotificationActions() {
   );
 
   const markAllAsRead = useMutation(
-    trpc.notification.markAllAsRead.mutationOptions<NotificationCacheSnapshot>({
+    trpc.notification.markAllAsRead.mutationOptions<NotificationCacheSnapshot | undefined>({
       onError: (_error, _variables, snapshot) => {
         if (snapshot != null) {
           rollback(snapshot);
         }
       },
-      onMutate: async () => {
+      onMutate: async (variables) => {
+        if (hasBulkFilters(variables)) {
+          return undefined;
+        }
+
         const snapshot = await takeSnapshot();
 
         queryClient.setQueriesData<NotificationGetAll>({ queryKey: listKey }, (page) =>

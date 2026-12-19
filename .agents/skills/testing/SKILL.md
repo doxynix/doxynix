@@ -18,9 +18,10 @@ One question decides the level: **who is the judge of the truth?**
 | a rule about the code itself (class name, token, forbidden API) | gate, not a test | `check-styles` / semgrep / lint |
 | nothing (dead code, a string nobody reads) | delete it | — |
 
-If the mock is the **subject**, the level is wrong. If the mock is an **input or an external boundary**
-(Stripe, Resend, Ably, GitHub, the AI SDK), the unit test is right. Integration is never the answer for
-UI or motion; e2e is never the answer for edge cases.
+If the mock is the **subject**, the level is wrong — unless you are deliberately contract-testing a
+test double. If the mock is an **input or an external boundary** (Stripe, Resend, Ably, GitHub, the
+AI SDK), the unit test is right. Integration is never the answer for UI or motion; e2e is never the
+answer for edge cases.
 
 
 The doctrine lives in the `tdd` skill — behavior through public interfaces, seams, no tautological
@@ -33,7 +34,7 @@ procedure and component tests, `zenstack-migration` for what a policy means. Rea
 level decision and the local traps.
 
 If this file and the repository disagree, the repository wins — fix this file in the same change.
-Thresholds, file counts and config keys here rot silently otherwise.
+Thresholds, file counts and config keys here rot silently otherwise. Last verified: 2026-12-16.
 
 ## 1. Pick the cheapest level that can fail for the right reason
 
@@ -55,8 +56,8 @@ there is no root-level wrapper. Package scripts are plain `TZ=UTC vitest run` an
 
 ### Package workspaces
 
-`packages/cli` holds 42 test files and `packages/shared` 4 — more tests than `apps/web/src/tests`
-has integration cases, and they follow a different idiom worth knowing before adding another:
+`packages/cli` and `packages/shared` follow a different idiom worth knowing before adding another
+(`rg --files -g '*.test.ts' packages/cli | wc -l` for the current count):
 
 - **The seam is the command, not the module.** A CLI test builds a real `Command` with
   `exitOverride()`, registers the slice, and drives `program.parseAsync(["node", "dxnx", ...argv])`,
@@ -96,8 +97,7 @@ Two rules that keep this from rotting:
 
 Naming is part of the same convention: `.test.ts` is everything Vitest runs, `.spec.ts` is
 Playwright only — the suffix before `.test.ts` says *what* is tested (`keys.command.test.ts`,
-`button.motion.test.ts`). Coverage excludes `**/*.test.ts` but not `*.spec.ts`, which is another
-reason to keep specs inside `src/tests/`.
+`button.motion.test.ts`).
 
 ### Moving a test between levels
 
@@ -131,18 +131,20 @@ Knowing the blind spot is what stops a green suite from lying.
   HTTP.
 - **Package tests cannot prove the contract.** A CLI test asserts that the command called
   `keysService.create` with the right arguments; it says nothing about whether the server accepts
-  them — that is `apps/web`'s `openapi.spec.test.ts` and the integration suite. Package tests also
-  never touch Postgres and never render, by design.
+  them — that is the `apps/web` router tests (`*.router.test.ts`) and the integration suite. Package
+  tests also never touch Postgres and never render, by design.
 - **E2E cannot prove edge cases.** One spec exists (`home.spec.ts`) for a reason: the server, the
   browser and the build together cost minutes.
-- **Coverage cannot prove anything.** There is no coverage threshold in `vitest.config.ts` by
-  design; a line being executed says nothing about an assertion. Stryker is the honesty check.
+- **Coverage measures execution, not assertions.** There is no coverage threshold in
+  `vitest.config.ts` by design; coverage correlates only weakly with test effectiveness
+  (Inozemtseva & Holmes, ICSE 2014). Stryker is the honesty check.
 
 ## 3. Integration tests carry the weight here
 
-Thirty-five files under `src/tests/integration` cover the parts of this product where a silent bug
-is a security or billing incident: policy denial, tenant isolation, ledger integrity, idempotency.
-That is why they are worth the cost. The anatomy is always the same.
+The `src/tests/integration` suite covers the parts of this product where a silent bug is a security
+or billing incident: policy denial, tenant isolation, ledger integrity, idempotency. That is why it
+is worth the cost (`rg --files -g '*.test.ts' apps/web/src/tests/integration | wc -l` for the current
+count). The anatomy is always the same.
 
 ```ts
 import { beforeEach, describe, expect, it } from "vitest";
@@ -175,13 +177,13 @@ describe("Repo policy", () => {
 });
 ```
 
-Four rules make this idiom work:
+The rules that make this idiom work:
 
 - **Seed with the raw client, assert through the policy client.** `prisma` is the fixture; the
   `db` handed back by `createTestUser` is `enhance(prisma, { user })`, and the policy layer is the
   subject. Asserting through raw `prisma` tests Postgres, not your access rules.
-- **`cleanupDatabase()` in `beforeEach`, never `beforeAll`.** It `TRUNCATE`s 34 shared tables in one
-  statement, so every test starts from empty and order stops mattering.
+- **`cleanupDatabase()` in `beforeEach`, never `beforeAll`.** It `TRUNCATE`s every table in its
+  hand-maintained list in one statement, so every test starts from empty and order stops mattering.
 - **Unique natural keys per test.** `githubId`, `prAnalysisConfig`'s `repoId` and friends are unique.
   Reusing a literal that a previous test used makes the second test pass for the wrong reason.
 - **One concern per test.** Two users, one attempted read, one assertion. When the failure is about
@@ -205,7 +207,7 @@ you know exists, and make the test name say which failure it pins.
 
 ## 4. Make the test bite before you trust it
 
-A test you have not seen fail is a hypothesis. Two cheap proofs:
+A test you have not seen fail is a hypothesis. Cheap proofs:
 
 - **Red-first by hand.** Break the thing under test — loosen the `@@allow`, flip the `if`, drop the
   `await`, reverse the transaction — run the single file, watch it go red, revert. If it stays
@@ -262,7 +264,8 @@ A test that has to be edited to make a bug fix pass is a red flag until that sen
 
 ## 5. Landmines specific to this repo
 - **`--no-isolate` is not a speed knob.** Module-level mocks and `process.env` leak between files and
-  roughly 38 tests across 9 files start failing. Parallelism is the safe lever.
+  tests start failing; Vitest restricts `isolate: false` to pure unit tests that share no mutable
+  state (vitest-dev/vitest#11152). Parallelism is the safe lever.
 - **`TZ=UTC` is pinned by every script.** A date test that only passes in your timezone is broken.
 - **The integration target must be named `*_test`.** `cleanupDatabase()` calls
   `assertDisposableDatabase()`, which refuses anything else, and `scripts/with-test-db.ts` derives
@@ -280,10 +283,9 @@ A test that has to be edited to make a bug fix pass is a red flag until that sen
 - **The same policy text is copy-pasted across models.** `Analysis` (`review.zmodel:41-42`) and
   `Document` (`:71-72`) carry identical rules, so an edit and `db:generate` can land on the wrong
   model and still "work". Confirm the model in the diff before believing a red proof.
-- **A `return` inside an `it` body is a silent pass.** `security-complex.test.ts:129` returns from
-  the test when an admin update throws, which skips the only assertion the case has left — the test
-  is green whether or not ownership transfer succeeded. The `return` in `stripe/test-clocks.test.ts`
-  is fine because it guards a whole skipped case, not an assertion.
+- **A `return` inside an `it` body is a silent pass.** It skips every assertion after it, so the test
+  is green whether or not the behavior held. If a case is intentionally skipped, say so with a
+  comment before any assertion; a bare `return` after assertions have started hides a real gap.
 - **Never run two integration suites at once on one machine.** They share `dxnx_web_test` (every
   `test:int` starts with `prisma db push --force-reset`) and a single in-memory Redis on port 18777.
   A second run that hits `EADDRINUSE` gets a no-op handle, so it passes the setup and then dies with
@@ -304,10 +306,11 @@ A test that has to be edited to make a bug fix pass is a red flag until that sen
   dies before the first test. Keep the placeholder; do not reach for Doppler.
 - **E2E writes into the tree.** `playwright-report/` and `test-results/` land inside
   `src/tests/e2e/`; do not commit them.
-- **Component tests are `.test.ts`, not `.test.tsx`.** Seven files use `// @vitest-environment jsdom`;
-  five of them render or call hooks via `@testing-library/react` (`fireEvent`, `renderHook`).
-  `user-event`, MSW and `jest-axe` are not installed — do not import them. For axe, `axe-core@4.14`
-  is already present transitively via `@axe-core/react`: `const results = await axe.run(container)`
+- **Component tests are `.test.ts`, not `.test.tsx`.** jsdom tests start with
+  `// @vitest-environment jsdom` and most call hooks via `@testing-library/react` (`fireEvent`,
+  `renderHook`); count them with `rg -l '@vitest-environment jsdom' apps/web/src | wc -l`.
+  `user-event`, MSW and `jest-axe` are not installed — do not import them. For axe, `axe-core` is
+  already present transitively via `@axe-core/react`: `const results = await axe.run(container)`
   then expect `results.violations` to be empty. `@axe-core/react` itself is dev-only console output,
   not an assertion.
 

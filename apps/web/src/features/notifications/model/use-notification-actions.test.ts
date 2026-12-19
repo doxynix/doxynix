@@ -162,7 +162,7 @@ describe("useNotificationActions", () => {
     });
 
     await waitFor(() =>
-      expect(client.getQueryData(mocks.keys.stats)).toEqual({ read: 1, total: 2, unread: 0 }),
+      expect(client.getQueryData(mocks.keys.stats)).toEqual({ read: 2, total: 2, unread: 0 }),
     );
     expect(flagsOf(client.getQueryData<NotificationGetAll>(mocks.keys.list)?.items)).toEqual([
       ["a", true],
@@ -214,7 +214,7 @@ describe("useNotificationActions", () => {
       result.current.markAs.mutate("a", true);
     });
     await waitFor(() =>
-      expect(client.getQueryData(mocks.keys.stats)).toEqual({ read: 0, total: 1, unread: 0 }),
+      expect(client.getQueryData(mocks.keys.stats)).toEqual({ read: 1, total: 1, unread: 0 }),
     );
 
     await act(async () => {
@@ -484,7 +484,7 @@ describe("useNotificationActions", () => {
     });
 
     expect(sentPayload(mocks.markAllFn)).toEqual({});
-    expect(client.getQueryData(mocks.keys.stats)).toEqual({ read: 1, total: 2, unread: 0 });
+    expect(client.getQueryData(mocks.keys.stats)).toEqual({ read: 2, total: 2, unread: 0 });
     expect(flagsOf(client.getQueryData<NotificationGetAll>(mocks.keys.list)?.items)).toEqual([
       ["a", true],
       ["b", true],
@@ -512,6 +512,38 @@ describe("useNotificationActions", () => {
     });
   });
 
+  it("keeps cached notifications untouched while a filtered markAllAsRead is pending", async () => {
+    const request = deferred<{ success: boolean; updatedCount: number }>();
+    mocks.markAllFn.mockReturnValue(request.promise);
+    const stats = { read: 1, total: 2, unread: 1 };
+    const { client, result } = renderActions({
+      feed: feedOf([note("a", false), note("b", false)]),
+      list: listOf(note("a", false), note("b", false)),
+      stats,
+    });
+
+    act(() => {
+      result.current.markAllAsRead.mutate({ ...filters, type: "ERROR" });
+    });
+
+    await waitFor(() => expect(result.current.markAllAsRead.isPending).toBe(true));
+    expect(client.getQueryData(mocks.keys.stats)).toEqual(stats);
+    expect(flagsOf(client.getQueryData<NotificationGetAll>(mocks.keys.list)?.items)).toEqual([
+      ["a", false],
+      ["b", false],
+    ]);
+    expect(flagsOf(client.getQueryData<FeedData>(mocks.keys.feed)?.pages[0]?.items)).toEqual([
+      ["a", false],
+      ["b", false],
+    ]);
+
+    await act(async () => {
+      request.resolve({ success: true, updatedCount: 1 });
+    });
+
+    await waitFor(() => expect(result.current.markAllAsRead.isPending).toBe(false));
+  });
+
   it("restores the cache when markAllAsRead fails and returns to idle", async () => {
     const request = deferred<{ success: boolean; updatedCount: number }>();
     mocks.markAllFn.mockReturnValue(request.promise);
@@ -526,7 +558,11 @@ describe("useNotificationActions", () => {
     });
     await waitFor(() => expect(result.current.markAllAsRead.isPending).toBe(true));
     await waitFor(() =>
-      expect(client.getQueryData(mocks.keys.stats)).toEqual({ ...stats, unread: 0 }),
+      expect(client.getQueryData(mocks.keys.stats)).toEqual({
+        read: stats.total,
+        total: stats.total,
+        unread: 0,
+      }),
     );
 
     await act(async () => {

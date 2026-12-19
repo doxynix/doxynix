@@ -214,4 +214,4 @@ A red-team report titled “DOXYNIX CORE & AGENT RUNTIME” was reviewed against
 | Staging APIs accept arbitrary `repoId` | **Partially confirmed.** `stageFile`, `unstageFile`, `clearStaging`, and `getStagedFiles` use a per-user Redis key `(userId, repoId)` and do not call `assertRepoAccess`. There is no cross-user read, but the repo ID is not validated. | Fix: pass `workspaceId` and call `assertRepoAccess` before staging operations. |
 | Trigger.dev pre-queue policy leak | **Confirmed.** See the row above. | Fix in security plan. |
 
-The security fixes are tracked in `docs/superpowers/plans/2026-11-29-agent-security-hardening.md`. They run **before** the prompt migration because they are smaller, independently testable, and reduce the blast radius of any prompt mistake.
+The verified security fixes from §10 were implemented **before** the prompt migration because they are smaller, independently testable, and reduce the blast radius of any prompt mistake.

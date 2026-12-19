@@ -39,8 +39,8 @@ const flags = (page: { items: { id: string; isRead: boolean }[] }) =>
   page.items.map((item) => [item.id, item.isRead]);
 
 describe("patchMarkAllStats", () => {
-  it("zeroes the unread counter", () => {
-    expect(patchMarkAllStats(stats)).toEqual({ read: 3, total: 10, unread: 0 });
+  it("moves every notification into read and zeroes unread", () => {
+    expect(patchMarkAllStats(stats)).toEqual({ read: 10, total: 10, unread: 0 });
   });
 
   it("passes through missing stats", () => {
@@ -169,12 +169,12 @@ describe("patchDeleteList", () => {
 });
 
 describe("patchMarkAsStats", () => {
-  it("decrements unread when marking an item read", () => {
-    expect(patchMarkAsStats(stats, false, true)).toEqual({ read: 3, total: 10, unread: 6 });
+  it("moves one notification from unread to read", () => {
+    expect(patchMarkAsStats(stats, false, true)).toEqual({ read: 4, total: 10, unread: 6 });
   });
 
-  it("increments unread when marking an item unread", () => {
-    expect(patchMarkAsStats(stats, true, false)).toEqual({ read: 3, total: 10, unread: 8 });
+  it("moves one notification from read back to unread", () => {
+    expect(patchMarkAsStats(stats, true, false)).toEqual({ read: 2, total: 10, unread: 8 });
   });
 
   it("does nothing when the read state did not change", () => {
@@ -187,6 +187,14 @@ describe("patchMarkAsStats", () => {
       read: 3,
       total: 3,
       unread: 0,
+    });
+  });
+
+  it("clamps unread at total", () => {
+    expect(patchMarkAsStats({ read: 0, total: 3, unread: 3 }, true, false)).toEqual({
+      read: 0,
+      total: 3,
+      unread: 3,
     });
   });
 
