@@ -56,7 +56,7 @@ jobs:
     # check needs a real database, not just the env vars.
     services:
       postgres:
-        image: postgres:18@sha256:eb63372c1e05c755f55fa30cbd07aecc443676fc6c0fa90b9002d01537841e1a
+        image: postgres:18@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
         env:
           POSTGRES_USER: user
           POSTGRES_PASSWORD: password
