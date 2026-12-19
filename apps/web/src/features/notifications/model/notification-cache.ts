@@ -74,7 +74,7 @@ export function patchMarkAllList(page: NotificationGetAll | undefined) {
 }
 
 export function patchMarkAllStats(stats: Stats | undefined) {
-  return stats == null ? stats : { ...stats, unread: 0 };
+  return stats == null ? stats : { ...stats, read: stats.total, unread: 0 };
 }
 
 export function patchMarkAsStats(
@@ -86,7 +86,9 @@ export function patchMarkAsStats(
     return stats;
   }
 
-  return { ...stats, unread: Math.max(0, stats.unread + (isRead ? -1 : 1)) };
+  const unread = Math.min(stats.total, Math.max(0, stats.unread + (isRead ? -1 : 1)));
+
+  return { ...stats, read: stats.total - unread, unread };
 }
 
 export function patchDeleteStats(stats: Stats | undefined, item: UiNotification | undefined) {
