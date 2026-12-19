@@ -1,7 +1,7 @@
 # Stripe billing runbook
 
 Эксплуатационный документ для B2B per-seat биллинга (BILL-01…BILL-22). Источник истины по
-поведению — `docs/superpowers/plans/2026-10-28-stripe-seat-billing.md`.
+поведению — текущий код, тесты и этот runbook; план внедрения удалён после завершения.
 
 ## 1. Ключи и доступы
 
