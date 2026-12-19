@@ -52,7 +52,7 @@ model WorkspaceMember {
   @@allow('create,update,delete', workspace.members?[userId == auth().id && role == OWNER])
 
   @@unique([workspaceId, userId])
-  @@index([userId, workspaceId])
+  @@index([userId])
   @@index([workspaceId, role])
   @@index([workspaceId, createdAt, id])
   @@map("workspace_members")

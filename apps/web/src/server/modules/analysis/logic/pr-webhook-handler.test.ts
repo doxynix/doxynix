@@ -236,16 +236,22 @@ describe("handlePullRequestEvent", () => {
       workspaceId: WORKSPACE_ID,
     });
     expect(mocks.trigger).toHaveBeenCalledOnce();
-    expect(mocks.trigger).toHaveBeenCalledWith({
-      baseSha: BASE_SHA,
-      headSha: HEAD_SHA,
-      owner: OWNER,
-      prAnalysisId: CREATED_ID,
-      prNumber: PR_NUMBER,
-      repoId: REPO_ID,
-      repoName: REPO_NAME,
-      workspaceId: WORKSPACE_ID,
-    });
+    expect(mocks.trigger).toHaveBeenCalledWith(
+      {
+        baseSha: BASE_SHA,
+        headSha: HEAD_SHA,
+        owner: OWNER,
+        prAnalysisId: CREATED_ID,
+        prNumber: PR_NUMBER,
+        repoId: REPO_ID,
+        repoName: REPO_NAME,
+        workspaceId: WORKSPACE_ID,
+      },
+      {
+        concurrencyKey: `pr-analysis:${CREATED_ID}`,
+        idempotencyKey: `pr-analysis:${CREATED_ID}:${HEAD_SHA}`,
+      },
+    );
   });
 
   it("starts an analysis when a PR is reopened", async () => {
@@ -271,16 +277,22 @@ describe("handlePullRequestEvent", () => {
       headSha: "head-sha-2",
     });
     expect(mocks.trigger).toHaveBeenCalledOnce();
-    expect(mocks.trigger).toHaveBeenCalledWith({
-      baseSha: "base-sha-2",
-      headSha: "head-sha-2",
-      owner: OWNER,
-      prAnalysisId: EXISTING_ID,
-      prNumber: PR_NUMBER,
-      repoId: REPO_ID,
-      repoName: REPO_NAME,
-      workspaceId: WORKSPACE_ID,
-    });
+    expect(mocks.trigger).toHaveBeenCalledWith(
+      {
+        baseSha: "base-sha-2",
+        headSha: "head-sha-2",
+        owner: OWNER,
+        prAnalysisId: EXISTING_ID,
+        prNumber: PR_NUMBER,
+        repoId: REPO_ID,
+        repoName: REPO_NAME,
+        workspaceId: WORKSPACE_ID,
+      },
+      {
+        concurrencyKey: `pr-analysis:${EXISTING_ID}`,
+        idempotencyKey: `pr-analysis:${EXISTING_ID}:head-sha-2`,
+      },
+    );
   });
 
   it("releases the reserved quota and logs the failure when the task trigger rejects", async () => {
@@ -366,16 +378,22 @@ describe("handlePullRequestEvent", () => {
     await handlePullRequestEvent(makePayload());
 
     expect(mocks.trigger).toHaveBeenCalledOnce();
-    expect(mocks.trigger).toHaveBeenCalledWith({
-      baseSha: BASE_SHA,
-      headSha: HEAD_SHA,
-      owner: OWNER,
-      prAnalysisId: CREATED_ID,
-      prNumber: PR_NUMBER,
-      repoId: "repo-b",
-      repoName: REPO_NAME,
-      workspaceId: "workspace-b",
-    });
+    expect(mocks.trigger).toHaveBeenCalledWith(
+      {
+        baseSha: BASE_SHA,
+        headSha: HEAD_SHA,
+        owner: OWNER,
+        prAnalysisId: CREATED_ID,
+        prNumber: PR_NUMBER,
+        repoId: "repo-b",
+        repoName: REPO_NAME,
+        workspaceId: "workspace-b",
+      },
+      {
+        concurrencyKey: `pr-analysis:${CREATED_ID}`,
+        idempotencyKey: `pr-analysis:${CREATED_ID}:${HEAD_SHA}`,
+      },
+    );
     expect(mocks.appLogger.error).toHaveBeenCalledOnce();
     expect(mocks.appLogger.error).toHaveBeenCalledWith({
       error: "entitlement unavailable",

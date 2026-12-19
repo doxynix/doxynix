@@ -34,6 +34,7 @@ describe("TASK_CONFIGS", () => {
     expect(TASK_CONFIGS.analyzePr.retry.minTimeoutInMs).toBe(2000);
     expect(TASK_CONFIGS.analyzePr.retry.maxTimeoutInMs).toBe(15_000);
     expect(TASK_CONFIGS.analyzePr.retry.outOfMemory.machine).toBe("medium-1x");
+    expect(TASK_CONFIGS.analyzePr.concurrency.perKey).toBe(1);
   });
 
   it("configures analyzeRepo as a long two-attempt task with randomized backoff", () => {

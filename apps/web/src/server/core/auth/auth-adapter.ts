@@ -44,7 +44,7 @@ function transformPayloadData(data: Record<string, unknown>): Record<string, unk
 // better-auth addresses rows by field name, so rows stay untyped here.
 type AdapterRow = Record<string, unknown> & { id: string };
 
-// better-auth names models as runtime strings, so the delegate's own generics are unrecoverable; the untyped hop is bounded to the eight methods this adapter calls.
+// better-auth names models as runtime strings, so the delegate's own generics are unrecoverable; the untyped hop is bounded to the nine methods this adapter calls.
 type ModelDelegate = {
   count: (args: { where: unknown }) => Promise<number>;
   create: (args: { data: unknown }) => Promise<AdapterRow>;
@@ -52,8 +52,9 @@ type ModelDelegate = {
   deleteMany: (args: { where: unknown }) => Promise<{ count: number }>;
   findFirst: (args: { where: unknown }) => Promise<AdapterRow | null>;
   findMany: (args: { skip?: number; take?: number; where: unknown }) => Promise<AdapterRow[]>;
-  update: (args: { data: unknown; where: { id: string } }) => Promise<AdapterRow>;
+  update: (args: { data: unknown; where: unknown }) => Promise<AdapterRow>;
   updateMany: (args: { data: unknown; where: unknown }) => Promise<{ count: number }>;
+  updateManyAndReturn: (args: { data: unknown; where: unknown }) => Promise<AdapterRow[]>;
 };
 
 const delegateFor = (client: DbClient, model: string): ModelDelegate =>
@@ -68,6 +69,15 @@ function isRecordNotFound(error: unknown): boolean {
     "code" in error &&
     (error as { code?: unknown }).code === "P2025"
   );
+}
+
+function isIdOnlyWhere(where: Record<string, unknown>): boolean {
+  const keys = Object.keys(where);
+  return keys.length === 1 && keys[0] === "id" && typeof where.id === "string";
+}
+
+function hasIdEqSelector(where: Record<string, unknown>): boolean {
+  return typeof where.id === "string";
 }
 
 export function createAdapterInstance(client: DbClient): DBAdapter {
@@ -130,12 +140,7 @@ export function createAdapterInstance(client: DbClient): DBAdapter {
       const delegate = delegateFor(client, model);
       const prismaWhere = mapWhere(where);
 
-      const record = await delegate.findFirst({ where: prismaWhere });
-      if (record != null) {
-        await delegate.delete({
-          where: { id: record.id },
-        });
-      }
+      await delegate.deleteMany({ where: prismaWhere });
     },
 
     deleteMany: async ({ model, where }) => {
@@ -202,11 +207,6 @@ export function createAdapterInstance(client: DbClient): DBAdapter {
       const delegate = delegateFor(client, model);
       const prismaWhere = mapWhere(where);
 
-      const record = await delegate.findFirst({ where: prismaWhere });
-      if (record == null) {
-        return null;
-      }
-
       const prismaIncrement: Record<string, { increment: number }> = {};
       for (const [key, val] of Object.entries(increment)) {
         prismaIncrement[key] = {
@@ -215,6 +215,22 @@ export function createAdapterInstance(client: DbClient): DBAdapter {
       }
 
       const prismaSet = set ? transformPayloadData(set) : {};
+
+      if (hasIdEqSelector(prismaWhere)) {
+        const rows = await delegate.updateManyAndReturn({
+          data: {
+            ...prismaIncrement,
+            ...prismaSet,
+          },
+          where: prismaWhere,
+        });
+        return (rows[0] as T | undefined) ?? null;
+      }
+
+      const record = await delegate.findFirst({ where: prismaWhere });
+      if (record == null) {
+        return null;
+      }
 
       const updated = await delegate.updateMany({
         data: {
@@ -255,6 +271,21 @@ export function createAdapterInstance(client: DbClient): DBAdapter {
       const delegate = delegateFor(client, model);
       const prismaWhere = mapWhere(where);
       const patchedUpdate = transformPayloadData(update);
+
+      if (isIdOnlyWhere(prismaWhere)) {
+        try {
+          const updated = await delegate.update({
+            data: patchedUpdate,
+            where: prismaWhere,
+          });
+          return updated as T;
+        } catch (error) {
+          if (isRecordNotFound(error)) {
+            return null;
+          }
+          throw error;
+        }
+      }
 
       const record = await delegate.findFirst({ where: prismaWhere });
       if (record == null) {

@@ -103,16 +103,22 @@ async function analyzeRepoForEvent(
     });
     quotaReserved = true;
 
-    await analyzePrTask.trigger({
-      baseSha: pullRequest.base.sha,
-      headSha: pullRequest.head.sha,
-      owner: repository.owner.login,
-      prAnalysisId,
-      prNumber: pullRequest.number,
-      repoId,
-      repoName: repository.name,
-      workspaceId,
-    });
+    await analyzePrTask.trigger(
+      {
+        baseSha: pullRequest.base.sha,
+        headSha: pullRequest.head.sha,
+        owner: repository.owner.login,
+        prAnalysisId,
+        prNumber: pullRequest.number,
+        repoId,
+        repoName: repository.name,
+        workspaceId,
+      },
+      {
+        concurrencyKey: `pr-analysis:${prAnalysisId}`,
+        idempotencyKey: usageKey,
+      },
+    );
   } catch (error) {
     if (quotaReserved) {
       await releaseAnalysisUsage(prisma, {

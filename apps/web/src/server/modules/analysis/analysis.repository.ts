@@ -190,8 +190,10 @@ export const analysisRepo = {
       body: string;
       filePath: string;
       findingType: string;
+      githubCommentId?: null | number;
       line: number;
       riskLevel: number;
+      signature: string;
     }>,
   ) {
     return db.pullRequestComment.createMany({
@@ -200,9 +202,12 @@ export const analysisRepo = {
         body: c.body,
         filePath: c.filePath,
         findingType: c.findingType,
+        githubCommentId: c.githubCommentId ?? null,
         line: c.line,
         riskLevel: c.riskLevel,
+        signature: c.signature,
       })),
+      skipDuplicates: true,
     });
   },
 
