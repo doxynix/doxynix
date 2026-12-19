@@ -167,7 +167,7 @@
     "fast-xml-parser": "5.12.1",
     "fumadocs-core": "16.19.4",
     "fumadocs-mdx": "15.6.3",
-    "fumadocs-ui": "16.19.4",
+    "fumadocs-ui": "17.0.1",
     "graph-cycles": "3.0.0",
     "graphology": "0.26.0",
     "graphology-dag": "0.4.1",
