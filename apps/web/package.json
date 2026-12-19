@@ -165,7 +165,7 @@
     "es-toolkit": "catalog:",
     "fast-glob": "3.3.3",
     "fast-xml-parser": "5.12.1",
-    "fumadocs-core": "16.19.4",
+    "fumadocs-core": "17.0.1",
     "fumadocs-mdx": "15.6.3",
     "fumadocs-ui": "16.19.4",
     "graph-cycles": "3.0.0",
