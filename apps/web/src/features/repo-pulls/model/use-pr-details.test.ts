@@ -64,7 +64,12 @@ vi.mock("@/shared/api/trpc", async () => {
         createFix: mutation(["analysis", "createFix"], mocks.createFix),
         fixAllComments: mutation(["analysis", "fixAllComments"], mocks.fixAllComments),
         getComments: infinite(["analysis", "getComments"], mocks.getComments),
-        getStagedFiles: { pathFilter: () => ({ queryKey: [["analysis", "getStagedFiles"]] }) },
+        getStagedFiles: {
+          pathFilter: () => ({ queryKey: [["analysis", "getStagedFiles"]] }),
+          queryFilter: (input: unknown) => ({
+            queryKey: [["analysis", "getStagedFiles"], { input, type: "query" }],
+          }),
+        },
         listFixes: infinite(["analysis", "listFixes"], mocks.listFixes),
         stageGeneratedFix: mutation(["analysis", "stageGeneratedFix"], mocks.stageGeneratedFix),
       },
@@ -477,7 +482,8 @@ describe("usePrDetails", () => {
   it("delegates staging to the stage hook and reports its pending state", async () => {
     const request = deferred<{ stagedCount: number; stagedFilesAdded: number; success: boolean }>();
     mocks.stageGeneratedFix.mockReturnValue(request.promise);
-    const { result } = renderDetails();
+    const { client, result } = renderDetails();
+    const invalidate = vi.spyOn(client, "invalidateQueries").mockResolvedValue(undefined);
 
     expect(result.current.isStaging).toBe(false);
 
@@ -493,5 +499,8 @@ describe("usePrDetails", () => {
     });
 
     await waitFor(() => expect(result.current.isStaging).toBe(false));
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: [["analysis", "getStagedFiles"], { input: { repoId }, type: "query" }],
+    });
   });
 });

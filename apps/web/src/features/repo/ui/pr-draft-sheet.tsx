@@ -79,7 +79,7 @@ export function PrDraftSheet({ repoId }: Readonly<Props>) {
             staged_files: filesCount,
           });
 
-          void queryClient.invalidateQueries(trpc.analysis.getStagedFiles.pathFilter());
+          void queryClient.invalidateQueries(trpc.analysis.getStagedFiles.queryFilter({ repoId }));
           setOpen(false);
         }
       },
@@ -90,7 +90,7 @@ export function PrDraftSheet({ repoId }: Readonly<Props>) {
     trpc.analysis.unstageFile.mutationOptions({
       onError: (err) => toast.error(errorMessage(err)),
       onSuccess: () => {
-        void queryClient.invalidateQueries(trpc.analysis.getStagedFiles.pathFilter());
+        void queryClient.invalidateQueries(trpc.analysis.getStagedFiles.queryFilter({ repoId }));
       },
     }),
   );

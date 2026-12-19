@@ -69,7 +69,7 @@ export function RepoMetrics({ data, repoId }: Readonly<Props>) {
         if (res.success) {
           toast.success(t("repo_fix_staged", { count: res.stagedCount }));
           setRunningFixId(null);
-          void queryClient.invalidateQueries(trpc.analysis.getStagedFiles.pathFilter());
+          void queryClient.invalidateQueries(trpc.analysis.getStagedFiles.queryFilter({ repoId }));
         }
       },
     }),

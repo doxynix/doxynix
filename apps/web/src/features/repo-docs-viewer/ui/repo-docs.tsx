@@ -126,7 +126,7 @@ export function RepoDocs({
         toast.error(errorMessage(error));
       },
       onSuccess: (data) => {
-        void queryClient.invalidateQueries(trpc.analysis.getStagedFiles.pathFilter());
+        void queryClient.invalidateQueries(trpc.analysis.getStagedFiles.queryFilter({ repoId }));
         toast.success(t("repo_docs_staged", { count: data.stagedCount }));
       },
     }),

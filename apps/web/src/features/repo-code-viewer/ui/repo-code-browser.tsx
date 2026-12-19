@@ -219,7 +219,7 @@ export function RepoCodeBrowser({
       onSuccess: (data) => {
         setMode("view");
         setIsDiffDismissed(true);
-        void queryClient.invalidateQueries(trpc.analysis.getStagedFiles.pathFilter());
+        void queryClient.invalidateQueries(trpc.analysis.getStagedFiles.queryFilter({ repoId }));
         toast.success(t("repo_code_stage_success", { count: data.stagedCount }));
       },
     }),
@@ -235,7 +235,7 @@ export function RepoCodeBrowser({
         setMode("view");
         setIsDiffDismissed(true);
         setShowStagedDiff(false);
-        void queryClient.invalidateQueries(trpc.analysis.getStagedFiles.pathFilter());
+        void queryClient.invalidateQueries(trpc.analysis.getStagedFiles.queryFilter({ repoId }));
         toast.success(t("repo_code_unstage_success"));
       },
     }),
