@@ -14,8 +14,6 @@ import type { LanguageQuerySpec } from "../extractors/queries/types";
 import type { CallSite, ImportRef, RepositoryFile, ResolvedCallEdge } from "./discovery.types";
 import { resolveExportedSymbol, type SymbolIndex } from "./symbol-index";
 
-export type { CallSite, ResolvedCallEdge };
-
 const FUNCTION_NODE_TYPES = new Set([
   "arrow_function",
   "function_declaration",
