@@ -24,6 +24,7 @@ const mocks = vi.hoisted(() => ({
   storeChangedFilesSnapshot: vi.fn(),
   trackServerEvent: vi.fn(),
   updatePRAnalysisStatus: vi.fn(),
+  withTransaction: vi.fn(),
 }));
 
 const octokit = {
@@ -47,6 +48,7 @@ vi.mock("@/server/core/db", () => ({
     analysis: { findFirst: mocks.findAnalysis },
     repo: { findFirst: mocks.findRepo },
   },
+  withTransaction: mocks.withTransaction,
 }));
 
 vi.mock("@/server/core/app-logger", () => ({
@@ -188,8 +190,14 @@ describe("analyze-pr task", () => {
     mocks.analyzePRDiff.mockResolvedValue(analysisResult());
     mocks.storeChangedFilesSnapshot.mockResolvedValue(undefined);
     mocks.updatePRAnalysisStatus.mockResolvedValue(undefined);
+    mocks.withTransaction.mockImplementation(
+      async (db: unknown, fn: (tx: unknown) => Promise<unknown>) => fn(db),
+    );
     mocks.postDashboard.mockResolvedValue(undefined);
-    mocks.postComments.mockResolvedValue([{ finding: FINDING }]);
+    mocks.postComments.mockResolvedValue({
+      comments: [{ finding: FINDING, githubCommentId: null, signature: "sig-1" }],
+      postedCount: 1,
+    });
     mocks.pullsGet.mockResolvedValue({ data: { body: "Existing body" } });
     mocks.pullsUpdate.mockResolvedValue({});
     mocks.formatFinding.mockReturnValue("formatted finding");
@@ -520,16 +528,96 @@ describe("analyze-pr task", () => {
         "DETAILED",
       );
       expect(mocks.formatFinding).toHaveBeenCalledWith(FINDING, "DETAILED");
+      expect(mocks.withTransaction).toHaveBeenCalledWith(expect.anything(), expect.any(Function));
       expect(mocks.addComments).toHaveBeenCalledWith(expect.anything(), PR_ANALYSIS_ID, [
         {
           body: "formatted finding",
           filePath: "src/a.ts",
           findingType: "SECURITY",
+          githubCommentId: null,
           line: 1,
           riskLevel: 7,
+          signature: "sig-1",
         },
       ]);
       expect(mocks.commentsPosted).toHaveBeenCalledWith(REPO_ID, 42, 1);
+    });
+
+    it("persists already-existing comments and completes in the same transaction", async () => {
+      mocks.postComments.mockResolvedValue({
+        comments: [{ finding: FINDING, githubCommentId: 9001, signature: "sig-existing" }],
+        postedCount: 0,
+      });
+
+      await TASK.run(PAYLOAD);
+
+      expect(mocks.commentsPosted).toHaveBeenCalledWith(REPO_ID, 42, 0);
+      expect(mocks.withTransaction).toHaveBeenCalledTimes(1);
+      expect(mocks.addComments).toHaveBeenCalledWith(expect.anything(), PR_ANALYSIS_ID, [
+        {
+          body: "formatted finding",
+          filePath: "src/a.ts",
+          findingType: "SECURITY",
+          githubCommentId: 9001,
+          line: 1,
+          riskLevel: 7,
+          signature: "sig-existing",
+        },
+      ]);
+      expect(mocks.updatePRAnalysisStatus.mock.calls).toEqual([
+        [expect.anything(), PR_ANALYSIS_ID, "ANALYZING"],
+        [
+          expect.anything(),
+          PR_ANALYSIS_ID,
+          "COMPLETED",
+          {
+            findingsJson: [
+              {
+                file: "src/a.ts",
+                line: 1,
+                message: FINDING.message,
+                score: 7,
+                title: "SQL injection",
+                type: "SECURITY",
+              },
+            ],
+            riskScore: 7,
+          },
+        ],
+      ]);
+    });
+
+    it("marks FAILED and rethrows when persisting comments fails", async () => {
+      mocks.addComments.mockRejectedValue(new Error("db down"));
+
+      await expect(TASK.run(PAYLOAD)).rejects.toThrow("db down");
+
+      expect(mocks.withTransaction).toHaveBeenCalledTimes(1);
+      expect(
+        mocks.updatePRAnalysisStatus.mock.calls.filter((call) => call[2] === "COMPLETED"),
+      ).toEqual([]);
+      expect(mocks.updatePRAnalysisStatus).toHaveBeenLastCalledWith(
+        expect.anything(),
+        PR_ANALYSIS_ID,
+        "FAILED",
+        { error: "db down" },
+      );
+    });
+
+    it("falls back to the non-transactional completion path when GitHub sync fails", async () => {
+      mocks.postComments.mockResolvedValue({ comments: [], postedCount: 0 });
+
+      await TASK.run(PAYLOAD);
+
+      expect(mocks.withTransaction).not.toHaveBeenCalled();
+      expect(mocks.addComments).not.toHaveBeenCalled();
+      expect(mocks.commentsPosted).toHaveBeenCalledWith(REPO_ID, 42, 0);
+      expect(mocks.updatePRAnalysisStatus).toHaveBeenLastCalledWith(
+        expect.anything(),
+        PR_ANALYSIS_ID,
+        "COMPLETED",
+        expect.anything(),
+      );
     });
 
     it("does not call GitHub when comment style is OFF", async () => {
@@ -540,6 +628,7 @@ describe("analyze-pr task", () => {
 
       expect(mocks.postComments).not.toHaveBeenCalled();
       expect(mocks.addComments).not.toHaveBeenCalled();
+      expect(mocks.withTransaction).not.toHaveBeenCalled();
       expect(mocks.updatePRAnalysisStatus).toHaveBeenLastCalledWith(
         expect.anything(),
         PR_ANALYSIS_ID,
@@ -553,7 +642,7 @@ describe("analyze-pr task", () => {
       mocks.analyzePRDiff.mockResolvedValue(
         analysisResult({ findings: [], riskScore: 0, summary: "" }),
       );
-      mocks.postComments.mockResolvedValue([]);
+      mocks.postComments.mockResolvedValue({ comments: [], postedCount: 0 });
 
       await TASK.run(PAYLOAD);
 

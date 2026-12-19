@@ -269,6 +269,7 @@ model User {
 
   @@index([createdAt(sort: Desc), id(sort: Desc)], map: "users_created_at_id_idx")
   @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "users_name_trgm_idx")
+  @@index([role, banned], map: "users_role_banned_idx")
   @@map("users")
 }
 
@@ -376,7 +377,6 @@ model Session {
   updatedAt DateTime @default(now()) @updatedAt() @map("updated_at") @db.Timestamptz(3)
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@index([userId])
   @@index([userId, createdAt(sort: Desc), id(sort: Desc)])
   @@index([expiresAt])
   @@map("sessions")
@@ -398,7 +398,7 @@ model Verification {
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime @default(now()) @updatedAt() @map("updated_at") @db.Timestamptz(3)
 
-  @@unique([identifierHash, valueHash])
+  @@index([identifierHash])
   @@index([expiresAt])
   @@map("verification_tokens")
 }
@@ -535,7 +535,7 @@ model WorkspaceMember {
   user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([workspaceId, userId])
-  @@index([userId, workspaceId])
+  @@index([userId])
   @@index([workspaceId, role])
   @@index([workspaceId, createdAt, id])
   @@map("workspace_members")
@@ -899,8 +899,7 @@ model Analysis {
   repo            Repo       @relation(fields: [repoId], references: [id], onDelete: Cascade)
   documents       Document[]
 
-  @@index([repoId, status])
-  @@index([repoId, createdAt(sort: Desc)])
+  @@index([repoId, status, createdAt(sort: Desc)])
   @@index([repoId, createdAt(sort: Desc), id(sort: Desc)])
   @@index([repoId, commitSha])
   @@index([jobId])
@@ -956,10 +955,12 @@ model PullRequestAnalysis {
   @@unique([repoId, prNumber, headSha])
   @@index([jobId])
   @@index([repoId, status])
-  @@index([repoId, createdAt(sort: Desc)])
   @@index([repoId, createdAt(sort: Desc), id(sort: Desc)])
   @@index([status])
   @@index([createdAt(sort: Desc), id(sort: Desc)], map: "pull_request_analyses_created_at_id_idx")
+  @@index([prNumber])
+  @@index([owner(ops: raw("gin_trgm_ops"))], type: Gin, map: "pull_request_analyses_owner_trgm_idx")
+  @@index([repoName(ops: raw("gin_trgm_ops"))], type: Gin, map: "pull_request_analyses_repo_name_trgm_idx")
   @@map("pull_request_analyses")
 }
 
@@ -992,6 +993,7 @@ model PullRequestComment {
   body            String              @db.Text()
   findingType     String              @map("finding_type")
   githubCommentId BigInt?             @map("github_comment_id")
+  signature       String?             @map("signature")
   createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime            @default(now()) @updatedAt() @map("updated_at") @db.Timestamptz(3)
   /// @zod.custom.omit(["model"])
@@ -999,6 +1001,7 @@ model PullRequestComment {
   analysis        PullRequestAnalysis @relation(fields: [analysisId], references: [id], onDelete: Cascade)
 
   @@unique([analysisId, githubCommentId])
+  @@unique([analysisId, signature])
   @@index([analysisId, filePath])
   @@map("pull_request_comments")
 }
@@ -1026,9 +1029,7 @@ model GeneratedFix {
   prAnalysis      PullRequestAnalysis? @relation(fields: [prAnalysisId], references: [id], onDelete: SetNull)
 
   @@index([repoId, status])
-  @@index([repoId, createdAt(sort: Desc)])
   @@index([repoId, createdAt(sort: Desc), id(sort: Desc)])
-  @@index([prAnalysisId])
   @@index([prAnalysisId, createdAt(sort: Desc), id(sort: Desc)])
   @@map("generated_fixes")
 }
@@ -1102,6 +1103,7 @@ model AuditLog {
   createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@index([requestId])
+  @@index([requestId(ops: raw("gin_trgm_ops"))], type: Gin, map: "audit_logs_request_id_trgm_idx")
   @@index([createdAt(sort: Desc), id(sort: Desc)], map: "audit_logs_created_at_id_idx")
   @@index([userId, operation])
   @@index([userId, createdAt(sort: Desc), id(sort: Desc)], map: "audit_logs_user_id_created_at_id_idx")

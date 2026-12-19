@@ -17,6 +17,7 @@ interface FakeDelegate {
   findMany: FakeFn;
   update: FakeFn;
   updateMany: FakeFn;
+  updateManyAndReturn: FakeFn;
 }
 
 interface FakeClient {
@@ -39,6 +40,7 @@ const buildDelegate = (): FakeDelegate => ({
   findMany: vi.fn(),
   update: vi.fn(),
   updateMany: vi.fn(),
+  updateManyAndReturn: vi.fn(),
 });
 
 const buildClient = (): FakeClient => ({
@@ -472,6 +474,14 @@ describe("adapter update", () => {
       email: "Grace@Example.com",
       emailHash: await captureEmailHash("grace@example.com"),
     });
+    expect(client.user.findFirst).not.toHaveBeenCalled();
+    expect(client.user.update).toHaveBeenCalledWith({
+      data: {
+        email: "Grace@Example.com",
+        emailHash: expect.stringMatching(SHA256_HEX),
+      },
+      where: { id: "user-1" },
+    });
   });
 
   it("leaves a profile update without an email untouched apart from the empty avatar", async () => {
@@ -490,6 +500,32 @@ describe("adapter update", () => {
       image: null,
       name: "Ada",
     });
+    expect(client.user.findFirst).not.toHaveBeenCalled();
+    expect(client.user.update).toHaveBeenCalledWith({
+      data: {
+        emailVerified: true,
+        image: null,
+        name: "Ada",
+      },
+      where: { id: "user-1" },
+    });
+  });
+
+  it("returns null without a pre-read when a direct id update hits P2025", async () => {
+    const client = buildClient();
+    client.user.update.mockRejectedValue(
+      Object.assign(new Error("record not found"), { code: "P2025" }),
+    );
+
+    await expect(
+      buildAdapter(client).update({
+        model: "user",
+        update: { name: "Ada" },
+        where: [{ field: "id", value: "missing" }],
+      }),
+    ).resolves.toBeNull();
+
+    expect(client.user.findFirst).not.toHaveBeenCalled();
   });
 });
 
@@ -555,9 +591,9 @@ describe("adapter bulk writes", () => {
 });
 
 describe("adapter delete", () => {
-  it("removes the matched row by id and resolves", async () => {
+  it("deletes the matched rows in one statement and resolves", async () => {
     const client = buildClient();
-    client.session.findFirst.mockResolvedValue({ id: "session-1" });
+    client.session.deleteMany.mockResolvedValue({ count: 1 });
 
     await expect(
       buildAdapter(client).delete({
@@ -566,19 +602,25 @@ describe("adapter delete", () => {
       }),
     ).resolves.toBeUndefined();
 
-    expect(client.session.delete).toHaveBeenCalledWith({ where: { id: "session-1" } });
+    expect(client.session.deleteMany).toHaveBeenCalledWith({
+      where: { tokenHash: expect.stringMatching(SHA256_HEX) },
+    });
+    expect(client.session.findFirst).not.toHaveBeenCalled();
+    expect(client.session.delete).not.toHaveBeenCalled();
   });
 
-  it("is a no-op when nothing matches", async () => {
+  // breaks when: delete goes back to findFirst + delete, which throws P2025 when a concurrent
+  // logout removes the session between the two statements.
+  it("resolves when a concurrent delete already removed the row", async () => {
     const client = buildClient();
-    client.session.findFirst.mockResolvedValue(null);
+    client.session.deleteMany.mockResolvedValue({ count: 0 });
 
-    await buildAdapter(client).delete({
-      model: "session",
-      where: [{ field: "id", value: "missing" }],
-    });
-
-    expect(client.session.delete).not.toHaveBeenCalled();
+    await expect(
+      buildAdapter(client).delete({
+        model: "session",
+        where: [{ field: "id", value: "missing" }],
+      }),
+    ).resolves.toBeUndefined();
   });
 });
 
@@ -666,18 +708,46 @@ describe("adapter incrementOne", () => {
     });
   });
 
-  it("sends only the increments when no set is given", async () => {
+  it("applies increments atomically in one update when the where names an id", async () => {
     const client = buildClient();
-    client.twoFactor.findFirst.mockResolvedValue({ id: "two-factor-1" });
-    client.twoFactor.updateMany.mockResolvedValue({ count: 1 });
+    client.twoFactor.updateManyAndReturn.mockResolvedValue([{ attempts: 3, id: "two-factor-1" }]);
 
-    await buildAdapter(client).incrementOne({
-      increment: { attempts: 2 },
-      model: "twoFactor",
-      where: [{ field: "id", value: "two-factor-1" }],
+    await expect(
+      buildAdapter(client).incrementOne({
+        increment: { attempts: 2 },
+        model: "twoFactor",
+        where: [{ field: "id", value: "two-factor-1" }],
+      }),
+    ).resolves.toStrictEqual({ attempts: 3, id: "two-factor-1" });
+
+    expect(client.twoFactor.findFirst).not.toHaveBeenCalled();
+    expect(client.twoFactor.updateMany).not.toHaveBeenCalled();
+    expect(client.twoFactor.updateManyAndReturn).toHaveBeenCalledWith({
+      data: { attempts: { increment: 2 } },
+      where: { id: "two-factor-1" },
     });
+  });
 
-    expect(dataArg(client.twoFactor.updateMany)).toStrictEqual({ attempts: { increment: 2 } });
+  it("applies an id-and-guard increment atomically and returns null on an empty result", async () => {
+    const client = buildClient();
+    client.twoFactor.updateManyAndReturn.mockResolvedValueOnce([]);
+
+    await expect(
+      buildAdapter(client).incrementOne({
+        increment: { attempts: 1 },
+        model: "twoFactor",
+        where: [
+          { field: "id", value: "two-factor-1" },
+          { field: "attempts", operator: "lt", value: 5 },
+        ],
+      }),
+    ).resolves.toBeNull();
+
+    expect(client.twoFactor.updateManyAndReturn).toHaveBeenCalledWith({
+      data: { attempts: { increment: 1 } },
+      where: { attempts: { lt: 5 }, id: "two-factor-1" },
+    });
+    expect(client.twoFactor.updateMany).not.toHaveBeenCalled();
   });
 
   it("returns null when the guard no longer matches at update time", async () => {

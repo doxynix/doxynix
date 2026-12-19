@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync } from "node:fs";
+
+import { join } from "pathe";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { prisma } from "@/server/core/db";
@@ -23,6 +26,23 @@ function collectNodeIndexNames(node: PlanNode | undefined): string[] {
     ...(node["Index Name"] == null ? [] : [node["Index Name"]]),
     ...(node.Plans ?? []).flatMap((child) => collectNodeIndexNames(child)),
   ];
+}
+
+async function createRepoForIndexTest(label: string, githubId: number) {
+  const owner = await createTestUser(label);
+  const slug = label.toLowerCase();
+
+  return prisma.repo.create({
+    data: {
+      createdByUserId: owner.user.id,
+      defaultBranch: "main",
+      githubId,
+      name: `${slug}-repo`,
+      owner: slug,
+      url: `https://github.com/${slug}/${slug}-repo`,
+      workspaceId: owner.workspace.id,
+    },
+  });
 }
 
 const ROWS_FOR_MEANINGFUL_PLAN = 20_000;
@@ -139,5 +159,196 @@ describe("index usage", () => {
     expect(collectIndexNames(plan[0]?.["QUERY PLAN"] ?? [])).toContain(
       "verification_tokens_expires_at_idx",
     );
+  });
+
+  it("indexes the admin review search on owner, repository name and PR number", async () => {
+    const indexNames = await prisma.$queryRaw<Array<{ indexname: string }>>`
+      SELECT indexname::text FROM pg_indexes WHERE tablename = 'pull_request_analyses';`;
+    expect(indexNames.map((row) => row.indexname)).toEqual(
+      expect.arrayContaining([
+        "pull_request_analyses_owner_trgm_idx",
+        "pull_request_analyses_repo_name_trgm_idx",
+        "pull_request_analyses_pr_number_idx",
+      ]),
+    );
+
+    const repo = await createRepoForIndexTest("AdminReviewIndex", 990_000_011);
+    await prisma.$executeRawUnsafe(`
+      INSERT INTO pull_request_analyses (repo_id, pr_number, owner, repo_name, head_sha, base_sha, created_at)
+      SELECT '${repo.id}'::uuid, i, ('owner-' || i)::citext, ('repo-' || i)::citext, 'head', 'base',
+             NOW() - (i || ' minutes')::interval
+      FROM generate_series(1, ${ROWS_FOR_MEANINGFUL_PLAN}) AS i;
+    `);
+    await prisma.$executeRawUnsafe("ANALYZE pull_request_analyses;");
+
+    const ownerPlan = await prisma.$queryRaw<ExplainRow[]>`
+      EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)
+      SELECT id FROM pull_request_analyses
+      WHERE owner::text ILIKE '%owner-19999%'
+      ORDER BY created_at DESC, id DESC LIMIT 20;`;
+    expect(collectIndexNames(ownerPlan[0]?.["QUERY PLAN"] ?? [])).toContain(
+      "pull_request_analyses_owner_trgm_idx",
+    );
+
+    const repoNamePlan = await prisma.$queryRaw<ExplainRow[]>`
+      EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)
+      SELECT id FROM pull_request_analyses
+      WHERE repo_name::text ILIKE '%repo-19999%'
+      ORDER BY created_at DESC, id DESC LIMIT 20;`;
+    expect(collectIndexNames(repoNamePlan[0]?.["QUERY PLAN"] ?? [])).toContain(
+      "pull_request_analyses_repo_name_trgm_idx",
+    );
+
+    const prNumberPlan = await prisma.$queryRaw<ExplainRow[]>`
+      EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)
+      SELECT id FROM pull_request_analyses
+      WHERE pr_number = 19999
+      ORDER BY created_at DESC, id DESC LIMIT 20;`;
+    expect(collectIndexNames(prNumberPlan[0]?.["QUERY PLAN"] ?? [])).toContain(
+      "pull_request_analyses_pr_number_idx",
+    );
+  });
+
+  it("indexes the latest DONE analysis by repo, status and recency", async () => {
+    const indexNames = await prisma.$queryRaw<Array<{ indexname: string }>>`
+      SELECT indexname::text FROM pg_indexes WHERE tablename = 'analyses';`;
+    expect(indexNames.map((row) => row.indexname)).toContain(
+      "analyses_repo_id_status_created_at_idx",
+    );
+
+    const repo = await createRepoForIndexTest("AnalysisLatestIndex", 990_000_012);
+    await prisma.$executeRawUnsafe(`
+      INSERT INTO analyses (repo_id, status, commit_sha, created_at)
+      SELECT '${repo.id}'::uuid,
+             CASE WHEN i = 19999 THEN 'DONE'::"Status" ELSE 'FAILED'::"Status" END,
+             'sha-' || i,
+             NOW() - (i || ' minutes')::interval
+      FROM generate_series(1, ${ROWS_FOR_MEANINGFUL_PLAN}) AS i;
+    `);
+    await prisma.$executeRawUnsafe("ANALYZE analyses;");
+
+    const plan = await prisma.$queryRaw<ExplainRow[]>`
+      EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)
+      SELECT result_json FROM analyses
+      WHERE repo_id = ${repo.id}::uuid AND status = 'DONE'
+      ORDER BY created_at DESC LIMIT 1;`;
+    expect(collectIndexNames(plan[0]?.["QUERY PLAN"] ?? [])).toContain(
+      "analyses_repo_id_status_created_at_idx",
+    );
+  });
+
+  it("indexes the admin audit search on request_id", async () => {
+    const indexNames = await prisma.$queryRaw<Array<{ indexname: string }>>`
+      SELECT indexname::text FROM pg_indexes WHERE tablename = 'audit_logs';`;
+    expect(indexNames.map((row) => row.indexname)).toContain("audit_logs_request_id_trgm_idx");
+
+    await prisma.$executeRawUnsafe(`
+      INSERT INTO audit_logs (request_id, model, operation, payload, created_at)
+      SELECT 'req-' || i, 'Repo', 'update', '{}'::jsonb, NOW() - (i || ' minutes')::interval
+      FROM generate_series(1, ${ROWS_FOR_MEANINGFUL_PLAN}) AS i;
+    `);
+    // Flush the GIN pending list so the planner can cost the trigram index accurately.
+    await prisma.$executeRawUnsafe("VACUUM (ANALYZE) audit_logs;");
+
+    const plan = await prisma.$queryRaw<ExplainRow[]>`
+      EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)
+      SELECT id FROM audit_logs
+      WHERE request_id::text ILIKE '%req-19999%'
+      ORDER BY created_at DESC, id DESC LIMIT 20;`;
+    expect(collectIndexNames(plan[0]?.["QUERY PLAN"] ?? [])).toContain(
+      "audit_logs_request_id_trgm_idx",
+    );
+  });
+
+  it("applies the partial billing_events index to the payload purge", async () => {
+    const migrationsDir = join(process.cwd(), "prisma/migrations");
+    const entry = readdirSync(migrationsDir, { withFileTypes: true }).find(
+      (item) =>
+        item.isDirectory() && item.name.endsWith("_billing_events_unpurged_received_at_idx"),
+    );
+    if (entry == null) {
+      throw new Error("billing_events partial index migration is missing");
+    }
+
+    await prisma.$executeRawUnsafe(
+      readFileSync(join(migrationsDir, entry.name, "migration.sql"), "utf8"),
+    );
+    await prisma.$executeRawUnsafe(`
+      INSERT INTO billing_events (
+        external_event_id, type, livemode, external_created_at, payload, payload_hash, received_at
+      )
+      SELECT
+        'evt-' || i,
+        'invoice.paid',
+        false,
+        NOW() - interval '100 days' - (i || ' seconds')::interval,
+        CASE WHEN i <= 200 THEN '{}'::jsonb ELSE NULL END,
+        'hash-' || i,
+        NOW() - interval '100 days' - (i || ' seconds')::interval
+      FROM generate_series(1, ${ROWS_FOR_MEANINGFUL_PLAN}) AS i;
+    `);
+    await prisma.$executeRawUnsafe("ANALYZE billing_events;");
+
+    const plan = await prisma.$queryRaw<ExplainRow[]>`
+      EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)
+      UPDATE billing_events
+      SET payload = NULL
+      WHERE payload IS NOT NULL AND received_at < NOW() - interval '90 days';`;
+    expect(collectIndexNames(plan[0]?.["QUERY PLAN"] ?? [])).toContain(
+      "billing_events_unpurged_received_at_idx",
+    );
+  });
+
+  it("drops the redundant round-3 index duplicates", async () => {
+    const rows = await prisma.$queryRaw<Array<{ indexname: string }>>`
+      SELECT indexname::text FROM pg_indexes
+      WHERE schemaname = 'public'
+        AND tablename IN (
+          'analyses', 'pull_request_analyses', 'generated_fixes',
+          'sessions', 'verification_tokens', 'workspace_members'
+        );`;
+    const names = rows.map((row) => row.indexname);
+
+    for (const dropped of [
+      "analyses_repo_id_created_at_idx",
+      "pull_request_analyses_repo_id_created_at_idx",
+      "generated_fixes_repo_id_created_at_idx",
+      "generated_fixes_pr_analysis_id_idx",
+      "sessions_user_id_idx",
+      "analyses_repo_id_status_idx",
+      "verification_tokens_identifier_hash_value_hash_key",
+      "workspace_members_user_id_workspace_id_idx",
+    ]) {
+      expect(names).not.toContain(dropped);
+    }
+
+    expect(names).toEqual(
+      expect.arrayContaining([
+        "analyses_repo_id_status_created_at_idx",
+        "sessions_user_id_created_at_id_idx",
+        "verification_tokens_identifier_hash_idx",
+        "verification_tokens_value_hash_key",
+        "workspace_members_user_id_idx",
+        "workspace_members_workspace_id_user_id_key",
+      ]),
+    );
+  });
+
+  it("indexes active-admin counts on users(role, banned)", async () => {
+    const indexNames = await prisma.$queryRaw<Array<{ indexname: string }>>`
+      SELECT indexname::text FROM pg_indexes WHERE tablename = 'users';`;
+    expect(indexNames.map((row) => row.indexname)).toContain("users_role_banned_idx");
+
+    await prisma.$executeRawUnsafe(`
+      INSERT INTO users (role, banned)
+      SELECT CASE WHEN i <= 200 THEN 'ADMIN'::"UserRole" ELSE 'USER'::"UserRole" END, false
+      FROM generate_series(1, ${ROWS_FOR_MEANINGFUL_PLAN}) AS i;
+    `);
+    await prisma.$executeRawUnsafe("ANALYZE users;");
+
+    const plan = await prisma.$queryRaw<ExplainRow[]>`
+      EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)
+      SELECT count(*) FROM users WHERE role = 'ADMIN' AND banned = false;`;
+    expect(collectIndexNames(plan[0]?.["QUERY PLAN"] ?? [])).toContain("users_role_banned_idx");
   });
 });

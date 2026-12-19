@@ -92,6 +92,7 @@ model AuditLog {
   @@allow('update,delete', false)
 
   @@index([requestId])
+  @@index([requestId(ops: raw("gin_trgm_ops"))], type: Gin, map: "audit_logs_request_id_trgm_idx")
   @@index([createdAt(sort: Desc), id(sort: Desc)], map: "audit_logs_created_at_id_idx")
   @@index([userId, operation])
   @@index([userId, createdAt(sort: Desc), id(sort: Desc)], map: "audit_logs_user_id_created_at_id_idx")

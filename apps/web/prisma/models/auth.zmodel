@@ -63,6 +63,7 @@ model User {
 
   @@index([createdAt(sort: Desc), id(sort: Desc)], map: "users_created_at_id_idx")
   @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "users_name_trgm_idx")
+  @@index([role, banned], map: "users_role_banned_idx")
   @@map("users")
 }
 
@@ -188,7 +189,6 @@ model Session {
   @@allow('read,delete', auth() == user || auth().role == 'ADMIN')
   @@allow('create', (auth() != null && userId == auth().id) || auth().role == 'ADMIN')
 
-  @@index([userId])
   @@index([userId, createdAt(sort: Desc), id(sort: Desc)])
   @@index([expiresAt])
   @@map("sessions")
@@ -213,7 +213,7 @@ model Verification {
   updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@allow('all', auth().role == 'ADMIN')
-  @@unique([identifierHash, valueHash])
+  @@index([identifierHash])
   @@index([expiresAt])
   @@map("verification_tokens")
 }

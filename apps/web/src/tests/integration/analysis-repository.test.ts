@@ -135,13 +135,22 @@ describe("analysisRepo.addComments", () => {
     const analysis = await seedPrAnalysis({ prNumber: 11, repo: workspace });
 
     const result = await analysisRepo.addComments(prisma, analysis.id, [
-      { body: "First finding", filePath: "src/a.ts", findingType: "BUG", line: 4, riskLevel: 9 },
+      {
+        body: "First finding",
+        filePath: "src/a.ts",
+        findingType: "BUG",
+        githubCommentId: 12_345,
+        line: 4,
+        riskLevel: 9,
+        signature: "sig-first",
+      },
       {
         body: "Second finding",
         filePath: "src/b.ts",
         findingType: "COMPLEXITY",
         line: 17,
         riskLevel: 3,
+        signature: "sig-second",
       },
     ]);
 
@@ -156,19 +165,71 @@ describe("analysisRepo.addComments", () => {
         body: row.body,
         filePath: row.filePath,
         findingType: row.findingType,
+        githubCommentId: row.githubCommentId?.toString() ?? null,
         line: row.line,
         riskLevel: row.riskLevel,
+        signature: row.signature,
       })),
     ).toStrictEqual([
-      { body: "First finding", filePath: "src/a.ts", findingType: "BUG", line: 4, riskLevel: 9 },
+      {
+        body: "First finding",
+        filePath: "src/a.ts",
+        findingType: "BUG",
+        githubCommentId: "12345",
+        line: 4,
+        riskLevel: 9,
+        signature: "sig-first",
+      },
       {
         body: "Second finding",
         filePath: "src/b.ts",
         findingType: "COMPLEXITY",
+        githubCommentId: null,
         line: 17,
         riskLevel: 3,
+        signature: "sig-second",
       },
     ]);
+  });
+
+  it("ignores a repeated signature in the same analysis", async () => {
+    const workspace = await seedWorkspace("CommentsDuplicate");
+    const analysis = await seedPrAnalysis({ prNumber: 13, repo: workspace });
+    const comment = {
+      body: "Same finding",
+      filePath: "src/a.ts",
+      findingType: "BUG",
+      line: 4,
+      riskLevel: 9,
+      signature: "same-signature",
+    };
+
+    await expect(analysisRepo.addComments(prisma, analysis.id, [comment])).resolves.toStrictEqual({
+      count: 1,
+    });
+    await expect(analysisRepo.addComments(prisma, analysis.id, [comment])).resolves.toStrictEqual({
+      count: 0,
+    });
+
+    const stored = await prisma.pullRequestComment.findMany({
+      where: { analysisId: analysis.id },
+    });
+    expect(stored).toHaveLength(1);
+    expect(stored[0]?.signature).toBe("same-signature");
+  });
+
+  it("allows multiple unsigned comments in one analysis", async () => {
+    const workspace = await seedWorkspace("CommentsUnsigned");
+    const analysis = await seedPrAnalysis({ prNumber: 14, repo: workspace });
+
+    await seedComment({ analysisId: analysis.id, filePath: "src/a.ts", line: 1 });
+    await seedComment({ analysisId: analysis.id, filePath: "src/b.ts", line: 2 });
+
+    const stored = await prisma.pullRequestComment.findMany({
+      where: { analysisId: analysis.id },
+    });
+    expect(stored).toHaveLength(2);
+    expect(stored.map((row) => row.signature)).toStrictEqual([null, null]);
   });
 
   it("writes no row when a run produced no findings", async () => {

@@ -41,8 +41,7 @@ model Analysis {
   @@deny('all', auth() == null)
   @@allow('all', repo.workspace.members?[userId == auth().id] || auth().role == 'ADMIN')
 
-  @@index([repoId, status])
-  @@index([repoId, createdAt(sort: Desc)])
+  @@index([repoId, status, createdAt(sort: Desc)])
   @@index([repoId, createdAt(sort: Desc), id(sort: Desc)])
   @@index([repoId, commitSha])
   @@index([jobId])
@@ -116,10 +115,12 @@ model PullRequestAnalysis {
   @@unique([repoId, prNumber, headSha])
   @@index([jobId])
   @@index([repoId, status])
-  @@index([repoId, createdAt(sort: Desc)])
   @@index([repoId, createdAt(sort: Desc), id(sort: Desc)])
   @@index([status])
   @@index([createdAt(sort: Desc), id(sort: Desc)], map: "pull_request_analyses_created_at_id_idx")
+  @@index([prNumber])
+  @@index([owner(ops: raw("gin_trgm_ops"))], type: Gin, map: "pull_request_analyses_owner_trgm_idx")
+  @@index([repoName(ops: raw("gin_trgm_ops"))], type: Gin, map: "pull_request_analyses_repo_name_trgm_idx")
   @@map("pull_request_analyses")
 }
 
@@ -159,6 +160,7 @@ model PullRequestComment {
   findingType     String              @map("finding_type")
 
   githubCommentId BigInt?             @map("github_comment_id")
+  signature       String?             @map("signature")
 
   createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -172,6 +174,7 @@ model PullRequestComment {
 
   @@index([analysisId, filePath])
   @@unique([analysisId, githubCommentId])
+  @@unique([analysisId, signature])
   @@map("pull_request_comments")
 }
 
@@ -207,9 +210,7 @@ model GeneratedFix {
   @@allow('all', repo.workspace.members?[userId == auth().id] || auth().role == 'ADMIN')
 
   @@index([repoId, status])
-  @@index([repoId, createdAt(sort: Desc)])
   @@index([repoId, createdAt(sort: Desc), id(sort: Desc)])
-  @@index([prAnalysisId])
   @@index([prAnalysisId, createdAt(sort: Desc), id(sort: Desc)])
   @@map("generated_fixes")
 }

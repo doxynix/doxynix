@@ -5,7 +5,7 @@ import pm from "picomatch";
 import * as z from "zod";
 
 import { appLogger } from "@/server/core/app-logger";
-import { prisma } from "@/server/core/db";
+import { prisma, withTransaction } from "@/server/core/db";
 import { getClientContext } from "@/server/core/github/github-client";
 import { trackServerEvent } from "@/server/core/posthog-events";
 import { prAnalysisLogger } from "@/server/modules/analysis/tasks/pr-analysis-logger";
@@ -285,31 +285,6 @@ export const analyzePrTask = task({
         });
       }
 
-      if (config.commentStyle !== "OFF") {
-        const postedComments = await gitHubCommentPoster.postComments(
-          octokit,
-          payload.owner,
-          payload.repoName,
-          payload.prNumber,
-          payload.headSha,
-          validatedInlineFindings,
-          config.commentStyle,
-        );
-
-        prAnalysisLogger.commentsPosted(payload.repoId, payload.prNumber, postedComments.length);
-
-        if (postedComments.length > 0) {
-          const dbComments = postedComments.map((c) => ({
-            body: CommentFormatter.formatFinding(c.finding, config.commentStyle),
-            filePath: c.finding.file,
-            findingType: c.finding.type,
-            line: c.finding.line,
-            riskLevel: c.finding.score,
-          }));
-          await analysisRepo.addComments(prisma, payload.prAnalysisId, dbComments);
-        }
-      }
-
       const duration = Date.now() - startTime;
       const candidate = finalFindings.map((f) => ({
         file: f.file,
@@ -329,10 +304,57 @@ export const analyzePrTask = task({
         });
       }
 
-      await analysisRepo.updatePRAnalysisStatus(prisma, payload.prAnalysisId, "COMPLETED", {
+      const completionData = {
         findingsJson: validated.success ? validated.data : candidate,
         riskScore: result.riskScore,
-      });
+      };
+
+      let completedInTransaction = false;
+
+      if (config.commentStyle !== "OFF" && validatedInlineFindings.length > 0) {
+        const { comments: syncedComments, postedCount } = await gitHubCommentPoster.postComments(
+          octokit,
+          payload.owner,
+          payload.repoName,
+          payload.prNumber,
+          payload.headSha,
+          validatedInlineFindings,
+          config.commentStyle,
+        );
+
+        prAnalysisLogger.commentsPosted(payload.repoId, payload.prNumber, postedCount);
+
+        if (syncedComments.length > 0) {
+          const dbComments = syncedComments.map((c) => ({
+            body: CommentFormatter.formatFinding(c.finding, config.commentStyle),
+            filePath: c.finding.file,
+            findingType: c.finding.type,
+            githubCommentId: c.githubCommentId,
+            line: c.finding.line,
+            riskLevel: c.finding.score,
+            signature: c.signature,
+          }));
+          await withTransaction(prisma, async (tx) => {
+            await analysisRepo.addComments(tx, payload.prAnalysisId, dbComments);
+            await analysisRepo.updatePRAnalysisStatus(
+              tx,
+              payload.prAnalysisId,
+              "COMPLETED",
+              completionData,
+            );
+          });
+          completedInTransaction = true;
+        }
+      }
+
+      if (!completedInTransaction) {
+        await analysisRepo.updatePRAnalysisStatus(
+          prisma,
+          payload.prAnalysisId,
+          "COMPLETED",
+          completionData,
+        );
+      }
 
       await updateCommitStatus(
         octokit,

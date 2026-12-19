@@ -218,7 +218,7 @@ describe("GitHubCommentPoster.postComments", () => {
       "DETAILED",
     );
 
-    expect(result).toEqual([]);
+    expect(result).toEqual({ comments: [], postedCount: 0 });
     expect(octokit.paginate).not.toHaveBeenCalled();
     expect(octokit.rest.pulls.createReview).not.toHaveBeenCalled();
   });
@@ -233,6 +233,10 @@ describe("GitHubCommentPoster.postComments", () => {
       title: "Missing semicolon",
       type: "STYLE",
     });
+    octokit.paginate.mockResolvedValueOnce([]).mockResolvedValueOnce([
+      { body: CommentFormatter.formatFinding(memoryLeak, "CONCISE"), id: 1001 },
+      { body: CommentFormatter.formatFinding(style, "CONCISE"), id: 1002 },
+    ]);
 
     const result = await poster.postComments(
       octokit as unknown as Octokit,
@@ -244,7 +248,13 @@ describe("GitHubCommentPoster.postComments", () => {
       "CONCISE",
     );
 
-    expect(octokit.paginate).toHaveBeenCalledWith(octokit.rest.pulls.listReviewComments, {
+    expect(octokit.paginate).toHaveBeenNthCalledWith(1, octokit.rest.pulls.listReviewComments, {
+      owner,
+      per_page: 100,
+      pull_number: prNumber,
+      repo,
+    });
+    expect(octokit.paginate).toHaveBeenNthCalledWith(2, octokit.rest.pulls.listReviewComments, {
       owner,
       per_page: 100,
       pull_number: prNumber,
@@ -271,23 +281,39 @@ describe("GitHubCommentPoster.postComments", () => {
       pull_number: prNumber,
       repo,
     });
-    expect(result).toEqual([
-      { commentId: 555, finding: memoryLeak },
-      { commentId: 555, finding: style },
-    ]);
+    expect(result).toEqual({
+      comments: [
+        {
+          finding: memoryLeak,
+          githubCommentId: 1001,
+          signature: signatureOf(memoryLeak),
+        },
+        {
+          finding: style,
+          githubCommentId: 1002,
+          signature: signatureOf(style),
+        },
+      ],
+      postedCount: 2,
+    });
   });
 
-  it("skips a finding already present in the PR review thread", async () => {
+  it("skips a finding already present in the PR review thread and keeps its comment id", async () => {
     const octokit = makeOctokit();
     const poster = new GitHubCommentPoster();
     const duplicate = makeFinding();
     const fresh = makeFinding({ line: 40, title: "Retry storm" });
 
-    octokit.paginate.mockResolvedValue([
-      { body: `Old review\n${CommentFormatter.formatFinding(duplicate, "CONCISE")}` },
-      { body: null },
-      { body: "Review without a signature" },
-    ]);
+    octokit.paginate
+      .mockResolvedValueOnce([
+        { body: `Old review\n${CommentFormatter.formatFinding(duplicate, "CONCISE")}`, id: 101 },
+        { body: null, id: 102 },
+        { body: "Review without a signature", id: 103 },
+      ])
+      .mockResolvedValueOnce([
+        { body: CommentFormatter.formatFinding(duplicate, "CONCISE"), id: 101 },
+        { body: CommentFormatter.formatFinding(fresh, "CONCISE"), id: 104 },
+      ]);
 
     const result = await poster.postComments(
       octokit as unknown as Octokit,
@@ -307,7 +333,13 @@ describe("GitHubCommentPoster.postComments", () => {
         ],
       }),
     );
-    expect(result).toEqual([{ commentId: 555, finding: fresh }]);
+    expect(result).toEqual({
+      comments: [
+        { finding: duplicate, githubCommentId: 101, signature: signatureOf(duplicate) },
+        { finding: fresh, githubCommentId: 104, signature: signatureOf(fresh) },
+      ],
+      postedCount: 1,
+    });
   });
 
   it("does not re-post a review when every finding is already signed", async () => {
@@ -316,7 +348,7 @@ describe("GitHubCommentPoster.postComments", () => {
     const finding = makeFinding();
 
     octokit.paginate.mockResolvedValue([
-      { body: CommentFormatter.formatFinding(finding, "DETAILED") },
+      { body: CommentFormatter.formatFinding(finding, "DETAILED"), id: 201 },
     ]);
 
     const result = await poster.postComments(
@@ -329,11 +361,75 @@ describe("GitHubCommentPoster.postComments", () => {
       "DETAILED",
     );
 
-    expect(result).toEqual([]);
+    expect(result).toEqual({
+      comments: [{ finding, githubCommentId: 201, signature: signatureOf(finding) }],
+      postedCount: 0,
+    });
     expect(octokit.rest.pulls.createReview).not.toHaveBeenCalled();
     expect(mocks.appLogger.info).toHaveBeenCalledWith(
       expect.objectContaining({ msg: "pr_comments_skipped_all_duplicated", totalFindings: 1 }),
     );
+  });
+
+  it("posts duplicate findings in the input only once", async () => {
+    const octokit = makeOctokit();
+    const poster = new GitHubCommentPoster();
+    const finding = makeFinding();
+
+    octokit.paginate
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([
+        { body: CommentFormatter.formatFinding(finding, "CONCISE"), id: 301 },
+      ]);
+
+    const result = await poster.postComments(
+      octokit as unknown as Octokit,
+      owner,
+      repo,
+      prNumber,
+      commitId,
+      [finding, finding],
+      "CONCISE",
+    );
+
+    expect(octokit.rest.pulls.createReview).toHaveBeenCalledWith(
+      expect.objectContaining({
+        comments: [
+          expect.objectContaining({ body: CommentFormatter.formatFinding(finding, "CONCISE") }),
+        ],
+      }),
+    );
+    expect(result).toEqual({
+      comments: [{ finding, githubCommentId: 301, signature: signatureOf(finding) }],
+      postedCount: 1,
+    });
+  });
+
+  it("falls back to null comment ids when the post-create refresh fails", async () => {
+    const octokit = makeOctokit();
+    const poster = new GitHubCommentPoster();
+    const finding = makeFinding();
+    octokit.paginate.mockResolvedValueOnce([]).mockRejectedValueOnce(new Error("refresh timeout"));
+
+    const result = await poster.postComments(
+      octokit as unknown as Octokit,
+      owner,
+      repo,
+      prNumber,
+      commitId,
+      [finding],
+      "CONCISE",
+    );
+
+    expect(result).toEqual({
+      comments: [{ finding, githubCommentId: null, signature: signatureOf(finding) }],
+      postedCount: 1,
+    });
+    expect(mocks.appLogger.warn).toHaveBeenCalledWith({
+      error: "refresh timeout",
+      msg: "pr_review_comment_ids_refresh_failed",
+      prNumber,
+    });
   });
 
   it("swallows review-list failures and reports no posted comments", async () => {
@@ -351,7 +447,7 @@ describe("GitHubCommentPoster.postComments", () => {
       "CONCISE",
     );
 
-    expect(result).toEqual([]);
+    expect(result).toEqual({ comments: [], postedCount: 0 });
     expect(mocks.appLogger.error).toHaveBeenCalledWith(
       expect.objectContaining({
         error: "secondary rate limit",
@@ -375,7 +471,7 @@ describe("GitHubCommentPoster.postComments", () => {
       "CONCISE",
     );
 
-    expect(result).toEqual([]);
+    expect(result).toEqual({ comments: [], postedCount: 0 });
     expect(mocks.appLogger.error).toHaveBeenCalledTimes(1);
   });
 });

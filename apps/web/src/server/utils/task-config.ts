@@ -18,6 +18,8 @@ export const TASK_CONFIGS = {
   },
 
   analyzePr: {
+    // Same-analysis runs must not post concurrent reviews.
+    concurrency: { perKey: 1 },
     machine: { preset: "small-2x" },
     maxDuration: 60 * 5, // TIME: 5 minutes
     retry: {

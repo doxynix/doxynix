@@ -8,10 +8,36 @@ import { appLogger } from "@/server/core/app-logger";
 
 import type { PRFinding } from "./pr.types";
 
-function generateFindingSignature(finding: PRFinding): string {
+export type PostCommentsResult = {
+  comments: Array<{ finding: PRFinding; githubCommentId: null | number; signature: string }>;
+  postedCount: number;
+};
+
+export function generateFindingSignature(finding: PRFinding): string {
   const normFile = finding.file.replaceAll("\\", "/");
   const content = `${normFile}:${finding.line}:${finding.type}:${finding.title}`;
   return crypto.createHash("sha256").update(content).digest("hex").slice(0, 16);
+}
+
+function signatureFromBody(body: null | string | undefined): null | string {
+  if (body == null) {
+    return null;
+  }
+  const match = /<!-- doxynix-signature: ([0-9a-f]{16}) -->/.exec(body);
+  return match?.[1] ?? null;
+}
+
+function commentIdsBySignature(
+  comments: Array<{ body?: null | string; id: number }>,
+): Map<string, number> {
+  const ids = new Map<string, number>();
+  for (const comment of comments) {
+    const signature = signatureFromBody(comment.body);
+    if (signature != null && !ids.has(signature)) {
+      ids.set(signature, comment.id);
+    }
+  }
+  return ids;
 }
 
 const getBadge = (count: number, isSecurity = false) => {
@@ -97,33 +123,35 @@ export class GitHubCommentPoster {
     commitId: string,
     findings: PRFinding[],
     style: PRCommentStyle,
-  ): Promise<Array<{ commentId: number; finding: PRFinding }>> {
+  ): Promise<PostCommentsResult> {
     if (findings.length === 0) {
-      return [];
+      return { comments: [], postedCount: 0 };
     }
 
     try {
-      const existingComments = await octokit.paginate(octokit.rest.pulls.listReviewComments, {
+      const uniqueFindings: Array<{ finding: PRFinding; signature: string }> = [];
+      const seenSignatures = new Set<string>();
+      for (const finding of findings) {
+        const signature = generateFindingSignature(finding);
+        if (!seenSignatures.has(signature)) {
+          seenSignatures.add(signature);
+          uniqueFindings.push({ finding, signature });
+        }
+      }
+
+      const listParams = {
         owner,
         per_page: 100,
         pull_number: prNumber,
         repo,
-      });
+      };
+      const existingComments = await octokit.paginate(
+        octokit.rest.pulls.listReviewComments,
+        listParams,
+      );
+      const idsBySignature = commentIdsBySignature(existingComments);
 
-      const existingSignatures = new Set<string>();
-      for (const comment of existingComments) {
-        if (comment.body) {
-          const match = /<!-- doxynix-signature: ([\da-f]+) -->/.exec(comment.body);
-          if (match?.[1] != null) {
-            existingSignatures.add(match[1]);
-          }
-        }
-      }
-
-      const newFindings = findings.filter((finding) => {
-        const signature = generateFindingSignature(finding);
-        return !existingSignatures.has(signature);
-      });
+      const newFindings = uniqueFindings.filter(({ signature }) => !idsBySignature.has(signature));
 
       if (newFindings.length === 0) {
         appLogger.info({
@@ -131,17 +159,24 @@ export class GitHubCommentPoster {
           prNumber,
           totalFindings: findings.length,
         });
-        return [];
+        return {
+          comments: uniqueFindings.map(({ finding, signature }) => ({
+            finding,
+            githubCommentId: idsBySignature.get(signature) ?? null,
+            signature,
+          })),
+          postedCount: 0,
+        };
       }
 
       appLogger.info({
         msg: "pr_posting_new_comments",
         newCommentsCount: newFindings.length,
         prNumber,
-        skippedCount: findings.length - newFindings.length,
+        skippedCount: uniqueFindings.length - newFindings.length,
       });
 
-      const reviewComments = newFindings.map((finding) => ({
+      const reviewComments = newFindings.map(({ finding }) => ({
         body: CommentFormatter.formatFinding(finding, style),
         line: finding.line,
         path: finding.file,
@@ -158,20 +193,45 @@ export class GitHubCommentPoster {
       });
 
       appLogger.debug({
-        commentCount: reviewComments.length,
         msg: "pr_review_posted",
+        postedCount: newFindings.length,
         prNumber,
         reviewId: review.data.id,
       });
 
-      return newFindings.map((finding) => ({ commentId: review.data.id, finding }));
+      try {
+        const refreshedComments = await octokit.paginate(
+          octokit.rest.pulls.listReviewComments,
+          listParams,
+        );
+        for (const [signature, id] of commentIdsBySignature(refreshedComments)) {
+          if (!idsBySignature.has(signature)) {
+            idsBySignature.set(signature, id);
+          }
+        }
+      } catch (error) {
+        appLogger.warn({
+          error: error instanceof Error ? error.message : String(error),
+          msg: "pr_review_comment_ids_refresh_failed",
+          prNumber,
+        });
+      }
+
+      return {
+        comments: uniqueFindings.map(({ finding, signature }) => ({
+          finding,
+          githubCommentId: idsBySignature.get(signature) ?? null,
+          signature,
+        })),
+        postedCount: newFindings.length,
+      };
     } catch (error) {
       appLogger.error({
         error: error instanceof Error ? error.message : String(error),
         msg: "pr_review_post_failed_falling_back_to_summary",
         prNumber,
       });
-      return [];
+      return { comments: [], postedCount: 0 };
     }
   }
 
