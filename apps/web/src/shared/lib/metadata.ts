@@ -6,15 +6,7 @@ import { DEFAULT_LOCALE, LOCALES } from "@/shared/config/locales";
 import { getSitemapUrl } from "@/shared/lib/sitemap.utils";
 
 export type RepoViewType =
-  | "overview"
-  | "map"
-  | "docs"
-  | "code"
-  | "pulls"
-  | "settings"
-  | "analyze"
-  | "pull_detail"
-  | "owner";
+  "overview" | "map" | "docs" | "code" | "pulls" | "settings" | "analyze" | "pull_detail" | "owner";
 
 type PageTarget = { locale: string; path: string };
 

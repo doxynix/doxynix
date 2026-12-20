@@ -4,7 +4,7 @@ import { type ReactNode, useState } from "react";
 import type { QueryClient } from "@tanstack/react-query";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
-import { createTRPCClient, httpBatchLink, loggerLink } from "@trpc/client";
+import { createTRPCClient, httpBatchLink, loggerLink, routerType } from "@trpc/client";
 import { LucideProvider } from "lucide-react";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 import superjson from "superjson";
@@ -47,7 +47,7 @@ export function Providers({ children }: Readonly<Props>) {
   const queryClient = getQueryClient();
 
   const [trpcClient] = useState(() =>
-    createTRPCClient<AppRouter>({
+    createTRPCClient({
       links: [
         loggerLink({
           enabled: (opts) => IS_DEV || (opts.direction === "down" && opts.result instanceof Error),
@@ -62,6 +62,7 @@ export function Providers({ children }: Readonly<Props>) {
           url: `${getBaseUrl()}${TRPC_PREFIX}`,
         }),
       ],
+      router: routerType<AppRouter>(),
     }),
   );
 

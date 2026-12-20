@@ -14,8 +14,7 @@ const FindingSchema = z.object({
 const FindingsFileSchema = z.array(FindingSchema);
 
 export type FindingsParseResult =
-  | { findings: FindingForFix[]; ok: true }
-  | { message: string; ok: false };
+  { findings: FindingForFix[]; ok: true } | { message: string; ok: false };
 
 export function parseLineArg(raw: string | undefined): number {
   const parsed = Number(raw);

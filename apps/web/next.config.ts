@@ -325,7 +325,8 @@ const sentryOptions: SentryBuildOptions = {
   silent: process.env.CI == null,
 
   sourcemaps: {
-    disable: true,
+    injectDebugIds: false,
+    upload: false,
   },
 
   telemetry: false,

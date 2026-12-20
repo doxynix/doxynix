@@ -4,8 +4,7 @@ const IDEMPOTENCY_KEY_PREFIX = "doxynix";
 const EMAIL_PATTERN = /[^\s@]+@[^\s@]+\.[^\s@]+/;
 
 export type BillingIdempotencyKeyErrorCode =
-  | "BILLING_IDEMPOTENCY_KEY_CONTAINS_EMAIL"
-  | "BILLING_IDEMPOTENCY_KEY_TOO_LONG";
+  "BILLING_IDEMPOTENCY_KEY_CONTAINS_EMAIL" | "BILLING_IDEMPOTENCY_KEY_TOO_LONG";
 
 export class BillingIdempotencyKeyError extends Error {
   readonly code: BillingIdempotencyKeyErrorCode;

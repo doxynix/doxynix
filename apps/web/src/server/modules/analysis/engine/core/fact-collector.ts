@@ -27,10 +27,6 @@ function asRecord(value: unknown): Record<string, unknown> {
 }
 
 type AnalyzedFile = { content: string; path: string };
-type ManifestHandler = {
-  matches: (fileName: string) => boolean;
-  run: (collector: FactCollector, file: AnalyzedFile) => void;
-};
 
 function mapFrameworkCategory(category: FrameworkFact["category"]): TechCategory {
   switch (category) {
@@ -71,53 +67,6 @@ function mapFrameworkCategory(category: FrameworkFact["category"]): TechCategory
 }
 
 export class FactCollector {
-  private static readonly manifestHandlers: ManifestHandler[] = [
-    {
-      matches: (fileName) => fileName === "package.json",
-      run: (collector, file) => collector.parseManifestPackageJson(file.content, file.path),
-    },
-    {
-      matches: (fileName) => fileName === "composer.json",
-      run: (collector, file) =>
-        collector.parseManifestJsonDependencies(
-          file.content,
-          ["require", "require-dev"],
-          file.path,
-        ),
-    },
-    {
-      matches: (fileName) => fileName === "pom.xml",
-      run: (collector, file) => collector.parseManifestMaven(file.content, file.path),
-    },
-    {
-      matches: (fileName) => fileName.endsWith(".csproj"),
-      run: (collector, file) => collector.parseManifestDotNet(file.content, file.path),
-    },
-    {
-      matches: (fileName) => fileName === "requirements.txt",
-      run: (collector, file) =>
-        collector.parseManifestRegex(file.content, /^([\w.-]+)/gim, file.path, 88),
-    },
-    {
-      matches: (fileName) => fileName === "go.mod",
-      run: (collector, file) =>
-        collector.parseManifestRegex(file.content, /^[\t ]*([\w./-]+)[\t ]+v\d/gim, file.path, 88),
-    },
-    {
-      matches: (fileName) => fileName === "cargo.toml",
-      run: (collector, file) =>
-        collector.parseManifestRegex(
-          file.content,
-          /^[\t ]*([\w-]+)[\t ]*=[\t ]*["{]/gim,
-          file.path,
-          88,
-        ),
-    },
-    {
-      matches: (fileName) => fileName === "pubspec.yaml",
-      run: (collector, file) => collector.parseManifestPubspec(file.content, file.path),
-    },
-  ];
   private facts = new Map<string, TechFact>();
 
   private frameworkFacts: FrameworkFact[] = [];
@@ -175,11 +124,40 @@ export class FactCollector {
   }
 
   private collectManifestFacts(fileName: string, file: AnalyzedFile) {
-    for (const handler of FactCollector.manifestHandlers) {
-      if (!handler.matches(fileName)) {
-        continue;
+    switch (fileName) {
+      case "package.json": {
+        this.parseManifestPackageJson(file.content, file.path);
+        break;
       }
-      handler.run(this, file);
+      case "composer.json": {
+        this.parseManifestJsonDependencies(file.content, ["require", "require-dev"], file.path);
+        break;
+      }
+      case "pom.xml": {
+        this.parseManifestMaven(file.content, file.path);
+        break;
+      }
+      case "requirements.txt": {
+        this.parseManifestRegex(file.content, /^([\w.-]+)/gim, file.path, 88);
+        break;
+      }
+      case "go.mod": {
+        this.parseManifestRegex(file.content, /^[\t ]*([\w./-]+)[\t ]+v\d/gim, file.path, 88);
+        break;
+      }
+      case "cargo.toml": {
+        this.parseManifestRegex(file.content, /^[\t ]*([\w-]+)[\t ]*=[\t ]*["{]/gim, file.path, 88);
+        break;
+      }
+      case "pubspec.yaml": {
+        this.parseManifestPubspec(file.content, file.path);
+        break;
+      }
+      default: {
+        if (fileName.endsWith(".csproj")) {
+          this.parseManifestDotNet(file.content, file.path);
+        }
+      }
     }
   }
 

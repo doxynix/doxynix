@@ -12,8 +12,7 @@
  *   bun --conditions react-server scripts/bench-driver.ts
  */
 import { PrismaPg } from "@prisma/adapter-pg";
-import { Prisma, PrismaClient } from "@prisma/client";
-import { enhance } from "@zenstackhq/runtime";
+import { PrismaClient } from "@prisma/client";
 import pg from "pg";
 
 const { Pool } = pg;
@@ -24,12 +23,6 @@ const URL =
   process.env.BENCH_DATABASE_URL ?? "postgresql://postgres:123456@localhost:5432/dxnx_web_stress";
 
 const ITERS = Number(process.env.DRIVER_ITERS ?? 20);
-const SCHEMA = `
-  SELECT id FROM audit_logs ORDER BY created_at DESC, id DESC LIMIT 20;
-  SELECT id FROM sessions WHERE token = $1;
-  SELECT id FROM users ORDER BY created_at DESC, id DESC LIMIT 20;
-  SELECT count(*) FROM (SELECT 1 FROM notifications LIMIT 2000) z;
-`;
 
 type Shape = { label: string; sql: string; params?: unknown[] };
 
@@ -97,9 +90,6 @@ async function viaPrisma(shapes: Shape[]) {
     out[label] = samples.sort((a, b) => a - b);
   }
   await pool.end();
-  void SCHEMA;
-  void Prisma;
-  void enhance;
   return out;
 }
 
