@@ -181,9 +181,9 @@ export function RepoMap({
           <div className="relative h-full min-h-0 w-full">
             <div className="h-full min-h-0 w-full">
               <ReactFlow
-                colorMode={resolvedTheme === "dark" ? "dark" : "light"}
                 deleteKeyCode={null}
                 edges={displayEdges}
+                forceColorMode={resolvedTheme === "dark" ? "dark" : "light"}
                 maxZoom={1.75}
                 minZoom={0.1}
                 nodes={displayNodes}
