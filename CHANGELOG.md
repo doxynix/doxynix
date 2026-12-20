@@ -1,5 +1,15 @@
 # Changelog
 
+## [6.15.14](https://github.com/doxynix/doxynix/compare/doxynix-v6.15.13...doxynix-v6.15.14) (2026-12-20)
+
+
+### Bug Fixes
+
+* **deps:** update fumadocs stack to next major ([#2466](https://github.com/doxynix/doxynix/issues/2466)) ([f70ae9b](https://github.com/doxynix/doxynix/commit/f70ae9b9ca9c0593fe4604b9c82a870d8e288c07))
+* **deps:** update mermaid to v13 ([#2462](https://github.com/doxynix/doxynix/issues/2462)) ([8026b82](https://github.com/doxynix/doxynix/commit/8026b821946da8ab4bb8d583f5532ac341130981))
+* **deps:** update react-arborist to v5 ([#2463](https://github.com/doxynix/doxynix/issues/2463)) ([dc7a337](https://github.com/doxynix/doxynix/commit/dc7a337a0fad009b2529b3a0e1ded811cc1adf08))
+* **deps:** update ui and styling (major) ([#2464](https://github.com/doxynix/doxynix/issues/2464)) ([c1d5bb4](https://github.com/doxynix/doxynix/commit/c1d5bb46b37d9f823fd137dd304ac03e5c58059e))
+
 ## [6.15.13](https://github.com/doxynix/doxynix/compare/doxynix-v6.15.12...doxynix-v6.15.13) (2026-12-19)
 
 
