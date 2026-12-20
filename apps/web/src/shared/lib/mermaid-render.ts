@@ -9,13 +9,11 @@ export interface MermaidConfig {
   darkMode?: boolean;
   flowchart?: {
     curve?: "cardinal" | "linear";
-    htmlLabels?: boolean;
     padding?: number;
   };
   fontFamily?: string;
   fontSize?: number;
   logLevel?: "debug" | "error" | "fatal" | "info" | "trace" | "warn";
-  look?: "classic" | "handDrawn" | "neo";
   sequence?: {
     actorMargin?: number;
     boxMargin?: number;
@@ -60,7 +58,6 @@ export async function renderMermaidChart(options: {
       : (explicitTheme ?? "default");
 
   mermaid.initialize({
-    htmlLabels: parsedConfig.flowchart?.htmlLabels ?? true,
     ...(parsedConfig.flowchart?.curve != null || parsedConfig.flowchart?.padding != null
       ? {
           flowchart: {
@@ -76,7 +73,6 @@ export async function renderMermaidChart(options: {
     fontFamily: parsedConfig.fontFamily ?? "Inter, sans-serif",
     fontSize: parsedConfig.fontSize ?? 14,
     logLevel: parsedConfig.logLevel ?? "error",
-    look: parsedConfig.look ?? "classic",
     securityLevel: "strict",
     sequence: parsedConfig.sequence,
     startOnLoad: false,
