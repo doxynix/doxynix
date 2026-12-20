@@ -70,9 +70,7 @@ describe("shared/lib/mermaid-render:renderMermaidChart", () => {
     expect(initializedConfig()).toEqual({
       fontFamily: "Inter, sans-serif",
       fontSize: 14,
-      htmlLabels: true,
       logLevel: "error",
-      look: "classic",
       securityLevel: "strict",
       startOnLoad: false,
       theme: "default",
@@ -127,16 +125,16 @@ describe("shared/lib/mermaid-render:renderMermaidChart", () => {
     expect(initializedConfig().flowchart).toEqual({ padding: 42 });
   });
 
-  it("forwards the hand drawn look", async () => {
+  it("ignores the retired v12 look option", async () => {
     await render('{"look":"handDrawn"}');
 
-    expect(initializedConfig().look).toBe("handDrawn");
+    expect(initializedConfig()).not.toHaveProperty("look");
   });
 
-  it("forwards the neo look", async () => {
-    await render('{"look":"neo"}');
+  it("ignores the retired v12 htmlLabels option", async () => {
+    await render('{"flowchart":{"htmlLabels":true}}');
 
-    expect(initializedConfig().look).toBe("neo");
+    expect(initializedConfig()).not.toHaveProperty("htmlLabels");
   });
 
   it("forwards a flowchart curve override", async () => {
