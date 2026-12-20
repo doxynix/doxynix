@@ -31,7 +31,7 @@
     },
     "apps/siem-server": {
       "name": "@doxynix/siem-server",
-      "version": "0.7.2",
+      "version": "0.7.3",
       "dependencies": {
         "@axiomhq/js": "2.0.0",
         "@better-auth/drizzle-adapter": "catalog:",
@@ -56,7 +56,7 @@
     },
     "apps/web": {
       "name": "@doxynix/web",
-      "version": "5.15.12",
+      "version": "5.15.13",
       "dependencies": {
         "@ai-sdk/anthropic": "4.0.120",
         "@ai-sdk/google": "4.0.122",
@@ -259,7 +259,7 @@
         "decimal.js": "10.6.0",
         "dependency-cruiser": "18.8.0",
         "dotenv": "18.0.10",
-        "fast-check": "4.10.3",
+        "fast-check": "5.0.0",
         "jsdom": "31.0.1",
         "pg": "8.23.1",
         "pino-pretty": "13.2.0",
@@ -282,7 +282,7 @@
     },
     "packages/cli": {
       "name": "@doxynix/cli",
-      "version": "5.5.33",
+      "version": "5.5.34",
       "bin": {
         "doxynix": "./dist/index.js",
         "dxnx": "./dist/index.js",
@@ -2953,7 +2953,7 @@
 
     "extend": ["extend@3.0.2", "", {}, "sha512-fjquC59cD7CyW6urNXK0FBufkZcoiGG80wTuPujX590cB5Ttln20E2UB4S/WARVqhXffZl2LNgS+gQdPIIim/g=="],
 
-    "fast-check": ["fast-check@4.10.3", "", { "dependencies": { "pure-rand": "^8.0.0" } }, "sha512-SBaU6nhh+sXxb05r2IHAKfxnR/1Pu6MqtHYaewM1BY6V5xzOxOk+4yoWO7WfeeyZG1iArFE6/DO/7iLYMUuOJg=="],
+    "fast-check": ["fast-check@5.0.0", "", { "dependencies": { "pure-rand": "^8.0.0" } }, "sha512-n1fW0ywNtHeH4A7rUkDSooxnefNGPLq0zXfg85njjkPcVwY7O4xc8fZcawxRs6sseIbyaP9XZyD+iIF4tz1K4Q=="],
 
     "fast-copy": ["fast-copy@4.3.2", "", {}, "sha512-Ctcuv1tplX+8bX/VBu6DD8gZyDEtbP+jo+jnNCR9LVNSWR6DWauNol44WGQC2+uMCnFG7oRw/67ldmTIADdtgA=="],
 
