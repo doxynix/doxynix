@@ -1,11 +1,5 @@
 export type TransitionVariant =
-  | "circle"
-  | "diamond"
-  | "hexagon"
-  | "rectangle"
-  | "square"
-  | "star"
-  | "triangle";
+  "circle" | "diamond" | "hexagon" | "rectangle" | "square" | "star" | "triangle";
 
 function polygonCollapsed(cx: number, cy: number, vertexCount: number): string {
   const pairs = Array.from({ length: vertexCount }, () => `${cx}px ${cy}px`).join(", ");

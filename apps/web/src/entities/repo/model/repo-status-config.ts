@@ -1,10 +1,7 @@
 import type { RepoStatus } from "./repo.types";
 
 export type RepoStatusLabelKey =
-  | "repo_status_done"
-  | "repo_status_failed"
-  | "repo_status_in_progress"
-  | "repo_status_new";
+  "repo_status_done" | "repo_status_failed" | "repo_status_in_progress" | "repo_status_new";
 
 export const repoStatusConfig: Record<
   RepoStatus,

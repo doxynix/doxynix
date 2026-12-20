@@ -51,8 +51,8 @@
   },
   "devDependencies": {
     "@doxynix/config": "workspace:*",
-    "@types/bun": "1.4.4",
-    "dependency-cruiser": "18.8.0",
+    "@types/bun": "1.4.5",
+    "dependency-cruiser": "18.9.1",
     "drizzle-kit": "0.31.11"
   }
 }

@@ -162,7 +162,7 @@ async function main() {
 
   const bump = (map: Map<string, number>, key: string) => map.set(key, (map.get(key) ?? 0) + 1);
 
-  async function writer(id: number) {
+  async function writer() {
     const client = new Client({ connectionString: url });
     // Past `max_connections` Postgres refuses the backend and the connect itself throws 53300.
     // That is the number this harness exists to find, so it is recorded instead of thrown: an
@@ -248,7 +248,6 @@ async function main() {
     } finally {
       await client.end();
     }
-    void id;
   }
 
   async function reader(id: number) {
@@ -296,7 +295,7 @@ async function main() {
 
   const started = Date.now();
   await Promise.all([
-    ...Array.from({ length: WRITERS }, (_, i) => writer(i)),
+    ...Array.from({ length: WRITERS }, () => writer()),
     ...Array.from({ length: READERS }, (_, i) => reader(i)),
   ]);
   const elapsed = (Date.now() - started) / 1000;

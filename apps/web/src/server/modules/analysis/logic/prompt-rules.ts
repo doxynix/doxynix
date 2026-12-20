@@ -50,7 +50,8 @@ export const LanguageRules = {
     - Example:
       \`\`\`typescript title="src/vanilla.ts"
       const store = createStore(initializer);
-      \`\`\``,
+      \`\`\`
+  `,
 
   conciseness: (maxPoints?: number) =>
     `Be concise. ${maxPoints != null ? `Focus on the most important ${maxPoints} points.` : "Avoid unnecessary details."}`,
@@ -60,7 +61,8 @@ export const LanguageRules = {
     - You MUST use high-quality, professional technical emojis (e.g., 🚀, 🛠️, 📦, 👥, 🛡️, ⚙️, 📄, 🔄) EXCLUSIVELY at the very beginning of Markdown headers (H1, H2, H3) to improve visual structure and scannability.
     - Format example: "# 🚀 System Identity & Onboarding Blueprint" or "### 🐛 Fixed".
     - NEVER use inline emojis inside body paragraphs, technical sentences, or code comments.
-    - Keep the body text strictly professional, clean, and dry.`,
+    - Keep the body text strictly professional, clean, and dry.
+  `,
 
   evidenceFirst: `Prefer explicit evidence over intuition. If a claim cannot be proven from input, omit it or mark it as "unknown".`,
 
@@ -68,7 +70,8 @@ export const LanguageRules = {
     EXHAUSTIVE DETAIL POLICY:
     - Do not summarize if you can enumerate.
     - If analyzing a module, analyze ALL its core functions, not just the first one.
-    - Provide deep, multi-paragraph explanations for architectural decisions and risks.`,
+    - Provide deep, multi-paragraph explanations for architectural decisions and risks.
+  `,
 
   githubAlerts: dedent`
     MANDATORY GITHUB ALERTS / CALLOUTS:
@@ -79,7 +82,8 @@ export const LanguageRules = {
 
       > [!WARNING]
       > Urgent info that needs immediate developer attention.
-    - Allowed alert types: [!NOTE], [!TIP], [!WARNING], [!IMPORTANT], [!CAUTION].`,
+    - Allowed alert types: [!NOTE], [!TIP], [!WARNING], [!IMPORTANT], [!CAUTION].
+  `,
 
   targetLanguage: (language: string = "English") =>
     `Output ALL text in **${language}**. This is non-negotiable.`,

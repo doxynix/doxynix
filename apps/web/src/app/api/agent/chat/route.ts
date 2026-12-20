@@ -252,14 +252,22 @@ async function handler(req: Request) {
   const isDashboard = resolvedRepoId == null;
 
   const dynamicSystemPrompt = isDashboard
-    ? dedent`${AGENT_SYSTEM_PROMPT}
-\n\n[CONTEXT] You are currently helping the user on the GLOBAL DASHBOARD. No repository is selected.
-- If they ask to perform an action that requires a repository (such as a file audit or analysis), first resolve its UUID with the repository listing tool.
-- If the target repository is ambiguous, use the repository listing tool to see what projects they have, and ask them to clarify.`
-    : dedent`${AGENT_SYSTEM_PROMPT}
-\n\n[CONTEXT] Active Repository ID: "${resolvedRepoId}".
-- Automatically assume this repository for all repository-scoped tools that accept "repoId". You do not need to ask the user or search for it.
-- Only prompt for a repository ID if the user explicitly wants to target a completely different project.`;
+    ? dedent`
+      ${AGENT_SYSTEM_PROMPT}
+
+
+      [CONTEXT] You are currently helping the user on the GLOBAL DASHBOARD. No repository is selected.
+      - If they ask to perform an action that requires a repository (such as a file audit or analysis), first resolve its UUID with the repository listing tool.
+      - If the target repository is ambiguous, use the repository listing tool to see what projects they have, and ask them to clarify.
+    `
+    : dedent`
+      ${AGENT_SYSTEM_PROMPT}
+
+
+      [CONTEXT] Active Repository ID: "${resolvedRepoId}".
+      - Automatically assume this repository for all repository-scoped tools that accept "repoId". You do not need to ask the user or search for it.
+      - Only prompt for a repository ID if the user explicitly wants to target a completely different project.
+    `;
 
   await withAdvisoryLock(prisma, `agent-quota:${workspace.id}`, async (tx) => {
     const fresh = await getWorkspaceEntitlement(tx, workspace.id, new Date(), { fresh: true });

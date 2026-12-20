@@ -123,7 +123,7 @@ export function AppAvatar({
               markAvatarLoaded(src);
             }
           }}
-          priority={priority}
+          preload={priority}
           ref={imageRef}
           sizes={getSizesFromClassName(sizeClassName)}
           src={src}

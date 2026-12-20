@@ -3,9 +3,7 @@ import fs from "node:fs";
 import { dirname, resolve } from "pathe";
 
 export type LocalFileError =
-  | { reason: "directory" }
-  | { reason: "missing" }
-  | { reason: "read-failed" };
+  { reason: "directory" } | { reason: "missing" } | { reason: "read-failed" };
 
 export type LocalFileResult = { content: string; ok: true } | { error: LocalFileError; ok: false };
 

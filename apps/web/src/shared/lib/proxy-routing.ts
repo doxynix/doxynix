@@ -63,8 +63,7 @@ export function resolvePageRedirect(pathname: string, hasToken: boolean): string
 }
 
 export type DocsPathDecision =
-  | { pathname: string; type: "redirect" }
-  | { pathname: string; type: "rewrite" };
+  { pathname: string; type: "redirect" } | { pathname: string; type: "rewrite" };
 
 const DOCS_PREFIX = "/docs";
 

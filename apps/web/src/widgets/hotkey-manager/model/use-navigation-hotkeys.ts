@@ -5,9 +5,7 @@ import { useRouter } from "@/shared/i18n/navigation";
 import { useSingleKeyShortcuts } from "@/shared/lib/hooks/use-single-key-shortcuts";
 
 export type SequenceResult =
-  | { action: "execute"; path: string }
-  | { action: "reset" }
-  | { action: "ignore" };
+  { action: "execute"; path: string } | { action: "reset" } | { action: "ignore" };
 
 export function createNavigationRoutes(): Map<string, string> {
   const routes = new Map<string, string>();

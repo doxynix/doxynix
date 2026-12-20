@@ -18,11 +18,6 @@ type PromptRole =
 class PromptBuilder {
   private language: string = "English";
   private sections: Map<string, string> = new Map();
-  private role: PromptRole = "generic";
-
-  constructor(role: PromptRole = "generic") {
-    this.role = role;
-  }
 
   addSection(title: string, content: string): this {
     this.sections.set(title.toLowerCase(), `# ${title.toUpperCase()}\n${content}`);
@@ -206,7 +201,7 @@ export class UserPromptBuilder {
 
 export const PromptFactory = {
   forRole: (role: PromptRole, language: string = "English"): PromptBuilder => {
-    const builder = new PromptBuilder(role).setLanguage(language);
+    const builder = new PromptBuilder().setLanguage(language);
 
     const roleDescriptions: Record<PromptRole, string> = {
       "api-documentarian":

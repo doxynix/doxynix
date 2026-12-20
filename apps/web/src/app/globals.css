@@ -992,14 +992,14 @@ body:has([data-public-theme="marketing-dark"]),
     }
 
     :is(
-        .shimmer,
-        .animate-marquee,
-        .animate-marquee-vertical,
-        .animate-shimmer-slide,
-        .animate-spin-around,
-        .animate-float,
-        .animate-skeleton-pulse
-      ) {
+      .shimmer,
+      .animate-marquee,
+      .animate-marquee-vertical,
+      .animate-shimmer-slide,
+      .animate-spin-around,
+      .animate-float,
+      .animate-skeleton-pulse
+    ) {
       animation: none !important;
     }
 

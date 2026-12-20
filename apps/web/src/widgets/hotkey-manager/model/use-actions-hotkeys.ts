@@ -8,9 +8,7 @@ import { useCreateRepoActions } from "@/entities/repo/model/use-create-repo-dial
 export type GlobalHotkeyCommand = "createRepo";
 
 export type SequenceResult =
-  | { action: "execute"; command: GlobalHotkeyCommand }
-  | { action: "reset" }
-  | { action: "ignore" };
+  { action: "execute"; command: GlobalHotkeyCommand } | { action: "reset" } | { action: "ignore" };
 
 export function createActionCommands(): Map<string, GlobalHotkeyCommand> {
   const commands = new Map<string, GlobalHotkeyCommand>();

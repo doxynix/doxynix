@@ -36,8 +36,7 @@ export async function createRule(data: CreateRuleInput): Promise<RuleSelect | nu
 }
 
 type UpdateRuleResult =
-  | { success: true; data: RuleSelect }
-  | { success: false; reason: "not_found" | "conflict" };
+  { success: true; data: RuleSelect } | { success: false; reason: "not_found" | "conflict" };
 
 export async function updateRule(id: string, data: UpdateRuleInput): Promise<UpdateRuleResult> {
   try {

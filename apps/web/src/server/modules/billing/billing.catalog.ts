@@ -66,9 +66,7 @@ export function planEntitlements(planCode: PlanCode): PlanEntitlements {
 }
 
 export type BillingCatalogErrorCode =
-  | "UNKNOWN_PRICE"
-  | "UNSUPPORTED_CURRENCY"
-  | "UNSUPPORTED_INTERVAL";
+  "UNKNOWN_PRICE" | "UNSUPPORTED_CURRENCY" | "UNSUPPORTED_INTERVAL";
 
 export class BillingCatalogError extends Error {
   readonly code: BillingCatalogErrorCode;

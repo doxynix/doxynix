@@ -550,12 +550,10 @@ async function main() {
     }
 
     const times: number[] = [];
-    let rows = 0;
     for (let i = 0; i < RUNS; i++) {
       const started = performance.now();
-      const result = await client.query(sql);
+      await client.query(sql);
       times.push(performance.now() - started);
-      rows = result.rowCount ?? rows;
     }
 
     const stats = benchStats(times);
@@ -567,7 +565,6 @@ async function main() {
           9,
         )}${stats.p99.toFixed(2).padStart(9)}${stats.min.toFixed(2).padStart(9)}${stats.max.toFixed(2).padStart(9)}${flag}`,
     );
-    void rows;
   }
 
   await client.end();
