@@ -1,5 +1,14 @@
 # Changelog
 
+## [5.5.35](https://github.com/doxynix/doxynix/compare/cli-v5.5.34...cli-v5.5.35) (2026-12-20)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @doxynix/web bumped to 5.15.14
+
 ## [5.5.34](https://github.com/doxynix/doxynix/compare/cli-v5.5.33...cli-v5.5.34) (2026-12-19)
 
 
