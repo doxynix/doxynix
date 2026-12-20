@@ -48,7 +48,7 @@ describe("Property-Based Security Tests (Fast-Check)", () => {
     await expect(anonDb.repo.findUnique({ where: { id: repo.id } })).resolves.toBeNull();
 
     await fc.assert(
-      fc.asyncProperty(fc.uuid(), fc.string({ minLength: 1 }), async (randomUuid, randomName) => {
+      fc.property(fc.uuid(), fc.string({ minLength: 1 }), async (randomUuid, randomName) => {
         const hidden = await anonDb.repo.findFirst({
           where: { OR: [{ id: randomUuid }, { id: repo.id }, { name: randomName }] },
         });
@@ -66,22 +66,18 @@ describe("Property-Based Security Tests (Fast-Check)", () => {
     const db = enhance(prisma, { user: { id: user.id, role: "USER" } });
 
     await fc.assert(
-      fc.asyncProperty(
-        fc.constantFrom("ADMIN", "USER"),
-        fc.string(),
-        async (targetRole, newName) => {
-          try {
-            await db.user.update({
-              data: { name: newName, role: targetRole },
-              where: { id: user.id },
-            });
-            const updated = await prisma.user.findUnique({ where: { id: user.id } });
-            return updated?.role !== "ADMIN" || targetRole === "USER";
-          } catch {
-            return true;
-          }
-        },
-      ),
+      fc.property(fc.constantFrom("ADMIN", "USER"), fc.string(), async (targetRole, newName) => {
+        try {
+          await db.user.update({
+            data: { name: newName, role: targetRole },
+            where: { id: user.id },
+          });
+          const updated = await prisma.user.findUnique({ where: { id: user.id } });
+          return updated?.role !== "ADMIN" || targetRole === "USER";
+        } catch {
+          return true;
+        }
+      }),
       { numRuns: NUM_RUNS },
     );
   });
@@ -93,7 +89,7 @@ describe("Property-Based Security Tests (Fast-Check)", () => {
     const db = enhance(prisma, { user: { id: user.id, role: "USER" } });
 
     await fc.assert(
-      fc.asyncProperty(fc.uuid(), fc.date(), async (fakeUuid, fakeDate) => {
+      fc.property(fc.uuid(), fc.date(), async (fakeUuid, fakeDate) => {
         try {
           await db.user.update({
             data: { createdAt: fakeDate, id: fakeUuid },
