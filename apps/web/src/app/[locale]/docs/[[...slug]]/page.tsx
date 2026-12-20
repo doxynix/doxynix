@@ -71,14 +71,14 @@ export default async function DocsPageRoute(props: DocsPageProps) {
     notFound();
   }
 
-  const MDX = page.data.body;
+  const { body: MDX, toc } = await page.data.load();
 
   return (
     <DocsPage
       full={page.data.full}
       id="main-content"
       tabIndex={-1}
-      toc={page.data.toc}
+      toc={toc}
     >
       <DocsTitle>{page.data.title}</DocsTitle>
       <DocsDescription>{page.data.description}</DocsDescription>
