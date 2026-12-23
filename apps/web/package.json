@@ -128,7 +128,7 @@
     "@react-email/render": "2.3.2",
     "@replit/codemirror-minimap": "0.5.2",
     "@scalar/api-reference-react": "0.9.106",
-    "@secretlint/core": "14.1.0",
+    "@secretlint/core": "15.1.0",
     "@sentry/bun": "11.27.0",
     "@sentry/nextjs": "11.27.0",
     "@shikijs/rehype": "4.6.1",
